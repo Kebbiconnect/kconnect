@@ -578,8 +578,56 @@
             });
         }
 
-        // PWA Install prompt
-        let deferredPrompt;
+        // PWA Install prompt (§29: rare, platform-aware, persistent cooldown).
+        // Android users are offered the native APK instead of the PWA; the
+        // PWA prompt remains for desktop (beforeinstallprompt) and iOS
+        // (manual Share -> Add to Home Screen guidance). Prompt state lives
+        // in localStorage under one key; every storage access is guarded so
+        // private mode falls back to in-memory state and never breaks.
+        const KPN_PROMPT_KEY = 'kpn_install_prompt_v2';
+        const KPN_PROMPT_SHOWN_MS = 30 * 24 * 60 * 60 * 1000;    // show at most once per 30 days
+        const KPN_PROMPT_SUPPRESS_MS = 90 * 24 * 60 * 60 * 1000; // 90 days after dismiss/action
+        let kpnPromptMemState = null;
+        function kpnPromptLoad() {
+            if (kpnPromptMemState) return kpnPromptMemState;
+            let parsed = {};
+            try {
+                const raw = window.localStorage.getItem(KPN_PROMPT_KEY);
+                if (raw) parsed = JSON.parse(raw);
+            } catch (e) { parsed = {}; }
+            if (typeof parsed !== 'object' || parsed === null) parsed = {};
+            kpnPromptMemState = parsed;
+            return kpnPromptMemState;
+        }
+        function kpnPromptSave(patch) {
+            const state = Object.assign(kpnPromptLoad(), patch || {});
+            kpnPromptMemState = state;
+            try { window.localStorage.setItem(KPN_PROMPT_KEY, JSON.stringify(state)); } catch (e) { /* in-memory only */ }
+            return state;
+        }
+        function kpnPromptStandalone() {
+            try {
+                return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+                    || window.navigator.standalone === true;
+            } catch (e) { return false; }
+        }
+        function kpnPromptAllowed() {
+            if (kpnPromptStandalone()) return false;
+            const state = kpnPromptLoad();
+            if (state.installed) return false;
+            const now = Date.now();
+            if (state.shown_at && now - state.shown_at < KPN_PROMPT_SHOWN_MS) return false;
+            if (state.dismissed_at && now - state.dismissed_at < KPN_PROMPT_SUPPRESS_MS) return false;
+            if (state.action_at && now - state.action_at < KPN_PROMPT_SUPPRESS_MS) return false;
+            return true;
+        }
+
+        const kpnPromptUA = window.navigator.userAgent || '';
+        const kpnPromptIsAndroid = /Android/i.test(kpnPromptUA);
+        const kpnPromptIsIOS = /iPhone|iPad|iPod/i.test(kpnPromptUA)
+            && /Safari/i.test(kpnPromptUA) && !/CriOS|FxiOS/i.test(kpnPromptUA);
+
+        let deferredPrompt = null;
         const installPrompt = document.createElement('div');
         installPrompt.id = 'kpn-install-prompt';
         installPrompt.setAttribute('role', 'region');
@@ -591,41 +639,106 @@
             box-shadow:0 8px 24px rgba(0,0,0,0.4);
             display:none; z-index:9999; max-width:90%;
         `;
-        installPrompt.innerHTML = `
-            <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;justify-content:center;">
+        const kpnPromptRowOpen = `<div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;justify-content:center;">`;
+        const kpnPromptBtnPrimary = `style="background:#176b3a;color:white;border:none;padding:0.375rem 0.75rem;border-radius:0.375rem;font-size:0.75rem;font-weight:500;cursor:pointer;"`;
+        const kpnPromptBtnGhost = `style="background:transparent;color:#9ca3af;border:1px solid #374151;padding:0.375rem 0.625rem;border-radius:0.375rem;font-size:0.75rem;cursor:pointer;"`;
+        const kpnDesktopPromptHtml = `
+            ${kpnPromptRowOpen}
                 <span style="font-size:0.8125rem;font-weight:500;">
                     <i class="fas fa-mobile-alt" style="color:#28a745;margin-right:0.375rem;"></i>
                     Install KPN to Home Screen
                 </span>
                 <div style="display:flex;gap:0.5rem;">
-                    <button id="install-btn" style="background:#176b3a;color:white;border:none;padding:0.375rem 0.75rem;border-radius:0.375rem;font-size:0.75rem;font-weight:500;cursor:pointer;">
-                        Install
-                    </button>
-                    <button id="dismiss-btn" style="background:transparent;color:#9ca3af;border:1px solid #374151;padding:0.375rem 0.625rem;border-radius:0.375rem;font-size:0.75rem;cursor:pointer;">
-                        Later
-                    </button>
+                    <button data-kpn-prompt="install" ${kpnPromptBtnPrimary}>Install</button>
+                    <button data-kpn-prompt="dismiss" ${kpnPromptBtnGhost}>Later</button>
+                </div>
+            </div>
+        `;
+        const kpnAndroidPromptHtml = `
+            ${kpnPromptRowOpen}
+                <span style="font-size:0.8125rem;font-weight:500;">
+                    <i class="fas fa-mobile-alt" style="color:#28a745;margin-right:0.375rem;"></i>
+                    Get the KPN App
+                    <span style="display:block;font-size:0.75rem;font-weight:400;color:#d1d5db;margin-top:0.125rem;">Download the official Android app.</span>
+                </span>
+                <div style="display:flex;gap:0.5rem;">
+                    <button data-kpn-prompt="download" ${kpnPromptBtnPrimary}>Download</button>
+                    <button data-kpn-prompt="dismiss" ${kpnPromptBtnGhost}>Later</button>
+                </div>
+            </div>
+        `;
+        const kpnIosPromptHtml = `
+            ${kpnPromptRowOpen}
+                <span style="font-size:0.8125rem;font-weight:500;">
+                    <i class="fas fa-mobile-alt" style="color:#28a745;margin-right:0.375rem;"></i>
+                    Install KPN: tap the Share button, then Add to Home Screen.
+                </span>
+                <div style="display:flex;gap:0.5rem;">
+                    <button data-kpn-prompt="dismiss" ${kpnPromptBtnPrimary}>Got it</button>
                 </div>
             </div>
         `;
         document.body.appendChild(installPrompt);
 
+        function kpnShowPrompt(html) {
+            if (!kpnPromptAllowed()) return;
+            installPrompt.innerHTML = html;
+            installPrompt.style.display = 'block';
+            kpnPromptSave({ shown_at: Date.now() });
+        }
+        function kpnHidePrompt() {
+            installPrompt.style.display = 'none';
+        }
+
+        installPrompt.addEventListener('click', async (e) => {
+            const action = (e.target && e.target.getAttribute) ? e.target.getAttribute('data-kpn-prompt') : null;
+            if (!action) return;
+            if (action === 'dismiss') {
+                kpnPromptSave({ dismissed_at: Date.now() });
+                kpnHidePrompt();
+            } else if (action === 'download') {
+                // Android: hand over the native APK when it is actually
+                // available, otherwise send the user to the download page.
+                kpnPromptSave({ action_at: Date.now() });
+                kpnHidePrompt();
+                try {
+                    const resp = await fetch('/download-app/apk/', { method: 'HEAD' });
+                    window.location.href = (resp && resp.ok) ? '/download-app/apk/' : '/download-app/';
+                } catch (err) {
+                    window.location.href = '/download-app/';
+                }
+            } else if (action === 'install') {
+                if (!deferredPrompt) { kpnHidePrompt(); return; }
+                kpnPromptSave({ action_at: Date.now() });
+                try {
+                    deferredPrompt.prompt();
+                    await deferredPrompt.userChoice;
+                } catch (err) { /* prompt already used or unavailable */ }
+                deferredPrompt = null;
+                kpnHidePrompt();
+            }
+        });
+
         window.addEventListener('beforeinstallprompt', (e) => {
+            // Always suppress the browser's own install UI; on Android and
+            // iOS the banner (if shown at all) is the platform variant.
             e.preventDefault();
             deferredPrompt = e;
-            installPrompt.style.display = 'block';
+            if (kpnPromptIsAndroid || kpnPromptIsIOS) return;
+            kpnShowPrompt(kpnDesktopPromptHtml);
         });
-        document.getElementById('install-btn').addEventListener('click', async () => {
-            if (!deferredPrompt) return;
-            deferredPrompt.prompt();
-            const { outcome } = await deferredPrompt.userChoice;
-            deferredPrompt = null;
-            installPrompt.style.display = 'none';
-        });
-        document.getElementById('dismiss-btn').addEventListener('click', () => {
-            installPrompt.style.display = 'none';
-        });
+
+        if ((kpnPromptIsAndroid || kpnPromptIsIOS) && !kpnPromptStandalone()) {
+            window.addEventListener('load', () => {
+                setTimeout(() => {
+                    kpnShowPrompt(kpnPromptIsAndroid ? kpnAndroidPromptHtml : kpnIosPromptHtml);
+                }, 1500);
+            });
+        }
+
         window.addEventListener('appinstalled', () => {
-            installPrompt.style.display = 'none';
+            kpnPromptSave({ installed: true });
+            kpnHidePrompt();
         });
     </script>
 

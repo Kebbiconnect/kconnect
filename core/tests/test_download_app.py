@@ -54,7 +54,11 @@ class DownloadPageAbsentTests(DownloadAppStorageMixin, TestCase):
         self.assertIn('Download the KPN App', html)
         self.assertIn('Android download coming to this page shortly', html)
         # No download button and no endpoint link while the slot is empty.
-        self.assertNotIn(reverse('core:download_app_apk'), html)
+        # (§29: base.html's install-prompt script references the endpoint
+        # in JS for its availability check, so assert on the anchor markup
+        # the page renders as its download button, not the bare URL string.)
+        self.assertNotIn(
+            'href="%s"' % reverse('core:download_app_apk'), html)
         self.assertNotIn('Download for Android', html)
 
     def test_stores_shown_as_coming_soon_not_links(self):
