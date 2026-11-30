@@ -8,7 +8,7 @@
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Civic Engagement &amp; Advocacy</p>
         <h1>Community Voice</h1>
-        <p>Gives documented community concerns a visible home. A concern can move from Community Voice to further reporting or, where appropriate, become an advocacy campaign.</p>
+        <p>Voices from communities across Kebbi State: documented concerns raised by residents and published after review, and residents' own public words shared by KPN editors with a link to the original post. A concern can move from Community Voice to further reporting or, where appropriate, become an advocacy campaign.</p>
     </div>
 </section>
 
@@ -21,12 +21,14 @@
     <div class="kpn-home-container">
         <div class="kpn-notice" style="margin-bottom:28px">
             <b>Community-raised, not KPN findings.</b>
-            <span>The concerns below were raised by community members and published by a KPN reviewer. Each carries the verification level KPN has reached. Reporter names are never published.</span>
+            <span>Documented concerns below were raised by community members and published by a KPN reviewer, each with the verification level KPN has reached; reporter names are never published. Editorial voice posts share a resident's own public words, published by a KPN editor and linked to the original post.</span>
         </div>
 
-        {% if concerns %}
+        {% if feed %}
         <div class="space-y-6">
-            {% for concern in concerns %}
+            {% for entry in feed %}
+            {% if entry.type == 'REPORT' %}
+            {% with concern=entry.concern %}
             <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-7">
                 <div class="kpn-opp-top" style="margin-bottom:12px">
                     <span class="kpn-tag soft">{{ concern.get_category_display }}</span>
@@ -48,12 +50,33 @@
                 <p class="mt-4"><a href="{% url 'core:advocacy_detail' concern.escalated_campaign.pk %}" class="kpn-home-link">This concern became an advocacy campaign: {{ concern.escalated_campaign.title }} <i class="fas fa-arrow-right" aria-hidden="true"></i></a></p>
                 {% endif %}
             </article>
+            {% endwith %}
+            {% else %}
+            {% with post=entry.post %}
+            <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-7">
+                <div class="kpn-opp-top" style="margin-bottom:12px">
+                    <span class="kpn-tag soft">{{ post.get_category_display }}</span>
+                    <span class="kpn-badge kpn-badge-green">{{ post.format_label }}</span>
+                    {% if post.is_summary %}<span class="kpn-badge kpn-badge-yellow">Summary</span>{% endif %}
+                </div>
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-2">{{ post.title }}</h2>
+                {% if post.card_image %}<img src="{{ post.card_image.url }}" alt="Community Voice card: {{ post.title }}" class="rounded-lg mb-4" style="max-width:460px;width:100%;border-radius:14px;box-shadow:0 12px 32px rgba(11,53,32,.22)">{% endif %}
+                <p class="text-gray-700 dark:text-gray-200" style="font-family:Georgia,'Times New Roman',serif;font-size:1.22rem;line-height:1.65;border-left:4px solid #d99a16;padding-left:18px">&ldquo;{{ post.body }}&rdquo;</p>
+                {% if post.context %}<p class="text-gray-600 dark:text-gray-300 mt-3">{{ post.context }}</p>{% endif %}
+                <p class="text-sm font-semibold text-gray-500 dark:text-gray-400 mt-4">
+                    {{ post.attribution }} · {{ post.format_label }}{% if post.platform %} · {{ post.get_platform_display }}{% endif %}{% if post.post_date %} · {{ post.post_date|date:"j F Y" }}{% endif %}
+                </p>
+                {% if post.lga %}<p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i>{% if post.ward %}{{ post.ward.name }} Ward, {% endif %}{{ post.lga.name }} LGA</p>{% endif %}
+                {% if post.source_url %}<p class="mt-3"><a href="{{ post.source_url }}" rel="noopener noreferrer" target="_blank" class="kpn-home-link">View Original Post <i class="fas fa-external-link-alt" aria-hidden="true"></i></a></p>{% endif %}
+            </article>
+            {% endwith %}
+            {% endif %}
             {% endfor %}
         </div>
         {% else %}
         <div class="kpn-home-empty">
             <p class="kpn-empty-title">No documented concerns have been published yet</p>
-            <p class="kpn-empty-desc">Concerns appear here after a KPN reviewer checks and publishes them. Reports themselves are never published automatically.</p>
+            <p class="kpn-empty-desc">Concerns appear here after a KPN reviewer checks and publishes them, and editorial voice posts after a KPN editor publishes them. Reports themselves are never published automatically.</p>
             <a href="{% url 'core:community_report' %}" class="kpn-btn kpn-btn-primary">Report a community concern</a>
         </div>
         {% endif %}

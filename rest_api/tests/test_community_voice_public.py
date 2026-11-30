@@ -16,7 +16,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.models import CommunityReport
+from core.models import CommunityReport, CommunityVoicePost
 from editorial.tests.helpers import geo
 
 API = '/api/v1/'
@@ -125,3 +125,70 @@ class CommunityVoicePublicTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.data['count'], 0)
         self.assertEqual(response.data['results'], [])
+
+    # ── Merged editorial feed (Master Agent programme, 29 Nov 2026) ──
+
+    def make_post(self, **overrides):
+        data = {
+            'title': 'Voice: youth on jobs',
+            'body': '"We are ready to work."',
+            'context': 'Posted during the jobs fair week.',
+            'attribution': 'Aisha Bello (@aishabello)',
+            'platform': 'FACEBOOK',
+            'source_url': 'https://facebook.com/example/posts/1',
+            'category': 'YOUTH',
+            'lga': self.lga, 'ward': self.ward,
+            'status': 'PUBLISHED',
+            'published_at': timezone.now(),
+        }
+        data.update(overrides)
+        return CommunityVoicePost.objects.create(**data)
+
+    def test_mixed_feed_returns_both_types(self):
+        self.publish(self.make_report(status='APPROVED',
+                                      info_status='CONFIRMED'))
+        post = self.make_post()
+        response = self.client.get(URL)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data['count'], 2)
+        by_type = {row['content_type']: row
+                   for row in response.data['results']}
+        self.assertEqual(set(by_type), {'REPORT', 'EDITORIAL'})
+        editorial = by_type['EDITORIAL']
+        self.assertEqual(editorial['id'], post.pk)
+        self.assertEqual(editorial['title'], 'Voice: youth on jobs')
+        self.assertEqual(editorial['body'], '"We are ready to work."')
+        self.assertEqual(editorial['context'],
+                         'Posted during the jobs fair week.')
+        self.assertEqual(editorial['attribution'], 'Aisha Bello (@aishabello)')
+        self.assertEqual(editorial['format'], 'QUOTE')
+        self.assertEqual(editorial['format_label'], 'Community quote')
+        self.assertEqual(editorial['platform'], 'FACEBOOK')
+        self.assertEqual(editorial['source_url'],
+                         'https://facebook.com/example/posts/1')
+        self.assertIn('image_url', editorial)
+        self.assertFalse(editorial['is_summary'])
+        self.assertEqual(editorial['category'], 'YOUTH')
+        self.assertEqual(editorial['lga'], self.lga.name)
+        self.assertIn(self.ward.name, editorial['location_details'])
+        self.assertTrue(editorial['published_at'])
+        # REPORT rows keep exactly their previous fields, plus the marker.
+        self.assertEqual(by_type['REPORT']['what_happened'],
+                         'The clinic roof leaks.')
+
+    def test_unpublished_posts_absent(self):
+        for status in ('DRAFT', 'IN_REVIEW', 'ARCHIVED'):
+            self.make_post(status=status, title=f'Hidden {status}',
+                           source_url=f'https://facebook.com/example/{status}')
+        response = self.client.get(URL)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.data['count'], 0)
+        self.assertEqual(response.data['results'], [])
+
+    def test_editorial_rows_carry_no_private_keys(self):
+        self.make_post()
+        response = self.client.get(URL)
+        self.assertEqual(response.status_code, 200, response.content)
+        for row in response.data['results']:
+            for key in PRIVATE_KEYS:
+                self.assertNotIn(key, row)

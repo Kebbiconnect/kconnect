@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import FAQ, Report, Opportunity, OpportunityReport, CommunityInitiative, AdvocacyCampaign, AdvocacyActivity, CommunityReport, ImpactStory, Patron, IctAdminAssignment, IctAdminChange
+from .models import FAQ, Report, Opportunity, OpportunityReport, CommunityInitiative, AdvocacyCampaign, AdvocacyActivity, CommunityReport, CommunityVoicePost, ImpactStory, Patron, IctAdminAssignment, IctAdminChange
 from staff.models import User
 
 @admin.register(IctAdminAssignment)
@@ -101,6 +101,12 @@ class CommunityReportAdmin(admin.ModelAdmin):
     list_display = ('category', 'reporter_name', 'status', 'info_status', 'created_at')
     list_filter = ('status', 'info_status', 'category')
     search_fields = ('what_happened', 'reporter_name')
+
+@admin.register(CommunityVoicePost)
+class CommunityVoicePostAdmin(admin.ModelAdmin):
+    list_display = ('title', 'attribution', 'platform', 'status', 'published_at')
+    list_filter = ('status', 'platform', 'format', 'category')
+    search_fields = ('title', 'body', 'attribution')
 
 @admin.register(ImpactStory)
 class ImpactStoryAdmin(admin.ModelAdmin):

@@ -1404,6 +1404,7 @@ class ArticleLocation(models.Model):
         ('CONVERSION', 'From intelligence conversion'),
         ('ARTICLE', 'From the article record'),
         ('MANUAL', 'Tagged by staff'),
+        ('BRAIN', 'From a brain-published multi-LGA story'),
     ]
     article = models.ForeignKey(
         'campaigns.Campaign', on_delete=models.CASCADE,

@@ -24,7 +24,28 @@ from django.utils import timezone
 from .models import Audit, Item, Job
 from .services import notify_ready, source_current
 
-GENERATE_KINDS = ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE', 'REPORT_EDIT', 'COMMUNITY_EDIT', 'CAPTION')
+GENERATE_KINDS = ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE', 'IMPACT', 'REPORT_EDIT', 'COMMUNITY_EDIT', 'CAPTION')
+
+# Routing validation (Master Agent programme, 29 Nov 2026): each brain
+# kind has exactly one publishing destination. Opportunity-only fields
+# on a non-OPPORTUNITY draft mean the item was routed wrongly and are
+# rejected as 'mixed_destination'. The check is scoped to VOICE and
+# SIGNAL: those are the kinds whose drafts could plausibly be confused
+# with an opportunity submission, and no existing passing test carries
+# an opportunity-only field on another kind.
+DESTINATION_BY_KIND = {
+    'NEWS': 'newsroom article',
+    'OPPORTUNITY': 'opportunities hub',
+    'SIGNAL': 'future signal',
+    'VOICE': 'community voice',
+    'IMPACT': 'human impact files',
+}
+OPPORTUNITY_ONLY_FIELDS = ('application_link', 'provider', 'deadline')
+MIXED_DESTINATION_KINDS = ('VOICE', 'SIGNAL')
+SIGNAL_STRUCTURE_SECTIONS = ('Evidence:', 'Interpretation:', 'What is unknown:', 'What to watch:')
+# Draft fields that legitimately carry non-string values.
+LIST_FIELDS = ('lgas',)
+BOOL_FIELDS = ('anonymous', 'is_summary', 'consent_confirmed')
 REPORT_KINDS = ('REPORT_EDIT', 'COMMUNITY_EDIT')
 
 ALLOWED = {
@@ -32,7 +53,7 @@ ALLOWED = {
     # taken from the evidence. It is stored on the article so the story
     # also appears on that LGA's public news page; omit it only when
     # the story is genuinely statewide with no specific LGA.
-    'NEWS': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga'},
+    'NEWS': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga', 'lgas'},
     'OPPORTUNITY': {'title', 'body', 'provider', 'category', 'requirements', 'benefits', 'application_link', 'deadline', 'notes'},
     # SIGNAL (27 Nov 2026): a Future Signal analysis for /signals/. The
     # signal_* fields frame it as evidence-led analysis — never as
@@ -49,7 +70,17 @@ ALLOWED = {
     # are based, and image_base64 is the screenshot of the original
     # post, cropped and laid out as the quote's evidence image.
     'VOICE': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga',
-              'author', 'platform', 'location_details', 'why_it_matters'},
+              'author', 'platform', 'location_details', 'why_it_matters',
+              'anonymous', 'anonymous_label', 'post_date', 'context', 'is_summary'},
+    # IMPACT (29 Nov 2026): a Human Impact File for /impact/stories/.
+    # Mirrors the SIGNAL field shape plus the impact framing fields the
+    # StoryProfile honestly supports, and the consent declaration:
+    # consent_confirmed must be true and consent_basis non-empty, or
+    # the draft is rejected with 'impact_consent_required'.
+    'IMPACT': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga',
+               'why_it_matters', 'who_is_affected', 'what_is_unknown', 'what_to_watch',
+               'who_contributed', 'impact_category',
+               'consent_confirmed', 'consent_basis'},
     'REPORT_EDIT': {'title', 'content', 'notes'},
     'COMMUNITY_EDIT': {'title', 'what_happened', 'who_was_involved', 'why_is_it_important', 'notes'},
     'CAPTION': {'title', 'body', 'notes'},
@@ -196,10 +227,25 @@ def validate_draft(item, result):
     """The exact drafting rules any brain output must satisfy."""
     if not isinstance(result, dict):
         raise BrainError('invalid_draft_object')
+    # Routing validation: an opportunity-only field on a VOICE or
+    # SIGNAL draft means the item was routed to the wrong destination.
+    if item.kind in MIXED_DESTINATION_KINDS:
+        for field in OPPORTUNITY_ONLY_FIELDS:
+            if str(result.get(field) or '').strip():
+                raise BrainError('mixed_destination')
     allowed = ALLOWED[item.kind]
     if set(result) - allowed:
         raise BrainError('invalid_draft_fields')
     for field, value in result.items():
+        if field in LIST_FIELDS:
+            if (not isinstance(value, list)
+                    or any(not isinstance(v, str) or len(v) > 200 for v in value)):
+                raise BrainError('invalid_draft_fields')
+            continue
+        if field in BOOL_FIELDS:
+            if not isinstance(value, (bool, str)):
+                raise BrainError('invalid_draft_fields')
+            continue
         if not isinstance(value, str):
             raise BrainError('invalid_draft_fields')
         limit = MAX_IMAGE_BASE64_CHARS if field == 'image_base64' else 20000
@@ -208,14 +254,14 @@ def validate_draft(item, result):
     required = {'REPORT_EDIT': 'content', 'COMMUNITY_EDIT': 'what_happened'}.get(item.kind, 'body')
     if not result.get(required, '').strip() or not result.get('title', '').strip() or len(result['title']) > 300:
         raise BrainError('missing_draft_content')
-    if item.kind in ('NEWS', 'OPPORTUNITY', 'SIGNAL'):
+    if item.kind in ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'IMPACT'):
         # Normalise in place so the stored draft always carries a real
         # backend category (this is what the publish/handoff step checks).
-        # A SIGNAL carries a news category, like a news story.
+        # A SIGNAL or IMPACT carries a news category, like a news story.
         result['category'] = _normalise_category(
-            'NEWS' if item.kind == 'SIGNAL' else item.kind,
+            'NEWS' if item.kind in ('SIGNAL', 'IMPACT') else item.kind,
             result.get('category', ''))
-    if item.kind in ('NEWS', 'SIGNAL'):
+    if item.kind in ('NEWS', 'SIGNAL', 'IMPACT'):
         image_url = result.get('image_url', '').strip()
         if image_url and (not image_url.startswith('https://') or len(image_url) > 1000):
             raise BrainError('invalid_image_url')
@@ -229,6 +275,18 @@ def validate_draft(item, result):
             if lga is None:
                 raise BrainError('invalid_lga')
             result['lga'] = lga.name
+    if item.kind == 'NEWS' and result.get('lgas'):
+        # Multi-LGA tagging (29 Nov 2026): each additional LGA name must
+        # resolve to a real directory LGA; the stored draft carries the
+        # canonical names so publishing can add ArticleLocation rows.
+        resolved = []
+        for raw_name in result['lgas']:
+            lga = resolve_lga(raw_name)
+            if lga is None:
+                raise BrainError('invalid_lga')
+            if lga.name not in resolved:
+                resolved.append(lga.name)
+        result['lgas'] = resolved
     if item.kind == 'SIGNAL':
         # Future Signal framing rules: a real theme (when set), a real
         # confidence level (when set), and an observation — a signal
@@ -245,14 +303,38 @@ def validate_draft(item, result):
         result['signal_confidence'] = signal_confidence
         if not result.get('signal_observation', '').strip():
             raise BrainError('missing_signal_observation')
+        # Signal structure (29 Nov 2026): the body must carry the four
+        # labelled sections, so observation, interpretation and the
+        # unknowns are never blended into one undifferentiated text.
+        body_folded = result.get('body', '').casefold()
+        for section in SIGNAL_STRUCTURE_SECTIONS:
+            if section.casefold() not in body_folded:
+                raise BrainError('signal_structure_incomplete')
     if item.kind == 'VOICE':
         # Community Voice quote rules: the words must be attributed to
         # a real public author on a real platform, placed where they
-        # are based, under a real report category.
+        # are based, under a real report category. An anonymous voice
+        # (29 Nov 2026) needs no author: publishing falls back to the
+        # approved anonymous label. The original post must be linked:
+        # a voice item with no source URL cannot be published.
         from core.models import CommunityReport
 
-        if not result.get('author', '').strip():
+        if not (item.source_url or item.original.get('source_url')):
+            raise BrainError('missing_voice_source')
+        anonymous = result.get('anonymous')
+        is_anonymous = anonymous is True or str(anonymous or '').strip().lower() == 'true'
+        result['anonymous'] = is_anonymous
+        summary = result.get('is_summary')
+        result['is_summary'] = summary is True or str(summary or '').strip().lower() == 'true'
+        if not is_anonymous and not str(result.get('author', '') or '').strip():
             raise BrainError('missing_voice_author')
+        post_date = str(result.get('post_date', '') or '').strip()
+        if post_date:
+            try:
+                date.fromisoformat(post_date)
+            except ValueError:
+                raise BrainError('invalid_post_date')
+            result['post_date'] = post_date
         platform = result.get('platform', '').strip().upper()
         if platform not in ('FACEBOOK', 'INSTAGRAM', 'THREADS'):
             raise BrainError('invalid_voice_platform')
@@ -264,6 +346,27 @@ def validate_draft(item, result):
             raise BrainError('invalid_category')
         result['category'] = category
         lga_raw = result.get('lga', '').strip()
+        if lga_raw:
+            lga = resolve_lga(lga_raw)
+            if lga is None:
+                raise BrainError('invalid_lga')
+            result['lga'] = lga.name
+    if item.kind == 'IMPACT':
+        # Human Impact consent gate (29 Nov 2026): a brain impact draft
+        # must declare that consent was confirmed and on what basis,
+        # mirroring the story_intelligence consent guard at publish.
+        consent = result.get('consent_confirmed')
+        consent_ok = consent is True or str(consent or '').strip().lower() == 'true'
+        if not consent_ok or not str(result.get('consent_basis', '') or '').strip():
+            raise BrainError('impact_consent_required')
+        result['consent_confirmed'] = True
+        impact_category = str(result.get('impact_category', '') or '').strip().upper()
+        if impact_category:
+            from story_intelligence.models import StoryProfile
+            if impact_category not in dict(StoryProfile.IMPACT_CATEGORY_CHOICES):
+                raise BrainError('invalid_impact_category')
+        result['impact_category'] = impact_category
+        lga_raw = str(result.get('lga', '') or '').strip()
         if lga_raw:
             lga = resolve_lga(lga_raw)
             if lga is None:
@@ -354,7 +457,7 @@ def submit_candidate(payload):
     if not isinstance(payload, dict):
         raise BrainError('malformed_candidate')
     kind = payload.get('kind')
-    if kind not in ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE'):
+    if kind not in ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE', 'IMPACT'):
         raise BrainError('kind_not_allowed')
     title = payload.get('title')
     text = payload.get('text')
@@ -378,7 +481,8 @@ def submit_candidate(payload):
     draft_in = payload.get('draft') or {}
     level, _match = duplicate_conflict(
         kind, str(draft_in.get('title') or title),
-        application_link=str(draft_in.get('application_link') or ''))
+        application_link=str(draft_in.get('application_link') or ''),
+        source_url=url, body=str(draft_in.get('body') or ''))
     if level == 'exact':
         raise BrainError('duplicate_candidate')
     original = {

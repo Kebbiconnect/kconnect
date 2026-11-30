@@ -55,7 +55,10 @@ class BrainSection26Tests(TestCase):
     def _signal_payload(self, **draft_overrides):
         draft = {
             'title': 'Dry season water pressure is building across Kebbi',
-            'body': 'Borehole queues are lengthening in several communities as the dry season deepens.',
+            'body': ('Evidence: Borehole queues are lengthening in several communities as the dry season deepens.\n'
+                     'Interpretation: Demand on public water points is rising faster than repairs.\n'
+                     'What is unknown: Whether the queues reflect demand growth or pump failures.\n'
+                     'What to watch: Repair announcements and community reports over the next month.'),
             'category': 'ENVIRONMENT',
             'signal_category': 'HEALTH_SOCIAL',
             'signal_confidence': 'DEVELOPING',
@@ -132,26 +135,39 @@ class BrainSection26Tests(TestCase):
             'draft': draft}
 
     def test_voice_candidate_publishes_to_community_voice(self):
-        from core.models import CommunityReport
+        # Updated for the Master Agent programme (29 Nov 2026): VOICE
+        # never auto-publishes. Submission leaves the item in REVIEW;
+        # an editor publishes it from the desk, which creates a
+        # CommunityVoicePost (not a CommunityReport) with a quote card.
+        from core.models import CommunityReport, CommunityVoicePost
+        from editorial.models import Item
+        from editorial.services import act
 
         response = self._post(self._voice_payload())
         self.assertEqual(response.status_code, 201, response.content[:400])
         body = response.json()
-        self.assertTrue(body['published'])
-        self.assertEqual(body['kind'], 'VOICE')
-        report = CommunityReport.objects.get(published_to_voice=True)
-        self.assertEqual(report.status, 'APPROVED')
-        self.assertIn('ready to work', report.what_happened)
-        self.assertIn('Aisha Bello', report.who_was_involved)
-        self.assertIn('Facebook', report.who_was_involved)
-        self.assertEqual(report.lga, self.lga)
-        self.assertTrue(report.evidence_image)
-        self.assertIn('facebook.com/example/posts/123', report.internal_notes)
+        self.assertNotIn('published', body)
+        item = Item.objects.get(pk=body['item_id'])
+        self.assertEqual(item.state, 'REVIEW')
+        self.assertFalse(CommunityVoicePost.objects.exists())
+        self.assertFalse(CommunityReport.objects.exists())
+
+        result = act(self.director, item.pk, 'handoff', item.version, confirmed=True)
+        self.assertEqual(result.state, 'HANDED_OFF')
+        post = CommunityVoicePost.objects.get(status='PUBLISHED')
+        self.assertIn('ready to work', post.body)
+        self.assertIn('Aisha Bello', post.attribution)
+        self.assertEqual(post.platform, 'FACEBOOK')
+        self.assertEqual(post.lga, self.lga)
+        self.assertTrue(post.card_image)
+        self.assertIn('facebook.com/example/posts/123', post.source_url)
+        self.assertFalse(CommunityReport.objects.exists())
         listing = self.client.get('/api/v1/civic/community-voice/')
         self.assertEqual(listing.status_code, 200)
         rows = listing.json()['results']
         self.assertEqual(len(rows), 1)
-        self.assertIn('ready to work', rows[0]['what_happened'])
+        self.assertEqual(rows[0]['content_type'], 'EDITORIAL')
+        self.assertIn('ready to work', rows[0]['body'])
         # Reporter identity is never in the public payload.
         self.assertNotIn('reporter_phone', rows[0])
 

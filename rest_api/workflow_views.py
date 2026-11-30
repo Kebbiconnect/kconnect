@@ -194,6 +194,14 @@ class NotificationReadView(APIView):
 class NotificationReadAllView(APIView):
     permission_classes=[permissions.IsAuthenticated]
     def post(self,request): visible_notifications(request.user).filter(is_read=False).update(is_read=True); return Response(status=status.HTTP_204_NO_CONTENT)
+class NotificationDeleteView(APIView):
+    permission_classes=[permissions.IsAuthenticated]
+    def delete(self,request,pk):
+        # Recipient-scoped: a member can only ever delete their own copy.
+        notification=visible_notifications(request.user).filter(pk=pk).first()
+        if notification is None: raise NotFound('Notification not found.')
+        notification.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 class DeviceListCreateView(generics.ListCreateAPIView):
     serializer_class=DeviceRegistrationSerializer

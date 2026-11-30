@@ -26,7 +26,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from campaigns.models import Campaign
-from core.models import CommunityReport, Opportunity
+from core.models import CommunityReport, CommunityVoicePost, Opportunity
 from intelligence import article_locations
 from intelligence import tracking as tracking_service
 from intelligence.models import Project, ProjectEvidence, ProjectMilestone
@@ -1015,3 +1015,73 @@ class CommunityVoiceListView(generics.ListAPIView):
                 .filter(published_to_voice=True)
                 .select_related('lga', 'ward', 'escalated_campaign')
                 .order_by('-voice_published_at', '-created_at'))
+
+    def list(self, request, *args, **kwargs):
+        """Merged feed (29 Nov 2026): published reports plus published
+        editorial CommunityVoicePost records, ordered by publish time
+        descending, in the same paginated envelope as before. Every
+        item carries ``content_type``: REPORT items are exactly the
+        PublicCommunityReportSerializer fields plus
+        ``content_type='REPORT'``; EDITORIAL items carry the editorial
+        contract documented in ``_editorial_row``."""
+        reports = list(self.get_queryset())
+        posts = list(CommunityVoicePost.objects
+                     .filter(status='PUBLISHED')
+                     .select_related('lga', 'ward')
+                     .order_by('-published_at', '-created_at'))
+        merged = [(r.voice_published_at or r.created_at, 'REPORT', r)
+                  for r in reports]
+        merged += [(p.published_at or p.created_at, 'EDITORIAL', p)
+                   for p in posts]
+        merged.sort(key=lambda row: row[0], reverse=True)
+        page = self.paginate_queryset([row for row in merged])
+        results = []
+        for _when, kind, obj in page:
+            if kind == 'REPORT':
+                data = dict(PublicCommunityReportSerializer(
+                    obj, context={'request': request}).data)
+                data['content_type'] = 'REPORT'
+            else:
+                data = self._editorial_row(obj, request)
+            results.append(data)
+        return self.get_paginated_response(results)
+
+    def _editorial_row(self, post, request):
+        # location_details is derived from the recorded ward/LGA names
+        # (e.g. "Central Ward, Birnin Kebbi LGA"), mirroring how the
+        # web page renders a voice post's location; '' when neither is
+        # recorded. It is never the resident's private address: voice
+        # posts store no such field.
+        parts = []
+        if post.ward_id:
+            parts.append(f'{post.ward.name} Ward')
+        if post.lga_id:
+            parts.append(f'{post.lga.name} LGA')
+        image_url = None
+        if post.card_image:
+            try:
+                raw_url = post.card_image.url
+            except ValueError:
+                raw_url = None
+            if raw_url:
+                image_url = (request.build_absolute_uri(raw_url)
+                             if request is not None else raw_url)
+        return {
+            'id': post.pk,
+            'content_type': 'EDITORIAL',
+            'title': post.title,
+            'body': post.body,
+            'context': post.context,
+            'attribution': post.attribution,
+            'format': post.format,
+            'format_label': post.format_label,
+            'platform': post.platform,
+            'source_url': post.source_url,
+            'image_url': image_url,
+            'is_summary': post.is_summary,
+            'category': post.category,
+            'lga': post.lga.name if post.lga_id else None,
+            'location_details': ', '.join(parts),
+            'published_at': (post.published_at.isoformat()
+                             if post.published_at else None),
+        }

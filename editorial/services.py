@@ -94,11 +94,27 @@ def act(user,item_id,action,version,confirmed=False):
     if action=='dismiss':
         item.state='DISMISSED'
     elif action=='handoff':
-        if not editor(user) or item.kind not in {'NEWS','OPPORTUNITY'}:raise PermissionDenied
+        if not editor(user) or item.kind not in {'NEWS','OPPORTUNITY','VOICE','SIGNAL','IMPACT'}:raise PermissionDenied
         if not confirmed:raise ValidationError('Confirm that you checked the sources and facts.')
         if item.original.get('synthetic'):raise ValidationError('Synthetic test drafts cannot be handed off or published.')
         d=item.draft
         if not d.get('title') or not d.get('body'):raise ValidationError('Review a completed draft first.')
+        if item.kind in {'VOICE','SIGNAL','IMPACT'}:
+            # Desk publishing (29 Nov 2026): these kinds publish through
+            # the same brain publish path the automation uses, so the
+            # desk and the brain can never diverge. publish_brain_item
+            # sets the item HANDED_OFF, increments its version, closes
+            # its jobs and writes its publish audit row; the desk adds
+            # the reviewer and its own HANDOFF audit row, mirroring the
+            # NEWS/OPPORTUNITY bookkeeping below.
+            from .brain import BrainError as _BrainError
+            from .publish import publish_brain_item as _publish_brain_item
+            try:_publish_brain_item(item)
+            except _BrainError as _exc:raise ValidationError(f'Publishing failed: {_exc.code}')
+            item.refresh_from_db()
+            item.reviewed_by=user;item.save(update_fields=['reviewed_by'])
+            Audit.objects.create(item=item,actor=user,action='HANDOFF',detail={'version':item.version})
+            return item
         if item.kind=='NEWS':
             from campaigns.models import Campaign
             category=d.get('category','GENERAL')
@@ -115,7 +131,9 @@ def act(user,item_id,action,version,confirmed=False):
             # again ("Only draft articles can be submitted for review").
             auto=settings.KPN_EDITORIAL_AUTO_PUBLISH
             from .brain import resolve_lga as _resolve_lga
-            item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_resolve_lga(d.get('lga','')),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name)
+            from .publish import _primary_lga as _primary_lga, _additional_lga_rows as _additional_lga_rows
+            item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_primary_lga(d),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name)
+            _additional_lga_rows(item.article,d)
             if auto:
                 # KPN Media Phase 1: a handoff that publishes immediately
                 # must allocate the permanent Story ID inside this

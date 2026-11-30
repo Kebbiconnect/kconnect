@@ -839,8 +839,7 @@ def community(request):
                 category='VOLUNTEER',
                 status__in=['OPEN', 'CLOSING_SOON', 'VERIFICATION_PENDING'],
             ).order_by('-created_at')[:3]),
-        'voice_count': CommunityReport.objects.filter(
-            published_to_voice=True).count(),
+        'voice_count': _voice_count(),
     }
     return render(request, 'core/community.html', context)
 
@@ -905,14 +904,19 @@ def community_report_submitted(request):
 # (decision D-11 — the merger is navigational).
 # ──────────────────────────────────────────────────────────────────────
 
+def _voice_count():
+    from .models import CommunityVoicePost
+    return (CommunityReport.objects.filter(published_to_voice=True).count()
+            + CommunityVoicePost.objects.filter(status='PUBLISHED').count())
+
+
 def _civic_counts():
     from story_intelligence.models import Promise
     from intelligence.models import Project
     return {
         'promise_count': Promise.objects.count(),
         'project_count': Project.objects.count(),
-        'voice_count': CommunityReport.objects.filter(
-            published_to_voice=True).count(),
+        'voice_count': _voice_count(),
         'campaign_count': AdvocacyCampaign.objects.filter(
             is_active=True, status__in=['ACTIVE', 'PAUSED']).count(),
     }
@@ -954,20 +958,35 @@ def civic_governance(request):
 
 def community_voice(request):
     """Community Voice — documented concerns a reviewer has explicitly
-    published (D-08). Reporter names and phone numbers are never
-    shown publicly; concerns are attributed to their community and
-    carry their verification level."""
+    published (D-08), together with editorial voice posts published by
+    KPN editors (29 Nov 2026). Reporter names and phone numbers are
+    never shown publicly; concerns are attributed to their community
+    and carry their verification level. The merged feed is ordered by
+    publish time, newest first; report cards render exactly as before
+    via the ``concerns`` entries in ``feed``."""
     from django.urls import reverse
+    from .models import CommunityVoicePost
     concerns = (CommunityReport.objects
                 .filter(published_to_voice=True)
                 .select_related('lga', 'ward', 'escalated_campaign')
                 .order_by('-voice_published_at', '-created_at'))
+    posts = (CommunityVoicePost.objects
+             .filter(status='PUBLISHED')
+             .select_related('lga', 'ward')
+             .order_by('-published_at', '-created_at'))
+    feed = [{'type': 'REPORT', 'concern': c,
+             'published_at': c.voice_published_at or c.created_at}
+            for c in concerns]
+    feed += [{'type': 'EDITORIAL', 'post': p,
+              'published_at': p.published_at or p.created_at}
+             for p in posts]
+    feed.sort(key=lambda row: row['published_at'], reverse=True)
     crumbs = [
         ('Civic Engagement & Advocacy', reverse('core:civic')),
         ('Community Voice', None),
     ]
     return render(request, 'core/community_voice.html',
-                  {'concerns': concerns, 'crumbs': crumbs})
+                  {'concerns': concerns, 'feed': feed, 'crumbs': crumbs})
 
 
 def advocacy(request):

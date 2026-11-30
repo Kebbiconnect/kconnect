@@ -611,6 +611,66 @@ class IctAdminChange(models.Model):
                 f'by {self.changed_by}')
 
 
+class CommunityVoicePost(models.Model):
+    """An editorial Community Voice post (Master Agent programme, 29 Nov 2026).
+
+    Written by KPN editors from a resident's public post on Facebook,
+    Instagram or Threads. This is a separate record from CommunityReport:
+    a report is a private submission a reviewer may publish; a voice post
+    is editorial content created through the editorial desk, carrying the
+    resident's own words, their public attribution and a link back to the
+    original post. No reporter name/phone is stored here — the only
+    identity is the public attribution the resident posted under.
+    """
+    FORMAT_CHOICES = [
+        ('QUOTE', 'Community quote'),
+        ('STORY', 'Community story'),
+        ('INTERVIEW', 'Interview'),
+    ]
+    PLATFORM_CHOICES = [
+        ('FACEBOOK', 'Facebook'),
+        ('INSTAGRAM', 'Instagram'),
+        ('THREADS', 'Threads'),
+    ]
+    STATUS_CHOICES = [
+        ('DRAFT', 'Draft'),
+        ('IN_REVIEW', 'In review'),
+        ('PUBLISHED', 'Published'),
+        ('ARCHIVED', 'Archived'),
+    ]
+
+    title = models.CharField(max_length=300)
+    body = models.TextField()
+    context = models.TextField(blank=True, default='')
+    format = models.CharField(max_length=12, choices=FORMAT_CHOICES, default='QUOTE')
+    is_summary = models.BooleanField(default=False)
+    attribution = models.CharField(max_length=200)
+    platform = models.CharField(max_length=12, choices=PLATFORM_CHOICES, blank=True, default='')
+    source_url = models.URLField(max_length=1000)
+    post_date = models.DateField(null=True, blank=True)
+    category = models.CharField(max_length=30, choices=CommunityReport.CATEGORY_CHOICES)
+    lga = models.ForeignKey('leadership.LGA', on_delete=models.SET_NULL, null=True, blank=True)
+    ward = models.ForeignKey('leadership.Ward', on_delete=models.SET_NULL, null=True, blank=True)
+    card_image = models.ImageField(upload_to='community-voice/cards/', blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='DRAFT')
+    created_by = models.ForeignKey('staff.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='voice_posts_created')
+    reviewed_by = models.ForeignKey('staff.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='voice_posts_reviewed')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-published_at', '-created_at']
+
+    @property
+    def format_label(self):
+        return {'QUOTE': 'Community quote', 'STORY': 'Community story',
+                'INTERVIEW': 'Interview'}.get(self.format, 'Community quote')
+
+    def __str__(self):
+        return self.title
+
+
 class Patron(models.Model):
     PATRON_TYPE = [('GRAND', 'Grand Patron'), ('PATRON', 'Patron')]
     patron_type = models.CharField(max_length=10, choices=PATRON_TYPE, default='PATRON')

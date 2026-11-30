@@ -41,8 +41,8 @@
                 <span class="kpn-tag soft"><i class="fas fa-comments" aria-hidden="true"></i> Be heard</span>
                 <h3>Community Voice</h3>
                 <p>Gives documented community concerns a visible home. A concern can move from Community Voice to further reporting or, where appropriate, become an advocacy campaign.</p>
-                {% if voice_count %}<p class="text-sm text-gray-500 dark:text-gray-400">{{ voice_count }} documented concern{{ voice_count|pluralize }} published</p>{% endif %}
-                <span class="kpn-home-link">Read community concerns <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                {% if voice_count %}<p class="text-sm text-gray-500 dark:text-gray-400">{{ voice_count }} community voice{{ voice_count|pluralize }} published</p>{% endif %}
+                <span class="kpn-home-link">Read community voices <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
             </a>
             <a href="{% url 'core:advocacy' %}" class="kpn-opp-card block">
                 <span class="kpn-tag soft"><i class="fas fa-bullhorn" aria-hidden="true"></i> Act</span>
@@ -59,9 +59,9 @@
             </a>
             <a href="{% url 'core:community_report' %}" class="kpn-opp-card block">
                 <span class="kpn-tag gold"><i class="fas fa-pen" aria-hidden="true"></i> Report</span>
-                <h3>Raise a concern</h3>
-                <p>Communities should be able to raise needs and concerns. Reports are reviewed by the KPN team — nothing is published automatically.</p>
-                <span class="kpn-home-link">Report a concern <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
+                <h3>Submit a concern</h3>
+                <p>Communities should be able to raise needs and concerns. Submissions are private and reviewed by the KPN team — nothing is published automatically.</p>
+                <span class="kpn-home-link">Submit a concern <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
             </a>
         </div>
 

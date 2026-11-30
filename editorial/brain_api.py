@@ -195,11 +195,20 @@ def published(request):
                      .order_by('-created_at')[:100]]
     items = [{'item_id': i.pk, 'kind': i.kind, 'title': i.title,
               'source_url': i.source_url, 'state': i.state}
-             for i in Item.objects.filter(kind__in=('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE'),
+             for i in Item.objects.filter(kind__in=('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE', 'IMPACT'),
                                           state__in=('REVIEW', 'HANDED_OFF'))
              .order_by('-created_at')[:100]]
+    # VOICE items publish as editorial CommunityVoicePost records (29
+    # Nov 2026), not CommunityReports: resolve them here so the brain
+    # can see what is already live on Community Voice.
+    from core.models import CommunityVoicePost
+    voices = [{'title': p.title, 'slug': f'voice-post-{p.pk}',
+               'url_path': '/civic/community-voice/',
+               'source_url': p.source_url}
+              for p in CommunityVoicePost.objects.filter(status='PUBLISHED')
+              .order_by('-published_at', '-created_at')[:100]]
     return JsonResponse({'articles': articles, 'opportunities': opportunities,
-                         'brain_items': items})
+                         'brain_items': items, 'voices': voices})
 
 
 @csrf_exempt

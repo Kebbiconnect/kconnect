@@ -57,7 +57,8 @@ def _norm_link(value):
     return (value or '').strip().rstrip('/').casefold()
 
 
-def duplicate_conflict(kind, title, application_link='', exclude_item_pk=None):
+def duplicate_conflict(kind, title, application_link='', exclude_item_pk=None,
+                       source_url='', body=''):
     """Duplicate guard (owner request 2026-10-30: never publish the same
     story or opportunity twice). Returns (level, match_title):
     - 'exact': the same item is already live or already tracked — an
@@ -73,6 +74,17 @@ def duplicate_conflict(kind, title, application_link='', exclude_item_pk=None):
     from core.models import Opportunity
     from .models import Item
 
+    if kind == 'VOICE':
+        # Checked before the title-length guard: a voice duplicate is
+        # identified by its source URL or quote text, not its title.
+        from core.models import CommunityVoicePost
+        wanted_link = _norm_link(source_url)
+        wanted_body = _norm_title(body)
+        for post in CommunityVoicePost.objects.order_by('-created_at')[:300]:
+            if wanted_link and _norm_link(post.source_url) == wanted_link:
+                return 'exact', post.title
+            if wanted_body and _norm_title(post.body) == wanted_body:
+                return 'exact', post.title
     clean = _norm_title(title)
     if len(clean) < 12:
         return '', ''
@@ -90,15 +102,14 @@ def duplicate_conflict(kind, title, application_link='', exclude_item_pk=None):
         if ratio > best[2]:
             best = ('exact' if ratio >= 0.92 else 'possible' if ratio >= 0.85 else '', match_title, ratio)
 
-    if kind in ('NEWS', 'SIGNAL'):
+    if kind in ('NEWS', 'SIGNAL', 'IMPACT'):
         for t in Campaign.objects.order_by('-created_at').values_list('title', flat=True)[:300]:
             consider(t)
             if best[0] == 'exact':
                 return best[0], best[1]
     elif kind == 'VOICE':
-        # A quote post is identified by its source post URL (the item
-        # key already blocks the same URL twice); there is no public
-        # title list to scan — the tracked-items check below applies.
+        # Already checked above (source URL / quote text against
+        # CommunityVoicePost); the tracked-items check below applies.
         pass
     else:
         link = _norm_link(application_link)
@@ -120,6 +131,38 @@ def duplicate_conflict(kind, title, application_link='', exclude_item_pk=None):
         if best[0] == 'exact':
             return best[0], best[1]
     return (best[0], best[1]) if best[0] else ('', '')
+
+
+def _primary_lga(draft):
+    """The article's primary LGA: the draft's "lga" when present, else
+    the first of its "lgas" list, else None (a statewide story)."""
+    primary = resolve_lga(draft.get('lga', ''))
+    if primary is not None:
+        return primary
+    for name in draft.get('lgas') or []:
+        resolved = resolve_lga(name)
+        if resolved is not None:
+            return resolved
+    return None
+
+
+def _additional_lga_rows(article, draft):
+    """ArticleLocation rows (kind BRAIN) for every LGA in the draft
+    beyond the article's primary LGA, so a multi-LGA story appears on
+    each of its LGAs' news pages."""
+    from intelligence.models import ArticleLocation
+    primary_pk = article.lga_id
+    seen = set()
+    names = list(draft.get('lgas') or [])
+    if draft.get('lga'):
+        names.append(draft['lga'])
+    for name in names:
+        lga = resolve_lga(name)
+        if lga is None or lga.pk == primary_pk or lga.pk in seen:
+            continue
+        seen.add(lga.pk)
+        ArticleLocation.objects.get_or_create(
+            article=article, lga=lga, defaults={'kind': 'BRAIN'})
 
 
 def publishing_author():
@@ -191,7 +234,7 @@ def publish_brain_item(item, overrides=None):
     {published: True, kind, slug, url_path, image_warning} on success.
     Raises BrainError with a stable code when it cannot publish; the item
     is then left untouched in REVIEW so it can be fixed and retried."""
-    if item.kind not in ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE'):
+    if item.kind not in ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE', 'IMPACT'):
         raise BrainError('kind_not_publishable')
     if item.state not in ('REVIEW', 'WAITING'):
         raise BrainError('item_not_publishable_state')
@@ -212,7 +255,9 @@ def publish_brain_item(item, overrides=None):
     level, match = duplicate_conflict(
         item.kind, draft['title'],
         application_link=draft.get('application_link', ''),
-        exclude_item_pk=item.pk)
+        exclude_item_pk=item.pk,
+        source_url=(item.source_url or item.original.get('source_url', '') or ''),
+        body=draft.get('body', ''))
     if level == 'exact':
         item.state = 'DISMISSED'
         item.version += 1
@@ -246,7 +291,9 @@ def publish_brain_item(item, overrides=None):
             # LGA tagging (owner, 27 Nov 2026): the article's own lga
             # field is mirrored to an ArticleLocation row by the save
             # signal, so the story appears on that LGA's news page.
-            lga=resolve_lga(draft.get('lga', '')),
+            # Multi-LGA (29 Nov 2026): the primary LGA is the draft's
+            # "lga" when present, else the first of "lgas".
+            lga=_primary_lga(draft),
             status='PUBLISHED', published_at=timezone.now(),
             approved_by=author, verification_status='DEVELOPING',
             reporter_credit='KPN_EDITORIAL',
@@ -273,6 +320,7 @@ def publish_brain_item(item, overrides=None):
         except Exception:
             raise BrainError('story_id_allocation_failed')
         item.article = article
+        _additional_lga_rows(article, draft)
         result = {'published': True, 'kind': 'NEWS', 'slug': article.slug,
                   'url_path': f'/campaigns/article/{article.slug}/',
                   'image_warning': _attach_image(article, draft)}
@@ -345,44 +393,126 @@ def publish_brain_item(item, overrides=None):
             'NEW_SIGNAL', 'New Future Signal analysis', title,
             link='/signals/', target_type='article', target_id=aid))
     elif item.kind == 'VOICE':
-        # Community Voice quote (owner, 27 Nov 2026): a Kebbi resident's
-        # own public words, amplified with the screenshot of their post
-        # as the evidence image. The reviewer decision the page requires
-        # (published_to_voice) is the brain's validated submission
-        # itself, under the owner's standing auto-publish rule.
-        from core.models import CommunityReport
-        from django.core.files.base import ContentFile
+        # Community Voice post (Master Agent programme, 29 Nov 2026):
+        # an editorial CommunityVoicePost — a separate record from
+        # CommunityReport — carrying the resident's own words, their
+        # public attribution (or the approved anonymous label), a link
+        # to the original post and a rendered quote card. VOICE never
+        # auto-publishes and sends no member notification: it reaches
+        # here only through the editorial desk handoff.
+        from core.models import CommunityVoicePost
+        from core.voice_cards import render_card
 
-        author_name = draft.get('author', '').strip()[:100]
-        platform = draft.get('platform', '').strip().upper()
-        source_url = item.source_url or item.original.get('source_url', '')
-        lga = resolve_lga(draft.get('lga', ''))
-        report = CommunityReport.objects.create(
-            reporter_name=author_name or 'Community member',
-            reporter_phone='',
-            location_details=draft.get('location_details', '')[:200],
+        anonymous = draft.get('anonymous')
+        is_anonymous = anonymous is True or str(anonymous or '').strip().lower() == 'true'
+        if is_anonymous:
+            attribution = (str(draft.get('anonymous_label', '') or '').strip()
+                           or 'A Kebbi resident')
+        else:
+            attribution = str(draft.get('author', '') or '').strip()
+        summary = draft.get('is_summary')
+        is_summary = summary is True or str(summary or '').strip().lower() == 'true'
+        post_date = None
+        if str(draft.get('post_date', '') or '').strip():
+            post_date = date.fromisoformat(str(draft['post_date']).strip())
+        post = CommunityVoicePost.objects.create(
+            title=draft['title'],
+            body=draft['body'],
+            context=(str(draft.get('context', '') or '').strip()
+                     or str(draft.get('why_it_matters', '') or '')),
+            is_summary=is_summary,
+            attribution=attribution[:200],
+            platform=str(draft.get('platform', '') or '').strip().upper(),
+            source_url=(item.source_url or item.original.get('source_url', '') or ''),
+            post_date=post_date,
             category=draft.get('category', 'COMMUNITY'),
-            what_happened=draft['body'],
-            who_was_involved=f'{author_name} on {platform.title()}' if author_name else '',
-            why_is_it_important=draft.get('why_it_matters', ''),
-            lga=lga,
-            zone=lga.zone if lga else None,
-            status='APPROVED',
-            info_status='CONFIRMED',
-            internal_notes=(
-                f'Community Voice quote amplified by KPN. Original post: {source_url}'
-                + (f"\n{draft.get('notes', '')}" if draft.get('notes') else '')),
-            published_to_voice=True,
-            voice_published_at=timezone.now())
-        image_warning = ''
-        found, image_warning = _image_bytes(draft)
-        if found is not None:
-            raw, fmt = found
-            report.evidence_image.save(
-                f'voice-{report.pk}.{IMAGE_EXTENSIONS[fmt]}', ContentFile(raw), save=True)
-        result = {'published': True, 'kind': 'VOICE', 'slug': f'voice-{report.pk}',
+            lga=resolve_lga(draft.get('lga', '')),
+            status='PUBLISHED',
+            published_at=timezone.now(),
+            reviewed_by=publishing_author())
+        card = render_card(post)
+        post.card_image.save(f'voice-post-{post.pk}.png', card, save=True)
+        result = {'published': True, 'kind': 'VOICE', 'slug': f'voice-post-{post.pk}',
                   'url_path': '/civic/community-voice/',
-                  'image_warning': image_warning}
+                  'image_warning': ''}
+    elif item.kind == 'IMPACT':
+        # Human Impact File (29 Nov 2026): mirrors the SIGNAL branch —
+        # a Campaign plus a StoryProfile of kind IMPACT carrying the
+        # impact framing fields the profile honestly supports. The
+        # draft's consent declaration becomes a real ConsentRecord:
+        # the profile is flagged as featuring identifiable people, the
+        # record is filed under the publishing author, and the standard
+        # consent guard then passes on its own evidence. IMPACT never
+        # auto-publishes; it reaches here only via the desk handoff.
+        author = publishing_author()
+        if author is None:
+            raise BrainError('no_publishing_author')
+        from campaigns.models import Campaign
+        from campaigns.source_backfill import name_from_url, source_name_for
+        paragraphs = [p.strip() for p in draft['body'].split('\n') if p.strip()]
+        source_url = (item.source_url or item.original.get('source_url', '') or '')[:500]
+        source_line = f'Source: {source_url}'.strip()
+        blocks = [{'type': 'paragraph', 'data': {'text': str(escape(p))}} for p in paragraphs]
+        article = Campaign.objects.create(
+            author=author, title=draft['title'],
+            slug=unique_slug(Campaign, draft['title']),
+            content=str(escape(draft['body'])) + ('\n\n' + str(escape(source_line)) if source_url else ''),
+            content_json={'blocks': blocks},
+            category=draft.get('category', 'GENERAL'),
+            lga=resolve_lga(draft.get('lga', '')),
+            status='PUBLISHED', published_at=timezone.now(),
+            approved_by=author, verification_status='DEVELOPING',
+            reporter_credit='KPN_EDITORIAL',
+            source_url=source_url,
+            source_name=(source_name_for(item) or name_from_url(source_url)) if source_url else '',
+            meta_description=_excerpt(draft['body']))
+        from story_intelligence.models import ConsentRecord, StoryProfile
+        profile, _created = StoryProfile.objects.get_or_create(article=article)
+        profile.kind = 'IMPACT'
+        profile.why_it_matters = draft.get('why_it_matters', '')
+        profile.who_is_affected = draft.get('who_is_affected', '')
+        profile.what_is_unknown = draft.get('what_is_unknown', '')
+        profile.what_to_watch = draft.get('what_to_watch', '')
+        profile.who_contributed = draft.get('who_contributed', '')
+        profile.impact_category = draft.get('impact_category', '')
+        profile.features_identifiable_people = True
+        profile.save()
+        basis_raw = str(draft.get('consent_basis', '') or '').strip()
+        basis = basis_raw.upper()
+        if basis not in dict(ConsentRecord.BASIS_CHOICES):
+            if 'GUARDIAN' in basis:
+                basis = 'GUARDIAN'
+            elif 'VERBAL' in basis:
+                basis = 'VERBAL_RECORDED'
+            elif 'NOT' in basis and 'REQUIRED' in basis:
+                basis = 'NOT_REQUIRED'
+            else:
+                basis = 'WRITTEN'
+        ConsentRecord.objects.create(
+            article=article,
+            subject_descriptor='Human Impact File published from the editorial desk',
+            consent_basis=basis, recorded_by=author,
+            notes=f'Consent basis as declared in the brain draft: {basis_raw}'[:2000])
+        from story_intelligence.services import (
+            ConsentRequiredError, allocate_story_id,
+            ensure_consent_for_publish)
+        try:
+            ensure_consent_for_publish(article)
+        except ConsentRequiredError:
+            raise BrainError('consent_required')
+        try:
+            allocate_story_id(article)
+            article.save(update_fields=['story_id'])
+        except Exception:
+            raise BrainError('story_id_allocation_failed')
+        item.article = article
+        result = {'published': True, 'kind': 'IMPACT', 'slug': article.slug,
+                  'url_path': '/impact/stories/',
+                  'image_warning': _attach_image(article, draft)}
+        from core.notifications import notify_all_members
+        transaction.on_commit(lambda aid=article.pk, title=article.title: notify_all_members(
+            'NEW_ARTICLE', 'New Human Impact File on KPN', title,
+            link='/impact/stories/', target_type='article', target_id=aid))
     else:
         from core.models import Opportunity
         try:
@@ -435,8 +565,19 @@ def maybe_auto_publish(item):
     auto-publish. Returns the publish result dict, or None when disabled.
     A publish failure never loses the draft: the item stays in REVIEW and
     the failure code is returned under 'publish_error'."""
-    if not auto_publish_enabled() or item.kind not in ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE'):
+    # VOICE and IMPACT never auto-publish (29 Nov 2026): a voice post
+    # is a person's own words and an impact file carries a consent
+    # declaration — both wait for an editor at the desk.
+    if not auto_publish_enabled() or item.kind not in ('NEWS', 'OPPORTUNITY', 'SIGNAL'):
         return None
+    if item.kind == 'SIGNAL':
+        # Signal gate (29 Nov 2026): security-themed or established-
+        # confidence signals always wait for the desk, however strong
+        # the rest of the submission is.
+        draft = item.draft or {}
+        if (str(draft.get('signal_category', '') or '').strip().upper() == 'SECURITY_RESILIENCE'
+                or str(draft.get('signal_confidence', '') or '').strip().upper() == 'ESTABLISHED'):
+            return None
     try:
         return publish_brain_item(item)
     except BrainError as exc:

@@ -115,7 +115,7 @@
 {% if featured_campaigns %}
 <section class="kpn-home-section kpn-home-section-soft">
     <div class="kpn-home-container">
-        <div class="kpn-home-section-heading"><div><p class="kpn-eyebrow">Community voices</p><h2>Advocacy in focus</h2></div><a href="{% url 'core:advocacy' %}" class="kpn-home-link">View advocacy <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
+        <div class="kpn-home-section-heading"><div><p class="kpn-eyebrow">Advocacy</p><h2>Advocacy in focus</h2></div><a href="{% url 'core:advocacy' %}" class="kpn-home-link">View advocacy <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
         <div class="kpn-home-story-grid">
             {% for campaign in featured_campaigns %}
             <article class="kpn-home-story">{% if campaign.image %}<img src="{{ campaign.image.url }}" alt="" class="kpn-home-story-image" loading="lazy">{% endif %}<div class="kpn-home-story-body"><h3>{{ campaign.title }}</h3><p>{{ campaign.issue|striptags|truncatewords:24 }}</p><a href="{% url 'core:advocacy' %}" class="kpn-home-link">View campaign <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div></article>
