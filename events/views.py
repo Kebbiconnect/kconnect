@@ -30,6 +30,14 @@ def create_event(request):
             event = form.save(commit=False)
             event.created_by = request.user
             event.save()
+            # §31 (owner, 1 Dec 2026): a created event is public at
+            # once, so all members get an app notification, as for
+            # news and opportunities.
+            from core.notifications import notify_all_members
+            from django.db import transaction
+            transaction.on_commit(lambda eid=event.pk, title=event.title: notify_all_members(
+                'NEW_EVENT', 'New event on KPN', title,
+                link=f'/events/{eid}/', target_type='event', target_id=eid))
             messages.success(request, f'Event "{event.title}" created successfully!')
             return redirect('events:event_detail', pk=event.pk)
     else:

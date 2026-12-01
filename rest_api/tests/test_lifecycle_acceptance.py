@@ -59,7 +59,8 @@ class LifecycleAcceptanceTests(TestCase):
         self.request('post',f'members/{u.pk}/decision/',{'decision':'approve'},400)
     def test_member_suspend_reinstate_and_dismiss(self):
         self.as_role('President')
-        for action,status in [('suspend','SUSPENDED'),('reinstate','VERIFIED'),('dismiss','SUSPENDED')]:
+        # §31: dismiss is its own terminal state, not a suspension.
+        for action,status in [('suspend','SUSPENDED'),('reinstate','VERIFIED'),('dismiss','DISMISSED')]:
             self.request('post',f'members/{self.member.pk}/administration/',{'action':action,'reason':'Isolated acceptance action'});self.member.refresh_from_db();self.assertEqual(self.member.status,status)
         self.assertFalse(self.member.is_active)
     def test_member_role_edit_and_swap(self):

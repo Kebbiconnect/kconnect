@@ -141,6 +141,7 @@ urlpatterns = [
     path('notifications/', workflow_views.NotificationListView.as_view(), name='notification-list'),
     path('notifications/<int:pk>/read/', workflow_views.NotificationReadView.as_view(), name='notification-read'),
     path('notifications/<int:pk>/delete/', workflow_views.NotificationDeleteView.as_view(), name='notification-delete'),
+    path('notifications/<int:pk>/archive/', workflow_views.NotificationArchiveView.as_view(), name='notification-archive'),
     path('notifications/read-all/', workflow_views.NotificationReadAllView.as_view(), name='notification-read-all'),
     path('devices/', workflow_views.DeviceListCreateView.as_view(), name='device-list'),
     path('devices/<int:pk>/', workflow_views.DeviceDetailView.as_view(), name='device-detail'),

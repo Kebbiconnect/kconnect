@@ -1,7 +1,35 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from core.models import CommunityVoicePost
 from .models import Source
 from .fetch import canonical, hosts_for, FetchError
+
+
+class VoicePostForm(forms.ModelForm):
+    """Manual Community Voice post form (§31, owner 1 Dec 2026): the
+    website-UI way to create a voice post and to edit a quote before
+    regenerating its card — previously only possible through the
+    Django admin. The fields are exactly what the quote card and the
+    public feed render: quote body, caption/context, attribution,
+    platform, original post link and date, category and LGA."""
+    platform = forms.ChoiceField(
+        choices=CommunityVoicePost.PLATFORM_CHOICES, required=True)
+
+    class Meta:
+        model = CommunityVoicePost
+        fields = ['title', 'body', 'context', 'attribution', 'platform',
+                  'source_url', 'post_date', 'category', 'lga']
+        widgets = {
+            'body': forms.Textarea(attrs={'rows': 5}),
+            'context': forms.Textarea(attrs={'rows': 5}),
+            'post_date': forms.DateInput(attrs={'type': 'date'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['lga'].required = False
+        self.fields['post_date'].required = False
+        self.fields['context'].required = False
 
 class SourceForm(forms.ModelForm):
     class Meta:

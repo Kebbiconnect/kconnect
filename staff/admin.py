@@ -4,15 +4,39 @@ from django.utils import timezone
 from .models import User, DisciplinaryAction, WomensProgram, YouthProgram, WelfareProgram, Announcement, IdTagGeneration
 
 def approve_members(modeladmin, request, queryset):
-    """Action to approve selected members"""
+    """Action to approve selected members.
+
+    §31 (owner, 1 Dec 2026): approval must land on the real VERIFIED
+    status (this action previously wrote the legacy 'APPROVED' value,
+    which is not a membership status at all) and must give the
+    applicant the same in-app notification and approval email the
+    staff UI and app decision paths send through
+    staff.services.member_admin.decide_application."""
+    from core.notifications import notify
+    from django.db import transaction
     approved_count = 0
-    for user in queryset.filter(status='PENDING'):
-        user.status = 'APPROVED'
+    for user in queryset.filter(status__in=('PENDING', 'UNDER_REVIEW')):
+        user.status = 'VERIFIED'
         user.approved_by = request.user
         user.date_approved = timezone.now()
         user.save()
         approved_count += 1
-    
+        notify(user, notif_type='SUCCESS', title='Membership Approved',
+               message='Congratulations! Your KPN membership has been approved.',
+               link='/account/dashboard/', event='MEMBER_APPROVED',
+               target_type='member', target_id=user.id)
+
+        def _send_approval_email(applicant_id=user.id):
+            try:
+                from staff.emails import send_account_approved_email
+                from staff.models import User as _User
+                send_account_approved_email(_User.objects.get(pk=applicant_id))
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception(
+                    'Approval email failed for user pk=%s; approval itself succeeded.', applicant_id)
+        transaction.on_commit(_send_approval_email)
+
     modeladmin.message_user(request, f'{approved_count} member(s) have been approved successfully.')
 approve_members.short_description = "Approve selected members"
 

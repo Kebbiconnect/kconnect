@@ -189,6 +189,7 @@
 
                         {% include 'includes/notification_bell.html' with bell_id="desktop" %}
                         {% if editorial_available %}<a href="{% url 'editorial:index' %}" class="kpn-nav-link">Editorial Assistant</a>{% endif %}
+                        {% if voice_tools_available %}<a href="{% url 'editorial:voice_list' %}" class="kpn-nav-link">Community Voice</a>{% endif %}
                         {% if ict_admin_available %}<a href="{% url 'core:ict_admin' %}" class="kpn-nav-link">ICT Admin</a>{% endif %}
 
                         <a href="{% url 'staff:dashboard' %}"
@@ -414,6 +415,9 @@
                         </a>
                         {% if editorial_available %}<a href="{% url 'editorial:index' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                             <i class="fas fa-edit text-kpn-green w-4 text-center text-xs"></i>Editorial Assistant
+                        </a>{% endif %}
+                        {% if voice_tools_available %}<a href="{% url 'editorial:voice_list' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                            <i class="fas fa-microphone text-kpn-green w-4 text-center text-xs"></i>Community Voice
                         </a>{% endif %}
                         {% if ict_admin_available %}<a href="{% url 'core:ict_admin' %}" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                             <i class="fas fa-cogs text-kpn-green w-4 text-center text-xs"></i>ICT Admin

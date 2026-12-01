@@ -88,9 +88,12 @@ class MemberAdministrationView(APIView):
         if action in {"suspend","dismiss","reinstate"}:
             if action!="reinstate" and not str(values.get("reason","")).strip():raise ValidationError({"reason":"A reason is required."})
             if action=="suspend":member.status="SUSPENDED"
-            elif action=="dismiss":member.status="SUSPENDED";member.is_active=False
+            elif action=="dismiss":member.status="DISMISSED";member.is_active=False
             else:
                 if member.archived_at:raise ValidationError({"action":"Archived applications cannot be reinstated as approved members."})
+                # §31: a dismissed member is not reinstated through
+                # this action — dismissal is terminal.
+                if member.status=="DISMISSED":raise ValidationError({"action":"Dismissed members cannot be reinstated."})
                 # Match website reinstatement exactly: it does not reactivate a dismissed account.
                 if member.role_definition:
                     RoleDefinition.objects.select_for_update().get(pk=member.role_definition_id)

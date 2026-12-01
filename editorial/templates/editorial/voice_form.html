@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}{% if post %}Edit voice post{% else %}New voice post{% endif %} · KPN{% endblock %}
+{% block content %}
+<div class="kpn-page editorial-workspace">
+<a href="{% url 'editorial:voice_list' %}">← Community Voice Posts</a>
+<h1 class="kpn-h1">{% if post %}Edit voice post{% else %}New voice post{% endif %}</h1>
+<div class="kpn-card kpn-card-body">
+{% if post and post.card_image %}<img src="{{ post.card_image.url }}" alt="Current quote card" style="max-width:320px;width:100%;height:auto;border-radius:8px;">{% endif %}
+<p>The <strong>quote</strong> is the crafted text on the card: short, in the post's own language, plain letters, no hashtags — never the whole original post. The <strong>caption</strong> carries the original post (lightly refined) and a short explanation in basic English.</p>
+<form method="post" class="editorial-form">{% csrf_token %}{{ form.as_p }}<button class="kpn-btn kpn-btn-primary">{% if post %}Save changes{% else %}Publish voice post{% endif %}</button></form>
+{% if post %}
+<form method="post" action="{% url 'editorial:voice_regenerate' post.pk %}" class="editorial-form">{% csrf_token %}<p>Changed the quote or attribution? Rebuild the card image from the saved post.</p><button class="kpn-btn kpn-btn-outline">Regenerate card</button></form>
+{% endif %}
+</div>
+</div>
+{% endblock %}

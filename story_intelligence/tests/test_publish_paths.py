@@ -114,7 +114,7 @@ class BrainPublishPathTests(TestCase):
         result = brain_publish.publish_brain_item(item)
         self.assertTrue(result['published'])
         item.refresh_from_db()
-        self.assertEqual(item.state, 'HANDED_OFF')
+        self.assertEqual(item.state, 'APPLIED')  # §31: published = reviewed
         self.assertIsNotNone(item.article)
         self.assertEqual(item.article.status, 'PUBLISHED')
         self.assertTrue(STORY_ID_RE.match(item.article.story_id))
@@ -124,6 +124,6 @@ class BrainPublishPathTests(TestCase):
         editorial_services.act(self.editor, item.pk, 'handoff', item.version,
                                confirmed=True)
         item.refresh_from_db()
-        self.assertEqual(item.state, 'HANDED_OFF')
+        self.assertEqual(item.state, 'APPLIED')  # §31: published = reviewed
         self.assertEqual(item.article.status, 'PUBLISHED')
         self.assertTrue(STORY_ID_RE.match(item.article.story_id))

@@ -26,6 +26,23 @@ def submitted(sender,instance,created,raw=False,**kwargs):
             if obj:queue_report(obj)
         transaction.on_commit(enqueue,robust=True)
 
+@receiver(post_save,sender=CommunityReport,dispatch_uid='editorial.community_report.notify_reviewers')
+def community_report_submitted(sender,instance,created,raw=False,**kwargs):
+    # §31 (owner, 1 Dec 2026): a community report waiting for review
+    # must notify the role that reviews it, so nothing is missed. This
+    # is deliberately NOT gated on KPN_EDITORIAL_ENABLED — the review
+    # queue exists whether or not the editorial assistant is on — and
+    # fires once, when the report is first submitted (created in the
+    # PENDING state). The helper never raises.
+    if raw or not created or instance.status!='PENDING':return
+    pk=instance.pk
+    def notify_reviewers():
+        report=CommunityReport.objects.filter(pk=pk).first()
+        if report is not None:
+            from .services import notify_community_report_submitted
+            notify_community_report_submitted(report)
+    transaction.on_commit(notify_reviewers,robust=True)
+
 @receiver(post_save,sender=Campaign,dispatch_uid='editorial.published.caption')
 def published(sender,instance,raw=False,**kwargs):
     if raw or not settings.KPN_EDITORIAL_ENABLED or instance.status!='PUBLISHED':return

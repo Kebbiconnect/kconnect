@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Community Voice Posts · KPN{% endblock %}
+{% block content %}
+<div class="kpn-page editorial-workspace">
+<a href="{% url 'editorial:index' %}">← Editorial Assistant</a>
+<h1 class="kpn-h1">Community Voice Posts</h1>
+<p class="editorial-muted">Every editorial voice post on <a href="{% url 'core:community_voice' %}">the public Community Voice page</a>, newest first. Create one by hand, edit a quote, or regenerate its card.</p>
+<p><a class="kpn-btn kpn-btn-primary" href="{% url 'editorial:voice_new' %}">New voice post</a></p>
+<div class="editorial-grid">{% for post in page %}<div class="kpn-card kpn-card-body editorial-tile">{% if post.card_image %}<img src="{{ post.card_image.url }}" alt="Quote card for {{ post.title }}" style="width:100%;height:auto;border-radius:8px;">{% endif %}<span class="editorial-muted">{{ post.get_status_display }} · {{ post.get_platform_display|default:post.platform }} · {% if post.post_date %}{{ post.post_date|date:'j M Y' }}{% else %}{{ post.created_at|date:'j M Y' }}{% endif %}</span><h2 class="kpn-h3">{{ post.title }}</h2><p>{{ post.attribution }}</p><p><a class="kpn-btn kpn-btn-outline" href="{% url 'editorial:voice_edit' post.pk %}">Edit / regenerate card</a></p></div>{% empty %}<div class="kpn-card kpn-card-body">No voice posts yet. Create the first one with the button above.</div>{% endfor %}</div>
+<nav class="editorial-filters" aria-label="Voice post pages">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>
+</div>
+{% endblock %}

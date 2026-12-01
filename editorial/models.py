@@ -33,7 +33,7 @@ class Source(models.Model):
 
 class Item(models.Model):
     KIND = [(x,x.replace('_',' ').title()) for x in ('NEWS','OPPORTUNITY','SIGNAL','VOICE','IMPACT','REPORT_EDIT','COMMUNITY_EDIT','CAPTION','BRIEFING','WEEKLY','DUPLICATE','DEADLINE','LINK_ALERT')]
-    STATE = [('WAITING','Waiting for processing'),('REVIEW','Needs human review'),('HANDED_OFF','Handed to existing workflow'),('APPLIED','Wording applied by reviewer'),('DISMISSED','Dismissed')]
+    STATE = [('WAITING','Waiting for processing'),('REVIEW','Needs human review'),('HANDED_OFF','Handed to existing workflow'),('APPLIED','Reviewed & applied / published'),('DISMISSED','Dismissed')]
     key = models.CharField(max_length=100, unique=True)
     kind = models.CharField(max_length=24, choices=KIND)
     state = models.CharField(max_length=24, choices=STATE, default='WAITING')

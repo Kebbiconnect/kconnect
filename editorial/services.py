@@ -66,6 +66,38 @@ def notify_ready(item):
             if created:
                 notify(user,title='KPN Editorial Assistant: review needed',message=f'{item.get_kind_display()}: {item.title}',link=f'/editorial/items/{item.pk}/',event='EDITORIAL_REVIEW',target_type='editorial_item',target_id=item.pk)
 
+def community_report_reviewers():
+    """The users who review community reports: verified, active
+    members holding the REVIEW_COMMUNITY_REPORTS capability (in
+    practice the Director of Media & Communications and the
+    President) — the same set the review queue is gated on."""
+    from staff.models import User
+    from leadership.capabilities import capabilities_for
+    return [user for user in User.objects.filter(is_active=True,status='VERIFIED',is_superuser=False)
+            if 'REVIEW_COMMUNITY_REPORTS' in capabilities_for(user)]
+
+def notify_community_report_submitted(report):
+    """Tell the community-report reviewers a new report is waiting
+    (§31, owner 1 Dec 2026: a submitted report must notify the
+    appropriate role so nothing is missed). Mirrors the §26 approver
+    notifications: fired once, at submission, and never allowed to
+    break the submission itself."""
+    try:
+        reviewers=community_report_reviewers()
+        if not reviewers:return
+        from core.notifications import notify_many
+        reporter=(report.reporter_name or '').strip() or 'A community member'
+        location=(report.location_details or '').strip()
+        message=f'{reporter} reported a {report.get_category_display()} issue'
+        if location:message+=f' at {location}'
+        message+='. Waiting for review.'
+        notify_many(reviewers,'ACTION','New community report to review',message,
+                    link=f'/account/community-report-review/{report.pk}/',
+                    event='COMMUNITY_REPORT_SUBMITTED',target_type='community_report',target_id=report.pk)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception('notify_community_report_submitted failed for report pk=%s',report.pk)
+
 def unique_slug(model,title):
     base=slugify(title)[:280] or 'kpn-editorial'
     suffix=1;slug=base
@@ -99,11 +131,16 @@ def act(user,item_id,action,version,confirmed=False):
         if item.original.get('synthetic'):raise ValidationError('Synthetic test drafts cannot be handed off or published.')
         d=item.draft
         if not d.get('title') or not d.get('body'):raise ValidationError('Review a completed draft first.')
+        # §31 (owner, 1 Dec 2026): a handoff whose content goes LIVE
+        # lands in the terminal APPLIED state (reviewed & published);
+        # a handoff that only passes the item to the newsroom workflow
+        # (a PENDING article) stays HANDED_OFF.
+        published_live=False
         if item.kind in {'VOICE','SIGNAL','IMPACT'}:
             # Desk publishing (29 Nov 2026): these kinds publish through
             # the same brain publish path the automation uses, so the
             # desk and the brain can never diverge. publish_brain_item
-            # sets the item HANDED_OFF, increments its version, closes
+            # sets the item APPLIED (§31), increments its version, closes
             # its jobs and writes its publish audit row; the desk adds
             # the reviewer and its own HANDOFF audit row, mirroring the
             # NEWS/OPPORTUNITY bookkeeping below.
@@ -130,6 +167,7 @@ def act(user,item_id,action,version,confirmed=False):
             # PENDING queue, where it could not be edited or submitted
             # again ("Only draft articles can be submitted for review").
             auto=settings.KPN_EDITORIAL_AUTO_PUBLISH
+            published_live=auto
             from .brain import resolve_lga as _resolve_lga
             from .publish import _primary_lga as _primary_lga, _additional_lga_rows as _additional_lga_rows
             item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_primary_lga(d),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name)
@@ -170,7 +208,16 @@ def act(user,item_id,action,version,confirmed=False):
             if deadline and deadline<timezone.localdate():raise ValidationError('This application deadline has passed.')
             if len(link)>200:raise ValidationError('The application URL exceeds the existing opportunity field limit (200 characters).')
             item.opportunity=Opportunity.objects.create(title=d['title'],slug=unique_slug(Opportunity,d['title']),category=d['category'],provider=d['provider'][:200],description=d['body']+'\n\nSource: '+item.source_url,requirements=d.get('requirements',''),benefits=d.get('benefits',''),application_link=link,deadline=deadline,status='OPEN')
-        item.state='HANDED_OFF'
+            published_live=True
+            # §31 (owner, 1 Dec 2026): a desk-handed-off opportunity is
+            # live the moment it is created — members are notified,
+            # exactly as on the brain publish path.
+            from core.notifications import notify_all_members as _notify_all_opp
+            _opp=item.opportunity
+            transaction.on_commit(lambda oid=_opp.pk, title=_opp.title, slug=_opp.slug: _notify_all_opp(
+                'NEW_OPPORTUNITY', 'New opportunity on KPN', title,
+                link=f'/opportunities/{slug}/', target_type='opportunity', target_id=oid))
+        item.state='APPLIED' if published_live else 'HANDED_OFF'
     elif action=='apply':
         if item.kind not in {'REPORT_EDIT','COMMUNITY_EDIT'}:raise PermissionDenied
         if not confirmed:raise ValidationError('Confirm you compared the edit with the original.')

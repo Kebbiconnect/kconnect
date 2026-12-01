@@ -480,7 +480,7 @@ class DisciplineSerializer(serializers.ModelSerializer):
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notification
-        fields = ['id','event','notif_type','target_type','target_id','title','message','link','is_read','created_at']
+        fields = ['id','event','notif_type','target_type','target_id','title','message','link','is_read','is_archived','created_at']
         read_only_fields = fields
 
 class DeviceRegistrationSerializer(serializers.ModelSerializer):

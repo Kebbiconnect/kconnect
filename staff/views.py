@@ -722,9 +722,14 @@ def manage_staff(request):
     zone_filter = request.GET.get('zone', '')
     status_filter = request.GET.get('status', '')
     
-    # Exclude superusers from staff listings
+    # Exclude superusers from staff listings. §31 (owner, 1 Dec
+    # 2026): rejected applicants and dismissed members are not staff —
+    # they are hidden from this list unless a status filter names
+    # them explicitly (the audit lookup stays possible).
     staff = User.objects.filter(is_superuser=False).order_by('-created_at')
-    
+    if not status_filter:
+        staff = staff.exclude(status__in=('REJECTED', 'DISMISSED'))
+
     if search:
         staff = staff.filter(
             Q(first_name__icontains=search) |
@@ -953,7 +958,9 @@ def approve_disciplinary_action(request, action_id):
             member.save()
             messages.success(request, f'{member.get_full_name()} has been suspended.')
         elif action.action_type == 'DISMISSAL':
-            member.status = 'SUSPENDED'
+            # §31: dismissal is terminal (DISMISSED + inactive), not a
+            # suspension — the member leaves every member list.
+            member.status = 'DISMISSED'
             member.is_active = False
             member.save(update_fields=['status', 'is_active'])
             messages.success(request, f'{member.get_full_name()} has been dismissed from the organization.')
@@ -1793,10 +1800,13 @@ def demote_member(request, user_id):
 def dismiss_member(request, user_id):
     member = get_object_or_404(
         User.objects.filter(is_superuser=False), pk=user_id)
-    
+
     if request.method == 'POST':
         reason = request.POST.get('reason', '')
-        member.status = 'SUSPENDED'
+        # §31: dismissal is terminal (DISMISSED + inactive), not a
+        # suspension — the member leaves every member list and can no
+        # longer sign in. The record is kept for audit.
+        member.status = 'DISMISSED'
         member.is_active = False
         member.save(update_fields=['status', 'is_active'])
         
@@ -1838,6 +1848,11 @@ def reinstate_member(request, user_id):
         from django.core.exceptions import ValidationError
         if member.archived_at:
             messages.error(request, 'Archived applications cannot be reinstated as approved members. Review the application separately.')
+            return redirect('staff:manage_staff')
+        if member.status == 'DISMISSED':
+            # §31: dismissal is terminal — a dismissed member is not
+            # brought back through reinstatement.
+            messages.error(request, 'Dismissed members cannot be reinstated.')
             return redirect('staff:manage_staff')
         try:
             member=assign_member(member.pk,member.role_definition,member.zone,member.lga,member.ward,verified=True,approver=request.user)
@@ -3445,15 +3460,26 @@ def trusted_reporters_list(request):
         status='VERIFIED',
         reporter_level='COMMUNITY_REPORTER'
     ).order_by('last_name', 'first_name')
-    
+
     trusted_reporters = User.objects.filter(
         status='VERIFIED',
         is_trusted_reporter=True
     ).order_by('last_name', 'first_name')
-    
+
+    # §31: the first rung of the ladder — verified members with no
+    # reporter level yet. promote_to_community_reporter existed as an
+    # endpoint but no page listed these members or linked the action,
+    # so a member could never be made a Community Reporter in the UI.
+    eligible_members = User.objects.filter(
+        status='VERIFIED',
+        reporter_level='MEMBER',
+        is_trusted_reporter=False
+    ).order_by('last_name', 'first_name')[:100]
+
     context = {
         'community_reporters': community_reporters,
         'trusted_reporters': trusted_reporters,
+        'eligible_members': eligible_members,
     }
     return render(request, 'staff/trusted_reporters.html', context)
 
@@ -3637,27 +3663,45 @@ def opportunity_report_action(request, report_id):
         report.save(update_fields=['status', 'reviewed_by', 'reviewed_at'])
     return redirect('staff:manage_opportunities')
 
+def _notify_opportunity_live(opportunity):
+    """§31 (owner, 1 Dec 2026): members are notified when an
+    opportunity is posted, whichever path posted it — the staff web
+    form included, mirroring the brain and desk publish paths."""
+    from core.notifications import notify_all_members
+    from django.db import transaction
+    transaction.on_commit(lambda oid=opportunity.pk, title=opportunity.title, slug=opportunity.slug: notify_all_members(
+        'NEW_OPPORTUNITY', 'New opportunity on KPN', title,
+        link=f'/opportunities/{slug}/', target_type='opportunity', target_id=oid))
+
+
 @media_director_or_president_required
 def create_opportunity(request):
     if request.method == 'POST':
         form = OpportunityForm(request.POST, request.FILES)
         if form.is_valid():
             opportunity = form.save()
+            if opportunity.status in ('OPEN', 'CLOSING_SOON'):
+                _notify_opportunity_live(opportunity)
             messages.success(request, 'Opportunity created successfully.')
             return redirect('staff:manage_opportunities')
     else:
         form = OpportunityForm()
-    
+
     context = {'form': form, 'title': 'Create Opportunity'}
     return render(request, 'staff/form_template.html', context)
 
 @media_director_or_president_required
 def edit_opportunity(request, pk):
     opportunity = get_object_or_404(Opportunity, pk=pk)
+    was_live = opportunity.status in ('OPEN', 'CLOSING_SOON')
     if request.method == 'POST':
         form = OpportunityForm(request.POST, request.FILES, instance=opportunity)
         if form.is_valid():
-            form.save()
+            opportunity = form.save()
+            # Notify only on the transition into a live state, so
+            # routine edits to an already-live listing never re-notify.
+            if not was_live and opportunity.status in ('OPEN', 'CLOSING_SOON'):
+                _notify_opportunity_live(opportunity)
             messages.success(request, 'Opportunity updated successfully.')
             return redirect('staff:manage_opportunities')
     else:

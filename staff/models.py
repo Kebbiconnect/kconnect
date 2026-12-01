@@ -18,6 +18,10 @@ class User(AbstractUser):
         ('VERIFIED', 'Verified'),
         ('REJECTED', 'Rejected'),
         ('SUSPENDED', 'Suspended'),
+        # §31 (owner, 1 Dec 2026): dismissal is its own terminal state.
+        # Dismiss/reject previously landed on SUSPENDED, so dismissed
+        # members kept showing in member lists as if merely suspended.
+        ('DISMISSED', 'Dismissed'),
     ]
     
     GENDER_CHOICES = [

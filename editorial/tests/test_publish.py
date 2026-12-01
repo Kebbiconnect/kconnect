@@ -96,7 +96,7 @@ class AutoPublishApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         body = response.json()
         self.assertTrue(body['published'])
-        self.assertEqual(body['state'], 'HANDED_OFF')
+        self.assertEqual(body['state'], 'APPLIED')  # §31: published = reviewed
         article = Campaign.objects.get(slug=body['slug'])
         self.assertEqual(article.status, 'PUBLISHED')
         self.assertIsNotNone(article.published_at)
@@ -179,7 +179,7 @@ class PublishItemRescueTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertTrue(response.json()['published'])
         item.refresh_from_db()
-        self.assertEqual(item.state, 'HANDED_OFF')
+        self.assertEqual(item.state, 'APPLIED')  # §31: published = reviewed
         self.assertEqual(Opportunity.objects.get(slug=response.json()['slug']).category, 'SCHOLARSHIP')
 
     def test_synthetic_item_can_never_publish(self):

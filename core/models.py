@@ -530,6 +530,10 @@ class Notification(models.Model):
         help_text="Optional URL the bell notification links to"
     )
     is_read = models.BooleanField(default=False)
+    # §31 (owner, 1 Dec 2026): archived notifications leave the inbox
+    # (list, unread counts, bell) without being deleted — the app's
+    # long-press multi-select offers Archive alongside Delete.
+    is_archived = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

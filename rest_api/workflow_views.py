@@ -48,7 +48,14 @@ class EventListCreateView(generics.ListCreateAPIView):
         required='MANAGE_EVENTS' if self.request.method=='POST' else 'VIEW_EVENTS'
         return [p() for p in [permissions.IsAuthenticated,IsVerifiedMember,capability_permission(required)]]
     def get_queryset(self): return Event.objects.select_related('created_by').all()
-    def perform_create(self,s): s.save(created_by=self.request.user)
+    def perform_create(self,s):
+        event=s.save(created_by=self.request.user)
+        # §31 (owner, 1 Dec 2026): a created event is public at once,
+        # so all members get an app notification, as on the web path.
+        from core.notifications import notify_all_members
+        transaction.on_commit(lambda eid=event.pk, title=event.title: notify_all_members(
+            'NEW_EVENT', 'New event on KPN', title,
+            link=f'/events/{eid}/', target_type='event', target_id=eid))
 
 class EventDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class=EventSerializer
@@ -177,8 +184,10 @@ class DisciplineDecisionView(APIView):
         action.is_approved=True; action.approved_by=request.user; action.save(update_fields=['is_approved','approved_by'])
         if action.action_type=='SUSPENSION': action.user.status='SUSPENDED'; action.user.save(update_fields=['status'])
         elif action.action_type=='DISMISSAL':
-            # Dismissal remains the disciplinary outcome. The account uses valid membership state plus inactive login.
-            action.user.status='SUSPENDED'; action.user.is_active=False; action.user.save(update_fields=['status','is_active'])
+            # §31: dismissal is its own terminal state (DISMISSED plus
+            # inactive login) — no longer recorded as a suspension, so
+            # the member leaves every member list.
+            action.user.status='DISMISSED'; action.user.is_active=False; action.user.save(update_fields=['status','is_active'])
         return Response(DisciplineSerializer(action).data)
 
 class NotificationListView(generics.ListAPIView):
@@ -201,6 +210,20 @@ class NotificationDeleteView(APIView):
         notification=visible_notifications(request.user).filter(pk=pk).first()
         if notification is None: raise NotFound('Notification not found.')
         notification.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+class NotificationArchiveView(APIView):
+    permission_classes=[permissions.IsAuthenticated]
+    def post(self,request,pk):
+        # §31: recipient-scoped archiving, mirroring the §28 delete
+        # endpoint. The row is kept (is_archived) but leaves the
+        # inbox: the list endpoint and unread counts exclude archived
+        # copies by default. Archiving an already-archived copy is a
+        # no-op success, so multi-select retries are safe.
+        notification=visible_notifications(request.user,include_archived=True).filter(pk=pk).first()
+        if notification is None: raise NotFound('Notification not found.')
+        if not notification.is_archived:
+            notification.is_archived=True
+            notification.save(update_fields=['is_archived'])
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 class DeviceListCreateView(generics.ListCreateAPIView):

@@ -153,7 +153,7 @@ class BrainSection26Tests(TestCase):
         self.assertFalse(CommunityReport.objects.exists())
 
         result = act(self.director, item.pk, 'handoff', item.version, confirmed=True)
-        self.assertEqual(result.state, 'HANDED_OFF')
+        self.assertEqual(result.state, 'APPLIED')  # §31: published = reviewed
         post = CommunityVoicePost.objects.get(status='PUBLISHED')
         self.assertIn('ready to work', post.body)
         self.assertIn('Aisha Bello', post.attribution)

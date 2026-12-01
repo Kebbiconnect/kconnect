@@ -121,9 +121,11 @@ def duplicate_conflict(kind, title, application_link='', exclude_item_pk=None,
             if best[0] == 'exact':
                 return best[0], best[1]
     # Only items that already carry a draft (REVIEW) or are live
-    # (HANDED_OFF) count: a merely WAITING item must not block this one —
-    # it will itself be caught by the article/hub check when its turn comes.
-    items = Item.objects.filter(kind=kind, state__in=('REVIEW', 'HANDED_OFF'))
+    # (HANDED_OFF, or APPLIED — the terminal state a successful publish
+    # has landed in since §31) count: a merely WAITING item must not
+    # block this one — it will itself be caught by the article/hub
+    # check when its turn comes.
+    items = Item.objects.filter(kind=kind, state__in=('REVIEW', 'HANDED_OFF', 'APPLIED'))
     if exclude_item_pk:
         items = items.exclude(pk=exclude_item_pk)
     for t in items.order_by('-created_at').values_list('title', flat=True)[:300]:
@@ -398,8 +400,10 @@ def publish_brain_item(item, overrides=None):
         # CommunityReport — carrying the resident's own words, their
         # public attribution (or the approved anonymous label), a link
         # to the original post and a rendered quote card. VOICE never
-        # auto-publishes and sends no member notification: it reaches
-        # here only through the editorial desk handoff.
+        # auto-publishes: it reaches here only through the editorial
+        # desk handoff or the owner's publish-item call. Since §31
+        # (owner, 1 Dec 2026) a published voice notifies all members,
+        # like every other published content type.
         from core.models import CommunityVoicePost
         from core.voice_cards import render_card
 
@@ -435,6 +439,12 @@ def publish_brain_item(item, overrides=None):
         result = {'published': True, 'kind': 'VOICE', 'slug': f'voice-post-{post.pk}',
                   'url_path': '/civic/community-voice/',
                   'image_warning': ''}
+        # Owner (1 Dec 2026, §31): all members get an app notification
+        # when a Community Voice is posted, as for news/opportunities.
+        from core.notifications import notify_all_members
+        transaction.on_commit(lambda pid=post.pk, title=post.title: notify_all_members(
+            'NEW_VOICE', 'New Community Voice on KPN', title,
+            link='/civic/community-voice/', target_type='voice', target_id=pid))
     elif item.kind == 'IMPACT':
         # Human Impact File (29 Nov 2026): mirrors the SIGNAL branch —
         # a Campaign plus a StoryProfile of kind IMPACT carrying the
@@ -545,7 +555,14 @@ def publish_brain_item(item, overrides=None):
 
     item.draft = draft
     item.title = draft['title']
-    item.state = 'HANDED_OFF'
+    # §31 (owner, 1 Dec 2026): the brain holds standing permission to
+    # auto-publish, so a successfully published item counts as
+    # REVIEWED — it lands in the terminal APPLIED state, not
+    # HANDED_OFF. Only a publish that fails (BrainError raised above,
+    # before this point) leaves the item in REVIEW/WAITING for a
+    # human. HANDED_OFF remains the state for desk handoffs whose
+    # content is not live yet (e.g. a news article left PENDING).
+    item.state = 'APPLIED'
     item.version += 1
     item.save()
     Job.objects.filter(item=item, state__in=['QUEUED', 'BLOCKED']).update(state='DONE', error_code='')

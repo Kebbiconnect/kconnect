@@ -104,5 +104,53 @@
             {% endif %}
         </div>
     </div>
+
+    <!-- Verified Members Section (assign the Community Reporter level) -->
+    <div class="kpn-card">
+        <div class="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
+            <h2 class="kpn-h3 text-gray-800 dark:text-white flex items-center">
+                <i class="fas fa-user-plus text-kpn-green mr-2"></i> Verified Members
+            </h2>
+            <span class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-bold">{{ eligible_members|length }}</span>
+        </div>
+        <div class="p-6">
+            {% if eligible_members %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 dark:bg-gray-700 text-xs text-gray-500 uppercase">
+                            <th class="p-4 text-left">Member Name</th>
+                            <th class="p-4 text-left">Location</th>
+                            <th class="p-4 text-left">Joined</th>
+                            <th class="p-4 text-left">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                        {% for member in eligible_members %}
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                            <td class="p-4 font-medium text-gray-900 dark:text-white">{{ member.get_full_name }}</td>
+                            <td class="p-4 text-gray-600 dark:text-gray-400">{{ member.get_jurisdiction }}</td>
+                            <td class="p-4 text-gray-500 text-xs">{{ member.date_joined|date:"M Y" }}</td>
+                            <td class="p-4">
+                                <form action="{% url 'staff:promote_to_community_reporter' member.id %}" method="POST" class="inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="bg-kpn-green hover:bg-green-600 text-white px-3 py-1 rounded shadow text-xs font-semibold transition" title="Assign the Community Reporter level">
+                                        <i class="fas fa-arrow-up mr-1"></i> Make Community Reporter
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-8 text-gray-500">
+                <i class="fas fa-users text-4xl mb-3 text-gray-300"></i>
+                <p>No verified members are waiting for the Community Reporter level.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
 </div>
 {% endblock %}

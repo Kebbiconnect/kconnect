@@ -164,7 +164,7 @@ class VoiceBackendTests(TestCase):
         item = review_item('VOICE', voice_draft(), 'ma-voice-1',
                            source_url='https://facebook.com/example/posts/2')
         result = act(self.director, item.pk, 'handoff', item.version, confirmed=True)
-        self.assertEqual(result.state, 'HANDED_OFF')
+        self.assertEqual(result.state, 'APPLIED')  # §31: published = reviewed
         post = CommunityVoicePost.objects.get(status='PUBLISHED')
         self.assertIn('ready to work', post.body)
         self.assertEqual(post.attribution, 'Aisha Bello (@aishabello)')
@@ -357,7 +357,7 @@ class ImpactKindTests(TestCase):
         item = review_item('IMPACT', self._impact_draft(), 'ma-impact-3',
                            source_url='https://example.com/impact-2')
         result = act(self.director, item.pk, 'handoff', item.version, confirmed=True)
-        self.assertEqual(result.state, 'HANDED_OFF')
+        self.assertEqual(result.state, 'APPLIED')  # §31: published = reviewed
         article = Campaign.objects.get(title='The widow who rebuilt the village well')
         self.assertEqual(article.status, 'PUBLISHED')
         profile = StoryProfile.objects.get(article=article)

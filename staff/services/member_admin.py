@@ -19,7 +19,12 @@ def pending_applicants_qs(viewer):
  return users_in_jurisdiction(viewer,base) if can_approve_members(viewer) else base.none()
 
 def members_qs(viewer):
- base=User.objects.filter(is_superuser=False).select_related("role_definition","zone","lga","ward").order_by("last_name","first_name","id")
+ # §31 (owner, 1 Dec 2026): rejected applicants and dismissed members
+ # are not members — they never appear in member lists (the API
+ # members endpoint, member detail and mobilisation all read through
+ # here). Their records stay in the database for audit, reachable
+ # through the pending/applicant and admin surfaces, not this list.
+ base=User.objects.filter(is_superuser=False).exclude(status__in=("REJECTED","DISMISSED")).select_related("role_definition","zone","lga","ward").order_by("last_name","first_name","id")
  return users_in_jurisdiction(viewer,base) if viewer.role in {"STATE","ZONAL","LGA","WARD"} else base.filter(pk=viewer.pk)
 
 def assert_can_decide(approver,applicant):

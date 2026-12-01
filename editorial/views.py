@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.db.models import Count
 from .access import active, editor, manager, items_for
-from .forms import DraftForm, SourceForm
+from .forms import DraftForm, SourceForm, VoicePostForm
 from .models import Audit, Control, Item, Job, LinkCheck, Source
 from .services import act, save_review, source_current
 
@@ -91,6 +91,75 @@ def source_edit(request,pk=None):
         source=form.save();Audit.objects.create(actor=request.user,action='SOURCE_SAVED',detail={'source_id':source.pk})
         messages.success(request,'Source saved. Pages are fetched only by the bounded job runner.');return redirect('editorial:index')
     return render(request,'editorial/source.html',{'form':form,'source':source})
+
+# ─── Community Voice management (§31, owner 1 Dec 2026) ─────────────────
+# Creating a voice post by hand, editing a quote and regenerating its
+# card used to be possible only through the Django admin, and no
+# website navigation led to any of it. These pages live in the
+# Editorial Assistant, behind the same editor() gate as the desk
+# handoff actions, and publish exactly the way the brain path does
+# (editorial/publish.py): a PUBLISHED CommunityVoicePost with a
+# rendered quote card, and a member notification on create.
+
+@login_required
+def voice_list(request):
+    if not editor(request.user):raise PermissionDenied
+    from core.models import CommunityVoicePost
+    posts=CommunityVoicePost.objects.select_related('lga','created_by')
+    page=Paginator(posts,25).get_page(request.GET.get('page'))
+    return render(request,'editorial/voices.html',{'page':page})
+
+@login_required
+def voice_new(request):
+    if not editor(request.user):raise PermissionDenied
+    form=VoicePostForm(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        from django.utils import timezone
+        from core.voice_cards import render_card
+        post=form.save(commit=False)
+        # Match the brain publish path: a crafted summary quote,
+        # published immediately with its quote card.
+        post.format='QUOTE';post.is_summary=True
+        post.status='PUBLISHED';post.published_at=timezone.now()
+        post.created_by=request.user;post.reviewed_by=request.user
+        post.save()
+        post.card_image.save(f'voice-post-{post.pk}.png',render_card(post),save=True)
+        Audit.objects.create(actor=request.user,action='VOICE_CREATED',detail={'voice_id':post.pk})
+        # Published content notifies all members (§31 Fix 1), on any path.
+        from core.notifications import notify_all_members
+        transaction.on_commit(lambda pid=post.pk, title=post.title: notify_all_members(
+            'NEW_VOICE', 'New Community Voice on KPN', title,
+            link='/civic/community-voice/', target_type='voice', target_id=pid))
+        messages.success(request,'Community Voice post published with its quote card.')
+        return redirect('editorial:voice_edit',pk=post.pk)
+    return render(request,'editorial/voice_form.html',{'form':form,'post':None})
+
+@login_required
+def voice_edit(request,pk):
+    if not editor(request.user):raise PermissionDenied
+    from core.models import CommunityVoicePost
+    post=get_object_or_404(CommunityVoicePost,pk=pk)
+    form=VoicePostForm(request.POST or None,instance=post)
+    if request.method=='POST' and form.is_valid():
+        form.save()
+        Audit.objects.create(actor=request.user,action='VOICE_EDITED',detail={'voice_id':post.pk})
+        messages.success(request,'Voice post saved. If the quote or attribution changed, regenerate the card so the image matches.')
+        return redirect('editorial:voice_edit',pk=post.pk)
+    return render(request,'editorial/voice_form.html',{'form':form,'post':post})
+
+@login_required
+@require_POST
+def voice_regenerate(request,pk):
+    if not editor(request.user):raise PermissionDenied
+    from core.models import CommunityVoicePost
+    from core.voice_cards import render_card
+    post=get_object_or_404(CommunityVoicePost,pk=pk)
+    # The website-UI equivalent of the §30 admin action: re-render
+    # from the post's current fields and replace the card image.
+    post.card_image.save(f'voice-post-{post.pk}.png',render_card(post),save=True)
+    Audit.objects.create(actor=request.user,action='VOICE_CARD_REGENERATED',detail={'voice_id':post.pk})
+    messages.success(request,'Quote card regenerated from the current quote and attribution.')
+    return redirect('editorial:voice_edit',pk=post.pk)
 
 @login_required
 @require_POST

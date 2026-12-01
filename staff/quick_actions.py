@@ -17,6 +17,9 @@ def actions_for(user):
     # their existing decorators; API capabilities never grant extra web access.
     add('applications', 'Applications', 'user-check', 'staff:approve_members', 'REVIEW_APPLICANTS' in caps)
     add('editorial', 'Review articles', 'newspaper', 'campaigns:approval_queue', 'REVIEW_ARTICLES' in caps)
+    # §31: Community Voice management lives in the Editorial Assistant;
+    # the gate mirrors editorial.access.EDITORS exactly.
+    add('voice_posts', 'Community Voice', 'microphone', 'editorial:voice_list', title in {'Director of Media & Communications', 'Assistant Director of Media & Communications', 'President', 'General Secretary'})
     add('donations', 'Donations', 'receipt', 'donations:treasurer_donations', full or title == 'Director of Finance')
     add('expenses', 'Expenses', 'wallet', 'donations:expenses_list', full or title == 'Finance Operations Officer')
     add('financial_reports', 'Financial reports', 'chart-line', 'donations:financial_reports', full or title == 'Finance Operations Officer')
@@ -25,6 +28,12 @@ def actions_for(user):
     add('events_create', 'Create event', 'calendar-plus', 'events:create_event', 'MANAGE_EVENTS' in caps)
     add('minutes', 'Meeting minutes', 'file-alt', 'events:all_meeting_minutes', 'EDIT_MINUTES' in caps)
     add('women', 'Women’s programmes', 'users', 'staff:womens_programs_list', full or title in {"Director of Women's Development", "Assistant Director of Women's Development"})
+    # §31 audit: the women members list page existed with no link to it.
+    add('women_members', 'Women members', 'female', 'staff:women_members', full or title in {"Director of Women's Development", "Assistant Director of Women's Development"})
+    # §31 audit: the Vice President's own directory and disciplinary
+    # review pages existed with no link to them.
+    add('vp_directory', 'Staff directory (VP)', 'address-book', 'staff:vice_president_staff_directory', title == 'Vice President')
+    add('vp_discipline', 'Disciplinary review (VP)', 'gavel', 'staff:vice_president_disciplinary_review', title == 'Vice President')
     add('youth', 'Youth programmes', 'graduation-cap', 'staff:youth_programs_list', full or title == 'Director of Youth Development')
     add('welfare', 'Welfare programmes', 'hands-helping', 'staff:welfare_programs_list', full or title == 'Director of Member Support & Welfare')
     add('faq', 'Manage FAQ', 'question-circle', 'staff:faq_list', 'MANAGE_FAQ' in caps)
@@ -46,6 +55,8 @@ def actions_for(user):
     add('staff', 'Staff directory', 'users-cog', 'staff:manage_staff', 'STAFF_VIEW' in caps)
     add('discipline', 'Discipline', 'gavel', 'staff:disciplinary_actions', 'VIEW_DISCIPLINE' in caps)
     add('export', 'Export members', 'file-csv', 'staff:export_members_csv', 'EXPORT_MEMBERS' in caps)
+    # §31 audit: the PDF export endpoint existed with no link to it.
+    add('export_pdf', 'Export members (PDF)', 'file-pdf', 'staff:export_members_pdf', 'EXPORT_MEMBERS' in caps)
     add('all_articles', 'All articles', 'list', 'campaigns:all_campaigns', 'ALL_ARTICLES' in caps)
     add('review_media', 'Review media', 'check-double', 'media:review_media', 'REVIEW_MEDIA' in caps)
     add('announcements_list', 'Announcements', 'bullhorn', 'staff:announcements_list', 'CREATE_ANNOUNCEMENT' in caps)
