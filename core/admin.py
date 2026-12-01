@@ -107,6 +107,24 @@ class CommunityVoicePostAdmin(admin.ModelAdmin):
     list_display = ('title', 'attribution', 'platform', 'status', 'published_at')
     list_filter = ('status', 'platform', 'format', 'category')
     search_fields = ('title', 'body', 'attribution')
+    actions = ('regenerate_quote_card',)
+
+    @admin.action(description='Regenerate quote card')
+    def regenerate_quote_card(self, request, queryset):
+        """Re-render the quote card from the post's current fields.
+
+        Mirrors the publish-time save in editorial/publish.py, so an
+        editor can correct a post's body/context and refresh its card
+        without republishing (website §30, 30 Nov 2026).
+        """
+        from .voice_cards import render_card
+        done = 0
+        for post in queryset:
+            card = render_card(post)
+            post.card_image.save(f'voice-post-{post.pk}.png', card, save=True)
+            done += 1
+        self.message_user(
+            request, f'Regenerated quote card for {done} post(s).')
 
 @admin.register(ImpactStory)
 class ImpactStoryAdmin(admin.ModelAdmin):

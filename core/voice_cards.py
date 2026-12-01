@@ -8,8 +8,12 @@ attribution set as name / descriptor / platform line, and a footer
 carrying the motto and the website address.
 
 Fonts: subsetted Noto Serif / Noto Sans TrueType files ship in
-``static/fonts/`` (Latin coverage incl. the naira sign and curly
-quotes); DejaVu files in the same folder are the fallback.
+``static/fonts/`` (Latin, Latin Extended and IPA Extensions coverage,
+including the naira sign, curly quotes and the Hausa hooked letters
+ɓ ɗ ƙ ƴ). As a second line of defence, every text block is checked
+against its font's cmap before drawing: if a character is missing,
+that block is drawn in the matching DejaVu face instead, so a letter
+can never silently render as a blank gap.
 
 ``render_card(post)`` returns a ``django.core.files.base.ContentFile``
 holding the PNG bytes, ready to save into ``post.card_image``.
@@ -19,6 +23,7 @@ import os
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
 WIDTH, HEIGHT = 1080, 1350
@@ -39,35 +44,61 @@ DIVIDER = (30, 81, 54)          # footer hairline
 _FONT_DIR = os.path.join(settings.BASE_DIR, 'static', 'fonts')
 
 
-def _font(name, fallback, size):
-    path = os.path.join(_FONT_DIR, name)
+_CMAP_CACHE = {}
+
+
+def _cmap(filename):
+    """Best cmap for a font file in ``_FONT_DIR`` (cached); None if the
+    file cannot be read."""
+    if filename not in _CMAP_CACHE:
+        try:
+            _CMAP_CACHE[filename] = TTFont(
+                os.path.join(_FONT_DIR, filename), lazy=True).getBestCmap()
+        except Exception:
+            _CMAP_CACHE[filename] = None
+    return _CMAP_CACHE[filename]
+
+
+def _covers(filename, text):
+    """True when the font's cmap has a glyph for every char of ``text``."""
+    cmap = _cmap(filename)
+    if cmap is None:
+        return False
+    return all(ord(ch) in cmap for ch in text)
+
+
+def _font(name, fallback, size, text=''):
+    """Load ``name`` at ``size``; if it cannot draw ``text`` (a glyph is
+    missing), load the DejaVu ``fallback`` face instead."""
+    chosen = name if _covers(name, text) else fallback
+    path = os.path.join(_FONT_DIR, chosen)
     if not os.path.exists(path):
         path = os.path.join(_FONT_DIR, fallback)
     return ImageFont.truetype(path, size)
 
 
-def serif(size):
-    return _font('NotoSerif-Regular.ttf', 'DejaVuSans.ttf', size)
+def serif(size, text=''):
+    return _font('NotoSerif-Regular.ttf', 'DejaVuSans.ttf', size, text)
 
 
-def serif_bold(size):
-    return _font('NotoSerif-Bold.ttf', 'DejaVuSans-Bold.ttf', size)
+def serif_bold(size, text=''):
+    return _font('NotoSerif-Bold.ttf', 'DejaVuSans-Bold.ttf', size, text)
 
 
-def serif_italic(size):
-    return _font('NotoSerif-Italic.ttf', 'DejaVuSans-Oblique.ttf', size)
+def serif_italic(size, text=''):
+    return _font('NotoSerif-Italic.ttf', 'DejaVuSans-Oblique.ttf', size, text)
 
 
-def sans(size):
-    return _font('NotoSans-Regular.ttf', 'DejaVuSans.ttf', size)
+def sans(size, text=''):
+    return _font('NotoSans-Regular.ttf', 'DejaVuSans.ttf', size, text)
 
 
-def sans_semibold(size):
-    return _font('NotoSans-SemiBold.ttf', 'DejaVuSans-Bold.ttf', size)
+def sans_semibold(size, text=''):
+    return _font('NotoSans-SemiBold.ttf', 'DejaVuSans-Bold.ttf', size, text)
 
 
-def sans_bold(size):
-    return _font('NotoSans-Bold.ttf', 'DejaVuSans-Bold.ttf', size)
+def sans_bold(size, text=''):
+    return _font('NotoSans-Bold.ttf', 'DejaVuSans-Bold.ttf', size, text)
 
 
 def _tracked_width(draw, text, font, tracking):
@@ -125,39 +156,52 @@ def render_card(post):
         draw.line([(0, y), (WIDTH, y)], fill=row)
 
     # Ghost quotation mark, oversized, drifting off the top-right.
-    draw.text((612, 96), '\u201c', font=serif_bold(660), fill=GHOST_GREEN)
+    draw.text((612, 96), '\u201c', font=serif_bold(660, '\u201c'), fill=GHOST_GREEN)
 
     # Header: gold-ringed monogram + wordmark lines.
     disc_cx, disc_cy, disc_r = MARGIN + 42, 128, 42
     draw.ellipse([disc_cx - disc_r, disc_cy - disc_r,
                   disc_cx + disc_r, disc_cy + disc_r],
                  outline=GOLD, width=4)
-    mono_font = sans_bold(29)
     mono = 'KPN'
+    mono_font = sans_bold(29, mono)
     mw = draw.textlength(mono, font=mono_font)
     draw.text((disc_cx - mw / 2, disc_cy - 19), mono, font=mono_font, fill=GOLD)
     head_x = MARGIN + 108
     _draw_tracked(draw, head_x, 92, 'KEBBI PROGRESSIVE YOUTH NETWORK',
-                  sans_semibold(24), SAGE, 4)
+                  sans_semibold(24, 'KEBBI PROGRESSIVE YOUTH NETWORK'), SAGE, 4)
     _draw_tracked(draw, head_x, 130, 'COMMUNITY VOICE',
-                  sans_bold(41), GOLD, 7)
+                  sans_bold(41, 'COMMUNITY VOICE'), GOLD, 7)
     draw.rectangle([MARGIN, 216, WIDTH - MARGIN, 218], fill=GOLD_MUTED)
 
     # Quotation mark above the words.
-    draw.text((MARGIN - 6, 252), '\u201c', font=serif_bold(180), fill=GOLD)
+    draw.text((MARGIN - 6, 252), '\u201c', font=serif_bold(180, '\u201c'), fill=GOLD)
 
     # The quote: serif, cream, sized down until it sits comfortably.
+    # However long the body is, the wrapped lines are capped at the
+    # quote box (with an ellipsis on the last kept line) so the
+    # attribution block below can never be pushed into the footer.
     body_text = (post.body or '').strip()
     quote_top = 486
     quote_bottom_limit = 936
+    box_height = quote_bottom_limit - quote_top
     size = 68
-    while size >= 32:
-        font = serif(size)
+    font = serif(size, body_text)
+    lines = _wrap(draw, body_text, font, CONTENT_W)
+    line_height = int(size * 1.45)
+    while len(lines) * line_height > box_height and size > 26:
+        size -= 2
+        font = serif(size, body_text)
         lines = _wrap(draw, body_text, font, CONTENT_W)
         line_height = int(size * 1.45)
-        if len(lines) * line_height <= quote_bottom_limit - quote_top:
-            break
-        size -= 2
+    if len(lines) * line_height > box_height:
+        max_lines = max(1, box_height // line_height)
+        lines = lines[:max_lines]
+        last = lines[-1].rstrip()
+        while last and draw.textlength(last + '\u2026', font=font) > CONTENT_W:
+            cut = last.rfind(' ')
+            last = last[:cut] if cut > 0 else last[:-1]
+        lines[-1] = (last + '\u2026') if last else '\u2026'
     y = quote_top
     for line in lines:
         draw.text((MARGIN, y), line, font=font, fill=CREAM)
@@ -170,11 +214,12 @@ def render_card(post):
     name, descriptor = _split_attribution(post.attribution)
     name_y = rule_y + 36
     if name:
-        draw.text((MARGIN, name_y), name[:60], font=sans_bold(40), fill=CREAM)
+        draw.text((MARGIN, name_y), name[:60],
+                  font=sans_bold(40, name[:60]), fill=CREAM)
     block_y = name_y + 62
     if descriptor:
         draw.text((MARGIN, block_y), descriptor[:70],
-                  font=serif_italic(33), fill=GOLD_SOFT)
+                  font=serif_italic(33, descriptor[:70]), fill=GOLD_SOFT)
         block_y += 52
     meta_bits = []
     if post.platform:
@@ -184,15 +229,16 @@ def render_card(post):
     if getattr(post, 'format_label', ''):
         meta_bits.append(post.format_label)
     if meta_bits:
-        _draw_tracked(draw, MARGIN, block_y, ' · '.join(meta_bits).upper(),
-                      sans(25), SAGE_MUTED, 2)
+        meta_text = ' · '.join(meta_bits).upper()
+        _draw_tracked(draw, MARGIN, block_y, meta_text,
+                      sans(25, meta_text), SAGE_MUTED, 2)
 
     # Footer: hairline, motto left, address right, gold baseline.
     draw.rectangle([MARGIN, 1206, WIDTH - MARGIN, 1207], fill=DIVIDER)
     draw.text((MARGIN, 1236), 'One Voice, One Change',
-              font=serif_italic(33), fill=GOLD)
-    addr_font = sans_semibold(26)
+              font=serif_italic(33, 'One Voice, One Change'), fill=GOLD)
     addr = 'kpn.com.ng'
+    addr_font = sans_semibold(26, addr)
     aw = draw.textlength(addr, font=addr_font)
     draw.text((WIDTH - MARGIN - aw, 1242), addr, font=addr_font, fill=SAGE)
     draw.rectangle([0, HEIGHT - 8, WIDTH, HEIGHT], fill=GOLD)
