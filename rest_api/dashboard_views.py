@@ -76,12 +76,15 @@ def work_sections(user,caps):
  if "VERIFY_DONATION" in caps:
   add("finance","Donations awaiting verification","finance",[row(d,d.donor_name,"NGN "+str(d.amount),d.status,"finance") for d in Donation.objects.filter(status="UNVERIFIED").order_by("-created_at")[:5]],"No donations are awaiting verification.")
  if "MANAGE_FINANCIAL_REPORTS" in caps:
+  # §32 W-06: the Finance Operations Officer records verified donations —
+  # his app queue mirrors the web "Donations to record" queue (VERIFIED).
+  add("donations_to_record","Donations to record","finance",[row(d,d.donor_name,"NGN "+str(d.amount),d.status,"finance") for d in Donation.objects.filter(status="VERIFIED").order_by("-verified_at")[:5]],"No verified donations are awaiting recording.")
   add("finance","Financial reporting","financial_reports",[row(r,r.title,"", "","financial_reports") for r in FinancialReport.objects.order_by("-created_at")[:5]],"No financial reports have been recorded.")
  if {"MANAGE_AUDIT_REPORTS","VIEW_AUDIT_REPORTS"}&caps:
   qs=AuditReport.objects.filter(submitted_by=user) if "MANAGE_AUDIT_REPORTS" in caps else AuditReport.objects.all()
   add("audit","Audit reports","audit_reports",[row(r,r.title,"",r.status,"audit_reports") for r in qs.order_by("-created_at")[:5]],"No authorized audit reports are available.")
  if {"LEGAL_REVIEW","DECIDE_DISCIPLINE"}&caps:
-  add("discipline","Pending disciplinary review","discipline",[row(d,d.user.get_full_name() or d.user.username,d.get_action_type_display(),"PENDING","discipline") for d in DisciplinaryAction.objects.filter(is_approved=False,user__is_superuser=False).select_related("user")[:5]],"No disciplinary actions await review.")
+  add("discipline","Pending disciplinary review","discipline",[row(d,d.user.get_full_name() or d.user.username,d.get_action_type_display(),"PENDING","discipline") for d in DisciplinaryAction.objects.filter(status='PENDING',user__is_superuser=False).select_related("user")[:5]],"No disciplinary actions await review.")
  for kind,(model,serializer,cap) in PROGRAMS.items():
   if cap in caps:
    route="programs/"+kind
@@ -138,7 +141,7 @@ class MyDashboardView(APIView):
    audits=AuditReport.objects.filter(submitted_by=user)
    blocks.append(block("audit","Audit & accountability",[item("draft","Draft audits",audits.filter(status="DRAFT").count()),item("submitted","Submitted audits",audits.filter(status="SUBMITTED").count()),item("financial_reports","Financial reports",FinancialReport.objects.count())]))
   if "LEGAL_REVIEW" in caps or "DECIDE_DISCIPLINE" in caps:
-   blocks.append(block("discipline","Disciplinary review",[item("pending","Pending actions",DisciplinaryAction.objects.filter(is_approved=False).count())]))
+   blocks.append(block("discipline","Disciplinary review",[item("pending","Pending actions",DisciplinaryAction.objects.filter(status='PENDING').count())]))
   for kind,(model,serializer,cap) in PROGRAMS.items():
    if cap in caps:
     programs=scoped_programs(model,user)
@@ -217,7 +220,7 @@ class PresidentDashboardView(APIView):
     item("total_expenses","Expenses",str(Expense.objects.aggregate(v=Sum("amount"))["v"] or Decimal("0")),"NGN"),
    ]),
    block("oversight","Oversight",[
-    item("pending_disciplinary","Pending disciplinary actions",DisciplinaryAction.objects.filter(is_approved=False).count()),
+    item("pending_disciplinary","Pending disciplinary actions",DisciplinaryAction.objects.filter(status='PENDING').count()),
     item("pending_reports","Unreviewed reports",Report.objects.filter(is_reviewed=False).count()),
     item("total_reports","Total reports",Report.objects.count()),
     item("community_reports_pending","Pending community reports",CommunityReport.objects.filter(status="PENDING").count()),

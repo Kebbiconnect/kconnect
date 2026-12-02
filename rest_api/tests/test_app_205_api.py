@@ -26,7 +26,12 @@ def client_for(user):
 
 class MemberSearchTests(TestCase):
     def setUp(self):
-        self.viewer = media_director('s205_director')
+        # §32 Decision 3 (deliberately updated): the member directory —
+        # including search by phone/email — is limited to the five
+        # state-wide titles and area leaders. The Director of Media &
+        # Communications no longer has directory access, so the search
+        # contract is exercised as the President.
+        self.viewer = president('s205_director')
         zone, lga, ward = geo()
         self.target = User.objects.create_user(
             username='s205_target', role='GENERAL', status='VERIFIED',

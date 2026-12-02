@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}Privacy Policy - KPN{% endblock %}
+{% block meta_description %}How the Kebbi Progressive Youth Network (KPN) collects, uses and protects personal information on its website and app.{% endblock %}
+
+{% block content %}
+<section class="kpn-page-hero">
+    <div class="kpn-home-container">
+        <h1>Privacy Policy</h1>
+        <p>How KPN handles your information — in plain words.</p>
+    </div>
+</section>
+
+<div class="kpn-home-container">
+    {% include 'includes/breadcrumbs.html' %}
+</div>
+
+<div class="kpn-home-container pb-12">
+    <div class="max-w-3xl mx-auto space-y-8">
+
+        <p class="text-sm text-gray-500 dark:text-gray-400">Last updated: 2 December 2026</p>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Who we are</h2>
+            <p>The Kebbi Progressive Youth Network (KPN) — "One Voice, One Change" — is a youth network registered with the Corporate Affairs Commission (CAC) as Incorporated Trustees. KPN works across all 21 local government areas of Kebbi State under its Constitution, adopted on 10 June 2025. This policy explains what personal information the KPN website and mobile app collect, why, and who can see it.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">When you apply to join KPN</h2>
+            <p>When you apply for a leadership position on this website, or apply for membership in the app, we collect your username, email address, password (stored in hashed form, never in plain text), first and last name, phone number, gender, a profile photo, your zone, local government area and ward, the position you are applying for, and an optional short biography. We use this information to review your application — the leaders for your area decide it — and to run your membership account. Your email address and phone number are checked so that one person does not register twice with the same details. Our Constitution asks every member to provide accurate information during registration (Article VI).</p>
+            <p class="mt-3">After you join, you may optionally add links to your Facebook, X, Instagram and TikTok profiles to your member profile.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Signing in and Telegram</h2>
+            <p>When you sign in, we record sign-in attempts — the username tried, the IP address, browser or device information, and the time — to protect accounts against password guessing. Accounts lock after repeated failed attempts.</p>
+            <p class="mt-3">Some leadership roles require a verified Telegram step. If you link Telegram, we store your Telegram user ID, username, name and photo URL as supplied by Telegram, and whether you are a member of the KPN Telegram channel.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Reports you send us</h2>
+            <p>When you report a story or a community concern, we collect your name, an optional phone number, the category and location of the concern, when it happened, your description, and any photo or video evidence you attach. Reports are reviewed by KPN reviewers; nothing is published automatically. If a concern is published, the reporter's name and phone number are not shown publicly.</p>
+            <p class="mt-3">Under our Constitution (Article XIV), reports pass through review and verification before anything is published, an allegation is never published as an established fact, and published information carries a classification that shows how strongly it has been verified.</p>
+            <p class="mt-3">When you report a suspicious opportunity listing, we collect your reason and, if you choose to give them, your name and a contact (email or phone) so the team can follow up. When you use the contact form, your name, email address and message are sent to KPN by email so we can reply; they are not stored in the website database.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Donations and notifications</h2>
+            <p>Donations are recorded by KPN finance staff — donor name, amount and the bank transaction reference — so each donation can be verified and accounted for. Notifications about your own account activity are stored in your account so you can read them on the website and in the app.</p>
+            <p class="mt-3">This website uses cookies that are needed for it to work, such as keeping you signed in securely and remembering your display preferences.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">What we do not collect</h2>
+            <p>Our forms do not ask for your national ID number (NIN), your date of birth, your bank or card details, your precise location, or your contacts.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Who can see your information</h2>
+            <p>Member contact details are visible only to the KPN leaders whose role requires them, under the network's permission rules — for example, the leaders who review applications from your area, and the senior officers who hold the state-wide directory. Public pages show office holders' names, roles and areas only. A member's personal email address and phone number are never published, and the public contact button on leadership pages dials KPN's official number, not any individual's phone.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Our constitutional commitments</h2>
+            <p>Our Constitution (Article XIV, Section 10) commits KPN to respect the dignity, privacy, safety and lawful rights of individuals and communities, and to handle sensitive information with care — it is not published where doing so could cause unnecessary harm or danger. We work to keep this policy and our practice in line with that commitment.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">How long we keep information</h2>
+            <p>We keep membership information while a membership is active, and afterwards only as part of KPN's organisational records. If you believe any information we hold about you is wrong, you can ask us to correct it.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Your rights</h2>
+            <p>You may ask what information KPN holds about you, ask us to correct it, or ask us to remove it. To make any of these requests, use the <a href="{% url 'core:contact' %}" class="font-semibold underline">Contact page</a> or call KPN on <a href="tel:{{ official_phone_tel }}" class="font-semibold underline">{{ official_phone_display }}</a>. Requests are handled by the KPN leadership.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Changes to this policy</h2>
+            <p>If this policy changes, the new version will be published on this page with a new date at the top.</p>
+        </section>
+
+    </div>
+</div>
+{% endblock %}

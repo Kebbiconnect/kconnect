@@ -22,7 +22,7 @@
      secondary surfaces only. */
   --kpn-deep:        #0b3520;
   --kpn-gold:        #d99a16;
-  --kpn-gold-dark:   #a8740a;
+  --kpn-gold-dark:   #7a5203; /* A-06: gold TEXT on pale gold #fdf3e0 = 6.28:1 (was #a8740a at 3.69:1) */
   --kpn-gold-soft:   #fdf3e0;
   --kpn-navy:        #061f37;
   --kpn-soft:        #f4f8f5;  /* pack soft background, adopted per Doc 03 */
@@ -1387,6 +1387,9 @@ footer img[alt="KPN Logo"] { background:white; border-radius:50%; padding:2px; }
 .kpn-person-card .place i { color:var(--kpn-action); margin-right:4px; }
 a.kpn-person-link { display:block; text-decoration:none; }
 a.kpn-person-link:hover h3 { color:var(--kpn-action); }
+/* §36 (owner, 2 Dec 2026): the §34 leadership-card call pill styles
+   are removed with the pill itself; the directory has no contact
+   action, and the profile-page call icon uses utility classes. */
 /* Patron cards: square face-safe photo, badge, bio toggle kept. */
 .kpn-patron-card { border:1px solid var(--kpn-line); border-radius:var(--radius-card); background:var(--kpn-surface); overflow:hidden; display:flex; flex-direction:column; height:100%; }
 .kpn-patron-card .photo { position:relative; aspect-ratio:1/1; background:var(--kpn-soft); }
@@ -1605,3 +1608,125 @@ a.kpn-person-link:hover h3 { color:var(--kpn-action); }
 .kpn-workspace-header .kpn-workspace-identity span { color: #eaf5ed; }
 .kpn-workspace-header .kpn-workspace-identity strong { color: #fff; }
 .kpn-connect-hero { background: linear-gradient(120deg, var(--kpn-action), var(--kpn-green)); color: #fff; }
+
+/* ── A-06 contrast fixes (D-01 values) ──────────────────────────
+   (1) Dark-mode links: #7fd39a on the dark surface #19221c = 9.08:1.
+   (2) Empty-state / muted text: #57635b on white = 6.29:1 (light),
+       #bac6bd on #19221c = 9.25:1 (dark).
+   (3) About bright-green structure tile now uses action green
+       #176b36: white on #176b36 = 6.58:1 (was #28a745 at 3.13:1).
+   (4) Gold text token --kpn-gold-dark darkened to #7a5203:
+       #7a5203 on pale gold #fdf3e0 = 6.28:1 (was 3.69:1). */
+.dark .kpn-breadcrumb a { color:#7fd39a; }
+.dark .kpn-feature-card p a, .dark .kpn-motto .body a { color:#7fd39a; }
+.kpn-empty-desc, .kpn-home-empty p, .kpn-empty p { color:#57635b; }
+.dark .kpn-empty-desc, .dark .kpn-home-empty p, .dark .kpn-empty p { color:#bac6bd; }
+.kpn-structure-tile.green { background:#176b36; }
+.kpn-feature-card h2 { font-size:19px; font-weight:650; line-height:1.35; margin:0 0 8px; color:var(--kpn-ink); }
+.kpn-structure-tile h3 { font-size:19px; font-weight:700; margin:0 0 4px; color:inherit; }
+.kpn-media-card h2 { font-size:15.5px; font-weight:650; margin:0; color:var(--kpn-ink); }
+
+/* ══ Stage 4 · D-01 colour tokens + D-02 type/spacing/shape (shared) ══
+   Single source for public and staff pages. Light values are the exact
+   D-01 specification. Dark warning/error were chosen and computed
+   against the dark surface #19221c (WCAG relative-luminance formula):
+     warning #f5c451 on #19221c = 10.02:1 (on dark bg #121a15 = 10.89:1)
+     error   #ff9d9d on #19221c =  8.21:1 (on dark bg #121a15 =  8.92:1)
+   Focus rings: light #176b36 = 6.16:1 on bg / 6.58:1 on surface;
+   dark #7fd39a = 9.87:1 on bg / 9.08:1 on surface — all ≥3:1.
+   Deep green/navy remain only for strong surfaces (footer); gold stays
+   an accent via the existing --kpn-gold / --kpn-gold-dark (A-06). */
+@font-face{font-family:"Source Serif 4";src:url("../../fonts/source-serif-4-600.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url("../../fonts/source-serif-4-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+/* Serif fallback for glyphs Source Serif 4 does not carry (verified by
+   cmap test: Source Serif 4 lacks ɓ ɗ ƙ ƴ Ɓ Ɗ Ƙ Ƴ; the already-shipped
+   Noto Serif covers all eight, so browsers fall back per-glyph). */
+@font-face{font-family:"Noto Serif";src:url("../../fonts/NotoSerif-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url("../../fonts/NotoSerif-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+:root{
+  --kpn-bg:#f6f8f6; --kpn-surface:#ffffff; --kpn-text:#17251c; --kpn-quiet:#57635b;
+  --kpn-border:#dce3de; --kpn-primary:#176b36; --kpn-on-primary:#ffffff;
+  --kpn-warning-text:#7a5200; --kpn-error-text:#a32020; --kpn-focus:#176b36;
+  --kpn-canvas:var(--kpn-bg); --kpn-ink:var(--kpn-text); --kpn-muted:var(--kpn-quiet); --kpn-line:var(--kpn-border);
+  --kpn-font-headline:"Source Serif 4","Noto Serif",Georgia,"Times New Roman",serif;
+  --kpn-font-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --kpn-fs-13:13px; --kpn-fs-14:14px; --kpn-fs-16:16px; --kpn-fs-20:20px; --kpn-fs-28:28px; --kpn-fs-40:40px;
+  --kpn-space-1:4px; --kpn-space-2:8px; --kpn-space-3:12px; --kpn-space-4:16px; --kpn-space-5:24px; --kpn-space-6:32px; --kpn-space-7:48px; --kpn-space-8:64px;
+  --kpn-radius-control:6px; --kpn-radius-card:8px; --kpn-control-height:44px;
+  --kpn-reading-width:70ch; --kpn-shadow:0 1px 2px rgba(23,37,28,.06);
+}
+.dark{
+  --kpn-bg:#121a15; --kpn-surface:#19221c; --kpn-text:#e6ebe7; --kpn-quiet:#bac6bd;
+  --kpn-border:#3b483e; --kpn-primary:#7fd39a; --kpn-on-primary:#0b2415;
+  --kpn-warning-text:#f5c451; --kpn-error-text:#ff9d9d; --kpn-focus:#7fd39a;
+}
+body{background:var(--kpn-bg);color:var(--kpn-text);font-family:var(--kpn-font-body);font-size:var(--kpn-fs-16)}
+a{color:var(--kpn-primary)}
+:focus-visible{outline:3px solid var(--kpn-focus);outline-offset:3px}
+.kpn-headline{font-family:var(--kpn-font-headline);font-weight:700;line-height:1.15;color:var(--kpn-text)}
+.kpn-headline-600{font-family:var(--kpn-font-headline);font-weight:600;line-height:1.25;color:var(--kpn-text)}
+.kpn-reading{max-width:var(--kpn-reading-width)}
+.kpn-fs-13{font-size:var(--kpn-fs-13)} .kpn-fs-14{font-size:var(--kpn-fs-14)} .kpn-fs-16{font-size:var(--kpn-fs-16)}
+.kpn-fs-20{font-size:var(--kpn-fs-20)} .kpn-fs-28{font-size:var(--kpn-fs-28)} .kpn-fs-40{font-size:var(--kpn-fs-40)}
+.kpn-quiet{color:var(--kpn-quiet)} .kpn-warning-text{color:var(--kpn-warning-text)} .kpn-error-text{color:var(--kpn-error-text)}
+.kpn-surface{background:var(--kpn-surface);border:1px solid var(--kpn-border);border-radius:var(--kpn-radius-card);box-shadow:var(--kpn-shadow)}
+.kpn-btn-primary{background:var(--kpn-primary);color:var(--kpn-on-primary);border-color:var(--kpn-primary);min-height:var(--kpn-control-height);border-radius:var(--kpn-radius-control)}
+.dark .kpn-btn-primary{color:var(--kpn-on-primary)}
+.kpn-btn-primary:hover{background:var(--kpn-primary);opacity:.92}
+
+/* ── Stage 4 sample: Home (D-03) ─────────────────────────────── */
+.kpn-sample-hero{display:grid;grid-template-columns:1fr 1fr;gap:var(--kpn-space-6);align-items:center;padding:var(--kpn-space-7) 0}
+.kpn-sample-hero h1{font-size:var(--kpn-fs-40);margin:0 0 var(--kpn-space-4)}
+.kpn-sample-hero .statement{font-size:var(--kpn-fs-20);line-height:1.5;color:var(--kpn-quiet);margin:0 0 var(--kpn-space-5);max-width:52ch}
+.kpn-sample-hero figure{margin:0}
+.kpn-sample-hero img{width:100%;height:100%;max-height:420px;object-fit:cover;border-radius:var(--kpn-radius-card);display:block}
+.kpn-sample-section{padding:var(--kpn-space-6) 0;border-top:1px solid var(--kpn-border)}
+.kpn-sample-section h2{font-size:var(--kpn-fs-28);margin:0 0 var(--kpn-space-5)}
+.kpn-sample-list{display:grid;gap:var(--kpn-space-4)}
+.kpn-sample-row{display:flex;gap:var(--kpn-space-4);align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--kpn-border);padding-bottom:var(--kpn-space-3)}
+.kpn-sample-row h3{font-size:var(--kpn-fs-20);margin:0 0 var(--kpn-space-1)}
+.kpn-sample-next{font-size:var(--kpn-fs-16);color:var(--kpn-quiet)}
+@media(max-width:700px){.kpn-sample-hero{grid-template-columns:1fr;padding:var(--kpn-space-5) 0}.kpn-sample-hero h1{font-size:var(--kpn-fs-28)}}
+
+/* ── Stage 4 sample: article detail (D-03) ───────────────────── */
+.kpn-article{max-width:var(--kpn-reading-width);margin:0 auto;padding:var(--kpn-space-6) var(--kpn-space-4) var(--kpn-space-7)}
+.kpn-article h1{font-size:var(--kpn-fs-40);margin:0 0 var(--kpn-space-4)}
+@media(max-width:700px){.kpn-article h1{font-size:var(--kpn-fs-28)}}
+.kpn-article .summary{font-size:var(--kpn-fs-20);line-height:1.55;color:var(--kpn-quiet);margin:0 0 var(--kpn-space-5)}
+.kpn-article-facts{display:flex;flex-wrap:wrap;gap:var(--kpn-space-2) var(--kpn-space-5);border-top:1px solid var(--kpn-border);border-bottom:1px solid var(--kpn-border);padding:var(--kpn-space-3) 0;margin-bottom:var(--kpn-space-5);font-size:var(--kpn-fs-14)}
+.kpn-article figure{margin:0 0 var(--kpn-space-5)}
+.kpn-article figure img{width:100%;height:auto;border-radius:var(--kpn-radius-card);display:block}
+.kpn-article figcaption{font-size:var(--kpn-fs-14);color:var(--kpn-quiet);margin-top:var(--kpn-space-2)}
+.kpn-article-body{font-size:var(--kpn-fs-16);line-height:1.7}
+.kpn-article-body img{max-width:100%;height:auto}
+
+/* ── Stage 4 sample: staff workspace shell + LGA workspace (D-05) ── */
+.kpn-ws-shell{min-height:100vh;background:var(--kpn-bg);color:var(--kpn-text);font-family:var(--kpn-font-body)}
+.kpn-ws-topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--kpn-space-4);padding:var(--kpn-space-3) var(--kpn-space-5);background:var(--kpn-surface);border-bottom:1px solid var(--kpn-border);position:sticky;top:0;z-index:40}
+.kpn-ws-topbar a{min-height:var(--kpn-control-height);display:inline-flex;align-items:center}
+.kpn-ws-main{max-width:1120px;margin:0 auto;padding:var(--kpn-space-5)}
+.kpn-ws-role{font-size:var(--kpn-fs-28);font-weight:600;margin:0 0 var(--kpn-space-6)}
+.kpn-ws-section{margin-bottom:var(--kpn-space-6)}
+.kpn-ws-section h2{font-size:var(--kpn-fs-20);font-weight:600;margin:0 0 var(--kpn-space-3)}
+.kpn-task-row{display:flex;gap:var(--kpn-space-4);align-items:center;justify-content:space-between;background:var(--kpn-surface);border:1px solid var(--kpn-border);border-radius:var(--kpn-radius-card);padding:var(--kpn-space-3) var(--kpn-space-4);margin-bottom:var(--kpn-space-2)}
+.kpn-task-row .type{font-size:var(--kpn-fs-13);font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--kpn-quiet)}
+.kpn-task-row .subject{font-weight:600}
+.kpn-task-row .meta{font-size:var(--kpn-fs-14);color:var(--kpn-quiet)}
+.kpn-ws-figures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--kpn-space-4)}
+.kpn-ws-figure{background:var(--kpn-surface);border:1px solid var(--kpn-border);border-radius:var(--kpn-radius-card);padding:var(--kpn-space-4)}
+.kpn-ws-figure b{display:block;font-size:var(--kpn-fs-28);line-height:1.1}
+.kpn-ws-figure span{font-size:var(--kpn-fs-14);color:var(--kpn-quiet)}
+.kpn-ws-phonebar{display:none}
+@media(max-width:700px){
+  .kpn-ws-figures{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpn-ws-phonebar{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--kpn-surface);border-top:1px solid var(--kpn-border);z-index:40}
+  .kpn-ws-phonebar a{flex:1;text-align:center;padding:var(--kpn-space-3) 0;font-size:var(--kpn-fs-13);font-weight:600;min-height:var(--kpn-control-height)}
+  .kpn-ws-main{padding-bottom:var(--kpn-space-8)}
+}
+
+/* A-12: phone-size hero variants — templates that set --hero-mobile swap
+   to the ~800px file on small screens; others keep --hero. */
+@media (max-width:640px){
+  .kpn-page-hero-photo{background:linear-gradient(90deg,rgba(14,76,34,.95) 0%,rgba(30,126,52,.86) 55%,rgba(40,167,69,.45) 100%),var(--hero-mobile,var(--hero,linear-gradient(120deg,var(--kpn-action),var(--kpn-green)))) center/cover}
+  .dark .kpn-page-hero-photo{background:linear-gradient(90deg,rgba(8,43,19,.97) 0%,rgba(17,84,36,.92) 55%,rgba(23,107,54,.62) 100%),var(--hero-mobile,var(--hero,linear-gradient(120deg,var(--kpn-action),var(--kpn-green)))) center/cover}
+}

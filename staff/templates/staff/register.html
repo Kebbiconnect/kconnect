@@ -13,6 +13,9 @@
             <p class="text-sm">One Voice, One Change</p>
         </div>
         <div class="kpn-registration kpn-card-body p-6 md:p-8">
+            <div class="kpn-alert kpn-alert-info mb-6" role="note">
+                <p class="text-sm"><strong>Please note:</strong> Registration on this web page is for leadership applications only. General members join KPN in the KPN app &mdash; see the <a href="{% url 'core:download_app' %}" class="font-semibold underline">Download the App page</a> for how to get it.</p>
+            </div>
             <form method="POST" enctype="multipart/form-data" id="registrationForm">
                 {% csrf_token %}
                 
@@ -22,13 +25,15 @@
                         <label for="first_name" class="kpn-label-text">
                             First Name *
                         </label>
-                        <input type="text" class="kpn-input" id="first_name" name="first_name" required>
+                        <input type="text" class="kpn-input" id="first_name" name="first_name" value="{{ form_values.first_name }}" required>
+                        {% if form_errors.first_name %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.first_name|join:" " }}</p>{% endif %}
                     </div>
                     <div class="kpn-form-group">
                         <label for="last_name" class="kpn-label-text">
                             Last Name *
                         </label>
-                        <input type="text" class="kpn-input" id="last_name" name="last_name" required>
+                        <input type="text" class="kpn-input" id="last_name" name="last_name" value="{{ form_values.last_name }}" required>
+                        {% if form_errors.last_name %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.last_name|join:" " }}</p>{% endif %}
                     </div>
                 </div>
                 
@@ -37,14 +42,16 @@
                         <label for="username" class="kpn-label-text">
                             Username *
                         </label>
-                        <input type="text" class="kpn-input" id="username" name="username" required>
-                        <small class="text-gray-500 dark:text-gray-400 mt-1 block">This will be your login username</small>
+                        <input type="text" class="kpn-input" id="username" name="username" value="{{ form_values.username }}" required>
+                        {% if form_errors.username %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.username|join:" " }}</p>{% endif %}
+                        <small class="text-gray-500 dark:text-gray-400 mt-1 block">This will be your login username. Web sign-in uses your username (not your email address).</small>
                     </div>
                     <div class="kpn-form-group">
                         <label for="email" class="kpn-label-text">
                             Email Address *
                         </label>
-                        <input type="email" class="kpn-input" id="email" name="email" required>
+                        <input type="email" class="kpn-input" id="email" name="email" value="{{ form_values.email }}" required>
+                        {% if form_errors.email %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.email|join:" " }}</p>{% endif %}
                     </div>
                 </div>
                 
@@ -53,7 +60,8 @@
                         <label for="phone" class="kpn-label-text">
                             Phone Number *
                         </label>
-                        <input type="tel" class="kpn-input" id="phone" name="phone" required>
+                        <input type="tel" class="kpn-input" id="phone" name="phone" value="{{ form_values.phone }}" required>
+                        {% if form_errors.phone %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.phone|join:" " }}</p>{% endif %}
                     </div>
                     <div class="kpn-form-group">
                         <label for="gender" class="kpn-label-text">
@@ -61,9 +69,10 @@
                         </label>
                         <select class="kpn-input kpn-select" id="gender" name="gender" required>
                             <option value="">Select Gender</option>
-                            <option value="M">Male</option>
-                            <option value="F">Female</option>
+                            <option value="M" {% if form_values.gender == "M" %}selected{% endif %}>Male</option>
+                            <option value="F" {% if form_values.gender == "F" %}selected{% endif %}>Female</option>
                         </select>
+                        {% if form_errors.gender %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.gender|join:" " }}</p>{% endif %}
                     </div>
                 </div>
                 
@@ -75,6 +84,7 @@
                     <input type="file" accept="image/*" class="kpn-input" id="photo" name="photo" aria-describedby="photo-help photo-error" required>
                     <p id="photo-help" class="text-sm text-gray-500 mt-1">Upload a clear photo of yourself (JPG or PNG, maximum 400 KiB).</p>
                     <p id="photo-error" class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert" hidden></p>
+                        {% if form_errors.photo %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.photo|join:" " }}</p>{% endif %}
                 </div>
                 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -82,6 +92,7 @@
                         <label for="password1" class="kpn-label-text">
                             Password *
                         </label>
+                        <small class="text-gray-500 dark:text-gray-400 mt-1 block">At least 8 characters. Common passwords are not accepted.</small>
                         <div class="relative">
                             <input type="password" class="kpn-input pr-10" id="password1" name="password1" required>
                             <button type="button" onclick="togglePassword('password1')" class="kpn-icon-btn absolute right-2 top-1/2 transform -translate-y-1/2">
@@ -89,6 +100,7 @@
                             </button>
                         </div>
                     </div>
+                        {% if form_errors.password1 %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.password1|join:" " }}</p>{% endif %}
                     <div class="kpn-form-group">
                         <label for="password2" class="kpn-label-text">
                             Confirm Password *
@@ -99,6 +111,8 @@
                                 <i class="fas fa-eye" id="password2-icon"></i>
                             </button>
                         </div>
+                    </div>
+                        {% if form_errors.password2 %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.password2|join:" " }}</p>{% endif %}
                     </div>
                 </div>
                 
@@ -113,21 +127,27 @@
                             <select class="kpn-input kpn-select" id="zone" name="zone" required>
                                 <option value="">Select Zone</option>
                                 {% for zone in zones %}
-                                <option value="{{ zone.id }}">{{ zone.name }}</option>
+                                <option value="{{ zone.id }}" {% if form_values.zone == zone.id|stringformat:"s" %}selected{% endif %}>{{ zone.name }}</option>
                                 {% endfor %}
                             </select>
+                        {% if form_errors.zone %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.zone|join:" " }}</p>{% endif %}
                         </div>
                         <div class="kpn-form-group">
                             <label for="lga" class="kpn-label-text">LGA *</label>
-                            <select class="kpn-input kpn-select disabled:opacity-50 disabled:cursor-not-allowed" id="lga" name="lga" required disabled>
+                            <select class="kpn-input kpn-select disabled:opacity-50 disabled:cursor-not-allowed" id="lga" name="lga" required {% if not form_values.lga %}disabled{% endif %}>
                                 <option value="">Select Zone first</option>
+                                {% for lga in lgas %}<option value="{{ lga.id }}" {% if form_values.lga == lga.id|stringformat:"s" %}selected{% endif %}>{{ lga.name }}</option>{% endfor %}
                             </select>
+                        {% if form_errors.lga %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.lga|join:" " }}</p>{% endif %}
                         </div>
                         <div class="kpn-form-group">
-                            <label for="ward" class="kpn-label-text">Ward *</label>
-                            <select class="kpn-input kpn-select disabled:opacity-50 disabled:cursor-not-allowed" id="ward" name="ward" disabled>
+                            <label for="ward" class="kpn-label-text">Ward (Optional)</label>
+                            <select class="kpn-input kpn-select disabled:opacity-50 disabled:cursor-not-allowed" id="ward" name="ward" {% if not form_values.ward %}disabled{% endif %}>
                                 <option value="">Select LGA first</option>
+                                {% for ward in wards %}<option value="{{ ward.id }}" {% if form_values.ward == ward.id|stringformat:"s" %}selected{% endif %}>{{ ward.name }}</option>{% endfor %}
                             </select>
+                            <small class="text-gray-500 dark:text-gray-400 mt-1 block">Optional, except when you apply for a Ward leadership position.</small>
+                        {% if form_errors.ward %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.ward|join:" " }}</p>{% endif %}
                         </div>
                     </div>
                 </div>
@@ -182,6 +202,7 @@
                                 <option value="">Select leadership tier first</option>
                             </select>
                             <p id="role-message" class="text-sm mt-2"></p>
+                        {% if form_errors.role_definition %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.role_definition|join:" " }}</p>{% endif %}
                         </div>
                     </div>
                 </div>
@@ -192,7 +213,8 @@
                         Brief Biography (Optional)
                     </label>
                     <textarea class="kpn-textarea" id="bio" name="bio" rows="3" 
-                              placeholder="Tell us about yourself, your experience, and why you want to join KPN..."></textarea>
+                              placeholder="Tell us about yourself, your experience, and why you want to join KPN...">{{ form_values.bio }}</textarea>
+                        {% if form_errors.bio %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.bio|join:" " }}</p>{% endif %}
                 </div>
                 
                 <!-- Terms -->
@@ -211,6 +233,10 @@
                         <i class="fas fa-user-plus mr-2"></i> Register with KPN
                     </button>
                 </div>
+
+                <p class="text-center text-sm text-gray-600 dark:text-gray-400 mt-3">
+                    Read how KPN handles your information in our <a href="{% url 'core:privacy_policy' %}" target="_blank" class="text-kpn-green hover:underline font-semibold">Privacy Policy</a>.
+                </p>
                 
                 <div class="text-center mt-4">
                     <p class="text-sm text-gray-600 dark:text-gray-400">

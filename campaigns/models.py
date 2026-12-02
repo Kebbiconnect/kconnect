@@ -125,6 +125,11 @@ class Campaign(models.Model):
         help_text="Note from editor when returning article for revision"
     )
 
+    is_election_finding = models.BooleanField(
+        default=False,
+        help_text="Editor-set label: this published article is an election "
+                  "observation finding. Only labelled articles appear as "
+                  "findings on the Election Observation page.")
     views = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

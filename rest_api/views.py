@@ -369,7 +369,7 @@ class VPOversightView(APIView):
         return Response({
             "zonal_directors_active": zonal_directors,
             "lga_coordinators_active": lga_coordinators,
-            "disciplinary_cases": DisciplinaryAction.objects.filter(is_approved=False).count(),
+            "disciplinary_cases": DisciplinaryAction.objects.filter(status='PENDING').count(),
             "operational_reports": Report.objects.count()
         })
 
@@ -437,8 +437,10 @@ class MemberListView(generics.ListAPIView):
     serializer_class = MemberSerializer
     permission_classes = [permissions.IsAuthenticated, IsVerifiedMember, capability_permission('VIEW_MEMBERS')]
     def get_queryset(self):
-        from staff.services.member_admin import members_qs
-        queryset=members_qs(self.request.user)
+        # §32 Decision 3: the API member list follows the same shared
+        # directory rules as the web directory (directory_members_qs).
+        from staff.services.member_admin import directory_members_qs
+        queryset=directory_members_qs(self.request.user)
         requested_status=self.request.query_params.get('status')
         if requested_status: queryset=queryset.filter(status=requested_status)
         gender=self.request.query_params.get('gender')
@@ -486,8 +488,10 @@ class MemberDetailView(generics.RetrieveAPIView):
     serializer_class = MemberSerializer
     permission_classes = [permissions.IsAuthenticated, IsVerifiedMember, capability_permission('VIEW_MEMBERS')]
     def get_queryset(self):
-        from staff.services.member_admin import members_qs
-        return members_qs(self.request.user)
+        # §32 Decision 3: member detail follows the directory rules —
+        # an out-of-area or unauthorised ID simply does not resolve.
+        from staff.services.member_admin import directory_members_qs
+        return directory_members_qs(self.request.user)
 
 class MemberDecisionView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsVerifiedMember, capability_permission('REVIEW_APPLICANTS')]

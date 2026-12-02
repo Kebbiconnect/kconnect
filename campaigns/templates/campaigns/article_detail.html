@@ -13,145 +13,69 @@
 {% endblock %}
 
 {% block content %}
-<article class="bg-white dark:bg-gray-900 min-h-screen pb-16">
+{% comment %} Stage 4 sample (D-03): headline, summary, author, date, area,
+   verification status, photo with caption (only facts the record
+   holds), a ~70ch reading column, sources and a corrections link. {% endcomment %}
+<article class="kpn-article">
+    <p class="kpn-breadcrumb"><a href="{% url 'campaigns:newsroom' %}">Newsroom</a> <span class="sep">/</span> {{ article.get_category_display }}</p>
+    <h1 class="kpn-headline">{{ article.title }}</h1>
+    {% if article.subheadline %}<p class="summary">{{ article.subheadline }}</p>{% endif %}
 
-    <!-- Article Header -->
-    <header class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
-        <!-- Breadcrumb -->
-        {% include 'includes/breadcrumbs.html' %}
-        <nav class="mb-6 -mt-2">
-            <a href="{% url 'campaigns:newsroom' %}" class="text-sm text-gray-500 dark:text-gray-400 hover:text-kpn-green transition">
-                <i class="fas fa-arrow-left mr-1"></i> Back to Newsroom
-            </a>
-        </nav>
+    <div class="kpn-article-facts">
+        <span><strong>Author:</strong> {{ article.get_reporter_credit_display }}</span>
+        {% if article.published_at %}<span><strong>Date:</strong> {{ article.published_at|date:"F j, Y" }}</span>{% endif %}
+        {% if article.location or article.lga %}<span><strong>Area:</strong> {{ article.location }}{% if article.location and article.lga %}, {% endif %}{% if article.lga %}{{ article.lga.name }} LGA{% endif %}{% if article.ward %} – {{ article.ward.name }} Ward{% endif %}</span>{% endif %}
+        <span><strong>Verification:</strong> {{ article.get_verification_status_display }}</span>
+    </div>
 
-        <!-- Meta badges -->
-        <div class="flex flex-wrap items-center gap-2 mb-5">
-            <a href="{% url 'campaigns:newsroom' %}?category={{ article.category }}"
-               class="{{ article.get_category_colour }} text-white text-xs font-semibold px-2.5 py-1 uppercase tracking-wider rounded-md hover:opacity-90 transition">
-                {{ article.get_category_display }}
-            </a>
-            {{ article|verification_badge }}
-            {% if article.lga %}
-                <span class="inline-flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-2.5 py-1 rounded-md">
-                    <i class="fas fa-map-marker-alt text-kpn-green"></i>
-                    {{ article.location|default:"" }}{% if article.location %}, {% endif %}{{ article.lga.name }} LGA{% if article.ward %} – {{ article.ward.name }} Ward{% endif %}
-                </span>
-            {% endif %}
-        </div>
-
-        <h1 class="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-900 dark:text-white leading-tight mb-4">
-            {{ article.title }}
-        </h1>
-
-        {% if article.subheadline %}
-            <p class="text-lg md:text-xl text-gray-600 dark:text-gray-300 mb-6 leading-relaxed font-light">
-                {{ article.subheadline }}
-            </p>
-        {% endif %}
-
-        <!-- Author + meta bar -->
-        <div class="flex flex-wrap items-center gap-4 border-t border-b border-gray-100 dark:border-gray-800 py-4 mt-6">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-kpn-green flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
-                    KPN
-                </div>
-                <div>
-                    <p class="text-sm font-semibold text-gray-900 dark:text-white leading-tight">{{ article.get_reporter_credit_display }}</p>
-                </div>
-            </div>
-
-            <div class="h-8 w-px bg-gray-200 dark:border-gray-700 hidden sm:block"></div>
-
-            <div class="text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
-                <p><i class="far fa-calendar-alt mr-1"></i> {{ article.published_at|date:"F j, Y, g:i a" }}</p>
-                <p><i class="far fa-clock mr-1"></i> {{ article.get_read_time }} min read &bull; <i class="far fa-eye mx-1"></i> {{ article.views }} views</p>
-            </div>
-
-            <!-- Social share -->
-            <div class="ml-auto flex items-center gap-2">
-                <a href="https://www.facebook.com/sharer/sharer.php?u={{ request.build_absolute_uri }}" target="_blank"
-                   class="w-8 h-8 rounded-md bg-[#1877f2] text-white flex items-center justify-center hover:opacity-80 transition text-xs">
-                    <i class="fab fa-facebook-f"></i>
-                </a>
-                <a href="https://twitter.com/intent/tweet?url={{ request.build_absolute_uri }}&text={{ article.title|urlencode }}" target="_blank"
-                   class="w-8 h-8 rounded-md bg-black text-white flex items-center justify-center hover:opacity-80 transition text-xs">
-                    <i class="fab fa-x-twitter"></i>
-                </a>
-                <a href="https://api.whatsapp.com/send?text={{ article.title|urlencode }}%20{{ request.build_absolute_uri }}" target="_blank"
-                   class="w-8 h-8 rounded-md bg-[#25d366] text-white flex items-center justify-center hover:opacity-80 transition text-xs">
-                    <i class="fab fa-whatsapp"></i>
-                </a>
-            </div>
-        </div>
-    </header>
-
-    <!-- Featured Image -->
     {% if article.featured_image %}
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-        <figure class="w-full rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800">
-            <img src="{{ article.featured_image.url }}" alt="{{ article.title }}" class="w-full h-auto max-h-[560px] object-cover">
-        </figure>
+    <figure>
+        <img src="{{ article.featured_image.url }}" alt="{{ article.title }}">
+        {% if article.location or article.lga %}<figcaption>{{ article.location }}{% if article.location and article.lga %}, {% endif %}{% if article.lga %}{{ article.lga.name }} LGA{% endif %}{% if article.published_at %} · {{ article.published_at|date:"j M Y" }}{% endif %}</figcaption>{% endif %}
+    </figure>
+    {% endif %}
+
+    <div class="kpn-article-body">
+        {% if article.content_json and article.content_json != '{}' %}
+            {{ article.content_json|render_article_blocks }}
+        {% else %}
+            {{ article.content|linebreaks }}
+        {% endif %}
+    </div>
+
+    {% if article.source_url %}
+    <div class="kpn-sample-section">
+        <h2 class="kpn-headline-600 kpn-fs-20">Sources</h2>
+        <p><a href="{{ article.source_url }}" target="_blank" rel="noopener noreferrer" class="kpn-btn kpn-btn-primary">Source: {{ article.source_name|default:"Original report" }}</a></p>
     </div>
     {% endif %}
 
-    <!-- Article Content -->
-    <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="prose prose-lg dark:prose-invert max-w-none prose-a:text-kpn-blue prose-img:rounded-xl">
-            {% if article.content_json and article.content_json != '{}' %}
-                {{ article.content_json|render_article_blocks }}
-            {% else %}
-                <!-- Fallback for legacy campaigns before Editor.js -->
-                {{ article.content|linebreaks }}
-            {% endif %}
-        </div>
+    {% include 'campaigns/_story_panel.html' %}
 
-        {% if article.source_url %}
-        <!-- Original source (v2.4.4): a real link button, not dead text -->
-        <div class="mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-            <a href="{{ article.source_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-5 py-2.5 bg-kpn-green text-white font-semibold rounded-lg shadow hover:bg-green-700 transition">
-                <i class="fas fa-external-link-alt"></i>
-                <span>Source: {{ article.source_name|default:"Original report" }}</span>
-            </a>
-        </div>
-        {% endif %}
-
-        <!-- KPN Media Phase 1: Story File panel (renders only when story data exists) -->
-        {% include 'campaigns/_story_panel.html' %}
+    <div class="kpn-sample-section">
+        <h2 class="kpn-headline-600 kpn-fs-20">Share this story</h2>
+        <p style="display:flex;gap:12px">
+            <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u={{ request.build_absolute_uri }}" target="_blank" rel="noopener noreferrer">Facebook</a>
+            <a aria-label="Share on X" href="https://twitter.com/intent/tweet?url={{ request.build_absolute_uri }}&amp;text={{ article.title|urlencode }}" target="_blank" rel="noopener noreferrer">X</a>
+            <a aria-label="Share on WhatsApp" href="https://api.whatsapp.com/send?text={{ article.title|urlencode }}%20{{ request.build_absolute_uri }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        </p>
+        <p class="kpn-fs-14 kpn-quiet">Something wrong in this story? <a href="{% url 'core:corrections' %}">Read how KPN handles corrections</a>.</p>
     </div>
-
 </article>
 
-<!-- Related Articles -->
 {% if related %}
-<section class="bg-gray-50 dark:bg-gray-900 py-12 border-t border-gray-200 dark:border-gray-700">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between mb-6">
-            <h2 class="text-xl font-bold text-gray-900 dark:text-white border-l-4 border-kpn-green pl-3">More in {{ article.get_category_display }}</h2>
-            <a href="{% url 'campaigns:newsroom' %}?category={{ article.category }}" class="text-sm text-kpn-blue font-medium hover:underline">View all</a>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {% for rel in related %}
-            <a href="{% url 'campaigns:article_detail' rel.slug %}"
-               class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden shadow-sm hover:shadow-md transition group flex flex-col h-full">
-                <div class="h-40 bg-gray-200 dark:bg-gray-700 overflow-hidden relative">
-                    {% if rel.featured_image %}
-                        <img src="{{ rel.featured_image.url }}" class="w-full h-full object-cover group- transition duration-300" alt="{{ rel.title }}">
-                    {% else %}
-                        <div class="w-full h-full flex items-center justify-center text-gray-400">
-                            <i class="fas fa-image text-3xl"></i>
-                        </div>
-                    {% endif %}
-                </div>
-                <div class="p-4 flex flex-col flex-grow">
-                    <div class="mb-2">{{ rel|verification_badge }}</div>
-                    <h3 class="text-sm font-semibold text-gray-900 dark:text-white leading-snug group-hover:text-kpn-green transition line-clamp-3 mb-2">{{ rel.title }}</h3>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-auto"><i class="far fa-clock mr-1"></i> {{ rel.published_at|date:"M d, Y" }}</p>
-                </div>
-            </a>
-            {% endfor %}
-        </div>
+<section class="kpn-home-container kpn-sample-section">
+    <h2 class="kpn-headline-600 kpn-fs-28">More in {{ article.get_category_display }}</h2>
+    <div class="kpn-sample-list">
+        {% for rel in related %}
+        <article class="kpn-sample-row">
+            <div>
+                <h3 class="kpn-headline-600"><a href="{% url 'campaigns:article_detail' rel.slug %}">{{ rel.title }}</a></h3>
+                <p class="kpn-sample-next">{{ rel.get_verification_status_display }}{% if rel.published_at %} · {{ rel.published_at|date:"M d, Y" }}{% endif %}</p>
+            </div>
+            <a class="kpn-home-link" href="{% url 'campaigns:article_detail' rel.slug %}">Read</a>
+        </article>
+        {% endfor %}
     </div>
 </section>
 {% endif %}

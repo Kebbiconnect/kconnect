@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+
+{% block title %}How KPN's Trackers Work - Methodology{% endblock %}
+{% block meta_description %}How the KPN Promise Tracker, Project Tracker and Future Signals define each status and the evidence each status requires.{% endblock %}
+
+{% block content %}
+<section class="kpn-page-hero">
+    <div class="kpn-home-container">
+        <h1>How Our Trackers Work</h1>
+        <p>The status words on KPN's public trackers, what each one means, and the evidence a record must have before KPN uses it.</p>
+    </div>
+</section>
+
+<div class="kpn-home-container">
+    {% include 'includes/breadcrumbs.html' %}
+</div>
+
+<div class="kpn-home-container pb-12">
+    <div class="max-w-3xl mx-auto space-y-10">
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Who is responsible</h2>
+            <p>The trackers are run by KPN's Media &amp; Communications structure. In the website's permission system, the promise and project verification steps (the VERIFY_PROMISES and VERIFY_PROJECTS capabilities) are held by the Director of Media &amp; Communications, with the President, General Secretary and Director of Audit &amp; Accountability holding verification roles as the permission table provides. A status that claims verification can only be set by a user holding the matching verification capability.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Promise Tracker</h2>
+            <p class="mb-3">Each promise record carries the institution, what exactly was promised, who announced it and when, and a source name and link where available. A deadline is shown only when the institution itself announced one; KPN never invents a date. Every status change is written into the promise's public timeline as a dated update, so the history of a promise cannot be silently rewritten.</p>
+            <dl class="space-y-3">
+                {% for label, description in promise_statuses %}
+                <div>
+                    <dt class="font-semibold">{{ label }}</dt>
+                    <dd class="text-gray-600 dark:text-gray-400">{{ description }}.</dd>
+                </div>
+                {% endfor %}
+            </dl>
+            <p class="mt-3"><strong>Delayed</strong> is also shown when a promise's own announced deadline has passed and the promise has not been verified complete, even if the status has not been changed by hand.</p>
+            <p class="mt-3"><strong>Completed — verified</strong> has a hard guard in the code: it is refused unless verification evidence is already on record — either a claim on a linked story that KPN has marked Confirmed and that carries at least one evidence record, or a promise update carrying its own evidence link. An official saying "completed" is never enough on its own.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Project Tracker</h2>
+            <p class="mb-3">Project records show documented facts only: contractor, contract amount and award, commencement and expected-completion dates are filled in only when a source states them, and are shown only when present. Nothing is estimated or inferred. Status changes are recorded as dated milestones in the project's timeline.</p>
+            <dl class="space-y-3">
+                {% for key, label in project_statuses %}
+                <div>
+                    <dt class="font-semibold">{{ label }}</dt>
+                </div>
+                {% endfor %}
+            </dl>
+            <p class="mt-3">Two pairs of words matter. <strong>Reported abandoned</strong> is a claim made by a source; <strong>Verified abandoned</strong> is a finding made by KPN after a verification step — the two are never interchangeable. Likewise a project is <strong>Completed — awaiting verification</strong> until KPN verifies it, and only then <strong>Completed — verified</strong>. The two verified statuses can be reached only through the verification step in the code, which requires the VERIFY_PROJECTS capability, qualifying evidence on record, and a verifier who did not report that evidence. Once a project reaches a verified closing status, its status can only be reopened as Disputed — a completion finding can be challenged, never silently rewritten.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Future Signals</h2>
+            <p class="mb-3">A Future Signal is an analysis piece written by a KPN editor — it is not a prediction and nothing on the page is generated automatically. Only published signal stories are listed. Each signal may carry one theme, set by an editor, and a statement of how strong the evidence behind the analysis is. That wording describes evidence strength, never a probability:</p>
+            <dl class="space-y-3">
+                {% for key, label in signal_confidences %}
+                <div>
+                    <dt class="font-semibold">{{ label }}</dt>
+                </div>
+                {% endfor %}
+            </dl>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Corrections</h2>
+            <p>If a tracker record or story is wrong, KPN corrects it with a public correction record rather than silently editing history. See the <a href="{% url 'core:corrections' %}" class="font-semibold underline">Corrections page</a> for how that works, or <a href="{% url 'core:contact' %}" class="font-semibold underline">contact the editorial team</a> to report an error.</p>
+        </section>
+
+    </div>
+</div>
+{% endblock %}

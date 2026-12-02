@@ -132,6 +132,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'KPN.middleware.ContentSecurityPolicyReportOnlyMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -394,7 +395,13 @@ SECURE_BROWSER_XSS_FILTER = True
 X_FRAME_OPTIONS = 'DENY'
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
-# Existing password-validation policy
+# Password-validation policy (§32 A-07): at least 8 characters and no
+# common passwords. This single list backs every registration and
+# password-change path — the web register view and the reset/change
+# views call validate_password(), and the app/API registration
+# (rest_api.serializers.RegisterSerializer) and API password endpoints
+# call the same validate_password(), so web and app enforce identical
+# rules because they share this backend configuration.
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': (
@@ -402,8 +409,14 @@ AUTH_PASSWORD_VALIDATORS = [
             'MinimumLengthValidator'
         ),
         'OPTIONS': {
-            'min_length': 6,
+            'min_length': 8,
         },
+    },
+    {
+        'NAME': (
+            'django.contrib.auth.password_validation.'
+            'CommonPasswordValidator'
+        ),
     },
 ]
 
@@ -587,6 +600,26 @@ if IS_PRODUCTION:
 # KPN review-first editorial automation. Disabled until migrations and owner configuration are complete.
 # Drafting intelligence is Muse, the owner's external agent. No third-party
 # AI provider is configured anywhere in this app and no provider key exists.
+# §32 W-02 / Decision 2 discipline cases and decisions. Constitution
+# check (coordinator, 1 Dec 2026, KPN Constitution adopted 10 June
+# 2025): sanctions in Art XII §8, fair review in Art XII §§8-9, loss of
+# membership in Art VI §3 and Legal Affairs & Ethics guidance in
+# Art XIV §3(6) — nothing in the constitution contradicts Decision 2,
+# so discipline is ENABLED by default. The owner can veto before
+# deploy by setting KPN_DISCIPLINE_ENABLED=False; with the flag off,
+# case creation and decisions are refused while case lists keep
+# working under the Decision 2 permission rules.
+KPN_DISCIPLINE_ENABLED = config('KPN_DISCIPLINE_ENABLED', default=True, cast=bool)
+# §36 (owner, 2 Dec 2026): the §34 KPN_OFFICIAL_PHONE_* settings are
+# removed again — §36 supersedes §34's leadership contact button, and
+# the footer / contact page / API keep their own long-standing literals
+# for KPN's official number; the §35 privacy page now passes the same
+# literals directly from its view.
+# §35 (owner, 2 Dec 2026): version of the published privacy policy in
+# force; recorded on each new registration (A-03). Keep in step with
+# the "Last updated" date on the privacy policy page.
+KPN_PRIVACY_POLICY_VERSION = config(
+    'KPN_PRIVACY_POLICY_VERSION', default='2026-12-02')
 KPN_EDITORIAL_ENABLED = config('KPN_EDITORIAL_ENABLED', default=False, cast=bool)
 # Member/community report drafting stays off until the owner approves the privacy policy for it.
 KPN_EDITORIAL_REPORT_DRAFTING_ENABLED = config('KPN_EDITORIAL_REPORT_DRAFTING_ENABLED', default=False, cast=bool)

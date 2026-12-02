@@ -417,6 +417,9 @@ class CommunityReport(models.Model):
         ('ALERT', 'KPN COMMUNITY ALERT'),
     ]
     
+    reference = models.CharField(
+        max_length=32, unique=True, null=True, blank=True, db_index=True,
+        help_text="Non-guessable reference shown to the reporter on submission")
     reporter_name = models.CharField(max_length=100)
     reporter_phone = models.CharField(max_length=20, blank=True)
     submitted_by = models.ForeignKey('staff.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='community_reports')
@@ -463,6 +466,12 @@ class CommunityReport(models.Model):
     
     created_at = models.DateTimeField(auto_now_add=True)
     
+    def save(self, *args, **kwargs):
+        if not self.reference:
+            import uuid
+            self.reference = 'KPN-CR-' + uuid.uuid4().hex[:16].upper()
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Report: {self.get_category_display()} at {self.location_details}"
 

@@ -99,8 +99,12 @@ class WebArchiveDeleteTests(TestCase):
 class ApiArchiveDeleteTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.writer = make_user('api_arch_writer', title='Ward Communications Officer',
-                               tier='WARD', role='WARD')
+        # §33 (owner ruling, 2 Dec 2026): the article API is gated by
+        # WRITE_ARTICLES, which only the President and the Director of
+        # Media & Communications hold — the author persona is the
+        # President (previously a Ward Communications Officer).
+        cls.writer = make_user('api_arch_writer', title='President',
+                               tier='STATE', role='STATE')
 
     def setUp(self):
         self.client = APIClient()

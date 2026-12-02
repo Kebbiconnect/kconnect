@@ -2,7 +2,7 @@
 <article class="kpn-opp-card">
     {% if campaign.image %}
     <a href="{% url 'core:advocacy_detail' campaign.pk %}">
-        <img src="{{ campaign.image.url }}" alt="{{ campaign.title }}" class="w-full h-44 object-cover rounded-lg mb-4">
+        <img loading="lazy" src="{{ campaign.image.url }}" alt="{{ campaign.title }}" class="w-full h-44 object-cover rounded-lg mb-4">
     </a>
     {% endif %}
     <div class="kpn-opp-top">

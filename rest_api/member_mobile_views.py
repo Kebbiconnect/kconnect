@@ -125,6 +125,13 @@ class MemberAdministrationView(APIView):
 class MemberExportView(APIView):
     permission_classes=[permissions.IsAuthenticated,IsVerifiedMember,capability_permission("EXPORT_MEMBERS")]
     def get(self,request,format_name):
+        # §32 Decision 3: export is President-only on every surface
+        # (EXPORT_MEMBERS alone no longer suffices), and the website
+        # export functions it reuses write the MemberExportLog record.
+        from leadership.access import can_export_members
+        from rest_framework.exceptions import PermissionDenied
+        if not can_export_members(request.user):
+            raise PermissionDenied('Only the President may export member lists.')
         # Reuse the actual President-only website export functions without changing them.
         from staff.views import export_members_csv,export_members_pdf
         if format_name=="csv":

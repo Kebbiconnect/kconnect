@@ -2,13 +2,14 @@
 {% load static %}
 
 {% block title %}Community Hub - Kebbi Progressive Youth Network{% endblock %}
+{% block meta_description %}The KPN Community Hub shows community initiatives across Kebbi State and lets residents report a need in their area.{% endblock %}
 
 {% block content %}
-<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/community-hero.jpg' %}')">
+<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/community-hero.jpg' %}');--hero-mobile:url('{% static 'img/community-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">KPN in your community</p>
         <h1>Community Hub</h1>
-        <p>To show what KPN is doing in communities and how people can participate. Community Hub should demonstrate practical work happening at ward and LGA levels.</p>
+        <p>See KPN community initiatives and report a need in your area.</p>
     </div>
 </section>
 
@@ -16,6 +17,7 @@
     <div class="kpn-trust-strip">
         <span><i class="fas fa-hands-helping" aria-hidden="true"></i>{{ active_count }} initiative{{ active_count|pluralize }} active now</span>
         <span><i class="fas fa-check-circle" aria-hidden="true"></i>{{ completed_count }} completed</span>
+        <span><i class="fas fa-images" aria-hidden="true"></i><a href="{% url 'core:gallery' %}">Gallery</a></span>
         <span><i class="fas fa-comments" aria-hidden="true"></i>{{ voice_count }} documented community concern{{ voice_count|pluralize }} published</span>
     </div>
 </div>
@@ -25,21 +27,21 @@
         <form method="GET" action="{% url 'core:community' %}" class="kpn-filter-form flex flex-wrap gap-3 items-center">
             <div class="relative min-w-[220px] flex-grow md:flex-grow-0">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><i class="fas fa-search text-xs"></i></span>
-                <input type="text" name="q" value="{{ search_query }}" placeholder="Search initiatives…" class="kpn-input kpn-search">
+                <input type="text" aria-label="Search initiatives" name="q" value="{{ search_query }}" placeholder="Search initiatives…" class="kpn-input kpn-search">
             </div>
-            <select name="status" class="kpn-input kpn-select w-auto min-w-[160px]">
+            <select aria-label="Filter by stage" name="status" class="kpn-input kpn-select w-auto min-w-[160px]">
                 <option value="">All stages</option>
                 {% for value, label in status_choices %}
                 <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <select name="category" class="kpn-input kpn-select w-auto min-w-[160px]">
+            <select aria-label="Filter by type" name="category" class="kpn-input kpn-select w-auto min-w-[160px]">
                 <option value="">All types</option>
                 {% for value, label in categories %}
                 <option value="{{ value }}" {% if active_category == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <select name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
+            <select aria-label="Filter by LGA" name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
                 <option value="">All LGAs</option>
                 {% for l in lgas %}
                 <option value="{{ l.id }}" {% if active_lga == l.id|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>
@@ -145,7 +147,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-7">
                 <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2"><i class="fas fa-bullhorn text-kpn-green mr-2" aria-hidden="true"></i>Report a community need or concern</h2>
-                <p class="text-gray-600 dark:text-gray-300 mb-4">Communities should be able to raise needs and concerns. Reports go to the KPN team for review — nothing is published automatically. Documented concerns that a reviewer publishes appear on Community Voice.</p>
+                <p class="text-gray-600 dark:text-gray-300 mb-4">Raise a need or concern. The KPN team reviews reports; nothing is published automatically.</p>
                 <div class="flex flex-wrap gap-3">
                     <a href="{% url 'core:community_report' %}" class="kpn-btn kpn-btn-primary">Report a concern</a>
                     <a href="{% url 'core:community_voice' %}" class="kpn-btn kpn-btn-secondary">Read Community Voice</a>

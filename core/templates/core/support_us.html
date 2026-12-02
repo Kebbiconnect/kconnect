@@ -2,6 +2,7 @@
 {% load static %}
 
 {% block title %}Support Us - KPN{% endblock %}
+{% block meta_description %}Support the mission of the Kebbi Progressive Youth Network and the community, media and youth work it carries out across Kebbi State.{% endblock %}
 
 
 
@@ -58,61 +59,20 @@
         </div>
     </div>
 
-    <!-- Bank Details Card -->
-    <div class="">
-        <h2 class="text-3xl font-bold mb-6 text-center text-gray-900 dark:text-white">
+    <!-- Bank transfer donations (§32 A-02): the transfer section is
+         removed until a bank account is verified by two officers.
+         No account details are shown. -->
+    <div class="kpn-card p-6 mb-10 text-center">
+        <h2 class="text-2xl font-bold mb-3 text-gray-900 dark:text-white">
             <i class="fas fa-university text-kpn-green mr-2"></i>
-            Donation Account Details
+            Bank Transfer Donations
         </h2>
-
-        <div class="kpn-bank-card">
-            <div class="kpn-bank-row">
-                <div>
-                    <p class="lab">Account Name</p>
-                    <p class="val">Kebbi Progressive Youth Network</p>
-                </div>
-                <i class="fas fa-user-circle"></i>
-            </div>
-
-            <div class="kpn-bank-row">
-                <div>
-                    <p class="lab">Bank Name</p>
-                    <p class="val">Access Bank Nigeria</p>
-                </div>
-                <i class="fas fa-university"></i>
-            </div>
-
-            <div class="kpn-bank-row gold">
-                <div class="flex-grow">
-                    <p class="lab">Account Number</p>
-                    <p class="val note">Bank details are being verified. Please contact KPN before making a transfer.</p>
-                </div>
-                <button onclick="copyAccountNumber()" class="copy-btn ml-4 p-3 bg-kpn-green text-white rounded-lg hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-kpn-green">
-                    <i class="fas fa-copy text-xl"></i>
-                </button>
-            </div>
-
-            <div class="kpn-info-band">
-                <i class="fas fa-info-circle"></i>
-                <div>
-                    <h3>Important Information</h3>
-                    <ul>
-                        <li>
-                            <i class="fas fa-check-circle"></i>
-                            <span>All donations are verified and recorded by our Finance Team</span>
-                        </li>
-                        <li>
-                            <i class="fas fa-check-circle"></i>
-                            <span>Funds are used exclusively for KPN activities, programs, and welfare initiatives</span>
-                        </li>
-                        <li>
-                            <i class="fas fa-check-circle"></i>
-                            <span>Regular financial reports are published for transparency</span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </div>
+        <p class="text-gray-700 dark:text-gray-300">
+            Transfer donations are not open yet. KPN is not currently
+            accepting donations by bank transfer, and no account details
+            are published here. Please contact KPN if you would like to
+            discuss supporting our work.
+        </p>
     </div>
 
     <!-- Contact Section -->
@@ -125,20 +85,5 @@
     </div>
 </div>
 
-<script>
-function copyAccountNumber() {
-    const accountNumber = document.getElementById('accountNumber').innerText;
-    navigator.clipboard.writeText(accountNumber).then(() => {
-        const btn = event.currentTarget;
-        const originalHTML = btn.innerHTML;
-        btn.innerHTML = '<i class="fas fa-check text-xl"></i>';
-        btn.classList.add('bg-green-700');
 
-        setTimeout(() => {
-            btn.innerHTML = originalHTML;
-            btn.classList.remove('bg-green-700');
-        }, 2000);
-    });
-}
-</script>
 {% endblock %}

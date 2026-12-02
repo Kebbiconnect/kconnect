@@ -2,16 +2,17 @@
 {% load campaign_extras static %}
 
 {% block title %}KPN Newsroom - Kebbi Progressive Youth Network{% endblock %}
+{% block meta_description %}The KPN Newsroom publishes reliable, timely and clearly classified information about developments affecting Kebbi State and its people.{% endblock %}
 
 {% block content %}
 <div class="bg-gray-50 dark:bg-gray-900 min-h-screen">
 
     <!-- Header -->
-    <section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/newsroom-hero.jpg' %}')">
+    <section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/newsroom-hero.jpg' %}');--hero-mobile:url('{% static 'img/newsroom-hero-mobile.jpg' %}')">
         <div class="kpn-home-container">
             <p class="kpn-eyebrow">The latest from Kebbi</p>
             <h1>KPN Newsroom</h1>
-            <p>To provide reliable, timely and clearly classified information about developments affecting Kebbi State and its people.</p>
+            <p>Reliable, timely and clearly classified information about developments affecting Kebbi State and its people.</p>
         </div>
     </section>
 
@@ -26,12 +27,12 @@
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
                             <i class="fas fa-search text-xs"></i>
                         </span>
-                        <input type="text" name="q" value="{{ search_query }}" placeholder="Search articles, locations…"
+                        <input type="text" aria-label="Search articles" name="q" value="{{ search_query }}" placeholder="Search articles, locations…"
                                class="kpn-input kpn-search">
                     </div>
 
                     <!-- Category Filter -->
-                    <select name="category" class="kpn-input kpn-select w-auto min-w-[150px]">
+                    <select aria-label="Filter by category" name="category" class="kpn-input kpn-select w-auto min-w-[150px]">
                         <option value="">All Categories</option>
                         {% for value, label in categories %}
                             <option value="{{ value }}" {% if active_category == value %}selected{% endif %}>{{ label }}</option>
@@ -39,7 +40,7 @@
                     </select>
 
                     <!-- LGA Filter -->
-                    <select name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
+                    <select aria-label="Filter by LGA" name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
                         <option value="">All LGAs</option>
                         {% for l in lgas %}
                             <option value="{{ l.id }}" {% if active_lga == l.id|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>
@@ -47,7 +48,7 @@
                     </select>
 
                     <!-- Verification Filter -->
-                    <select name="status" class="kpn-input kpn-select w-auto min-w-[150px]">
+                    <select aria-label="Filter by verification status" name="status" class="kpn-input kpn-select w-auto min-w-[150px]">
                         <option value="">Any verification</option>
                         {% for value, label in verification_choices %}
                             <option value="{{ value }}" {% if active_verification == value %}selected{% endif %}>{{ label }}</option>
@@ -55,17 +56,17 @@
                     </select>
 
                     <!-- Provenance Filter -->
-                    <select name="source" class="kpn-input kpn-select w-auto min-w-[170px]">
+                    <select aria-label="Filter by source" name="source" class="kpn-input kpn-select w-auto min-w-[170px]">
                         <option value="">All sources</option>
                         <option value="community" {% if active_provenance == 'community' %}selected{% endif %}>KPN community reports</option>
                     </select>
 
                     <!-- Date Filters -->
                     <label class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">From
-                        <input type="date" name="date_from" value="{{ active_date_from }}" class="kpn-input w-auto">
+                        <input type="date" aria-label="Published from date" name="date_from" value="{{ active_date_from }}" class="kpn-input w-auto">
                     </label>
                     <label class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">To
-                        <input type="date" name="date_to" value="{{ active_date_to }}" class="kpn-input w-auto">
+                        <input type="date" aria-label="Published to date" name="date_to" value="{{ active_date_to }}" class="kpn-input w-auto">
                     </label>
                 </div>
 
@@ -115,7 +116,7 @@
                     <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden flex flex-col md:flex-row hover:shadow-md transition group">
                         <div class="md:w-1/2 relative h-64 md:h-auto overflow-hidden bg-gray-200 dark:bg-gray-700">
                             {% if featured.featured_image %}
-                                <img src="{{ featured.featured_image.url }}" alt="{{ featured.title }}" class="w-full h-full object-cover group- transition duration-500">
+                                <img loading="lazy" src="{{ featured.featured_image.url }}" alt="{{ featured.title }}" class="w-full h-full object-cover group- transition duration-500">
                             {% else %}
                                 <div class="w-full h-full flex items-center justify-center bg-gray-200 dark:bg-gray-700 text-gray-400">
                                     <i class="fas fa-newspaper text-6xl"></i>
@@ -159,7 +160,7 @@
                     <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden flex flex-col hover:shadow-md transition group">
                         <a href="{% url 'campaigns:article_detail' article.slug %}" class="block relative h-48 overflow-hidden bg-gray-100 dark:bg-gray-700">
                             {% if article.featured_image %}
-                                <img src="{{ article.featured_image.url }}" alt="{{ article.title }}" class="w-full h-full object-cover group- transition duration-500">
+                                <img loading="lazy" src="{{ article.featured_image.url }}" alt="{{ article.title }}" class="w-full h-full object-cover group- transition duration-500">
                             {% else %}
                                 <div class="w-full h-full flex items-center justify-center text-gray-400">
                                     <i class="fas fa-image text-4xl"></i>
@@ -203,6 +204,7 @@
                 {% endif %}
 
             {% endif %}
+            {% include 'core/_pagination.html' with page_obj=page_obj param='page' base_qs=news_base_qs url_name='campaigns:newsroom' %}
         </div>
     </section>
 

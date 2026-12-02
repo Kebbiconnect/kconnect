@@ -1,140 +1,83 @@
 {% extends 'base.html' %}
 {% load static %}
 {% block title %}Home · Kebbi Progressive Youth Network{% endblock %}
+{% block meta_description %}Kebbi Progressive Youth Network: connecting communities, amplifying civic voices, sharing opportunities, and promoting positive development across Kebbi State.{% endblock %}
 {% block content %}
-<section class="kpn-home-hero" style="--hero:url('{% static 'img/home-hero.jpg' %}')">
-    <div class="kpn-home-container">
-        <p class="kpn-eyebrow">Kebbi State · Community · Youth</p>
-        <h1>Kebbi Progressive<br>Youth Network</h1>
-        <p class="kpn-home-motto">One Voice, One Change.</p>
-        <p class="kpn-home-introduction">Connecting communities, amplifying civic voices, sharing opportunities, and promoting positive development across Kebbi State.</p>
-        <div class="kpn-home-actions">
-            <a href="{% url 'staff:register' %}" class="kpn-btn kpn-btn-primary kpn-btn-lg">Join the Network <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-            <a href="{% url 'campaigns:newsroom' %}" class="kpn-btn kpn-btn-outline kpn-btn-lg">Explore the Newsroom</a>
-        </div>
-    </div>
-</section>
-
+{% comment %} Stage 4 sample (D-03): one clear statement beside a mostly uncovered
+   real photo (static/img/home-hero.jpg, already in the project), then
+   current stories, open opportunities and community action. A section
+   with no items hides its list and shows one useful next step. {% endcomment %}
 <div class="kpn-home-container">
-    <div class="kpn-trust-strip">
-        <span><i class="fas fa-check-circle" aria-hidden="true"></i>Source-checked reporting</span>
-        <span><i class="fas fa-external-link-alt" aria-hidden="true"></i>Official opportunity links</span>
-        <span><i class="fas fa-balance-scale" aria-hidden="true"></i>Non-partisan civic work</span>
-    </div>
-</div>
-
-<section class="kpn-home-section">
-    <div class="kpn-home-container">
-        <div class="kpn-home-section-heading"><div><p class="kpn-eyebrow">What we do</p><h2>Built around our communities</h2><p class="kpn-home-introduction" style="margin:8px 0 0">Five areas of work under one connected network.</p></div><a href="{% url 'core:about' %}" class="kpn-home-link">About KPN <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
-        <div class="kpn-home-pillars">
-            <div><i class="fas fa-newspaper" aria-hidden="true"></i><h3>Media &amp; information</h3><p>Responsible grassroots reporting and community voices.</p></div>
-            <div><i class="fas fa-hands-helping" aria-hidden="true"></i><h3>Community development</h3><p>Welfare, local initiatives and practical support.</p></div>
-            <div><i class="fas fa-user-graduate" aria-hidden="true"></i><h3>Youth empowerment</h3><p>Skills, mentorship and leadership development.</p></div>
-            <div><i class="fas fa-briefcase" aria-hidden="true"></i><h3>Opportunities</h3><p>Jobs, grants, scholarships and training.</p></div>
-            <div><i class="fas fa-vote-yea" aria-hidden="true"></i><h3>Civic engagement</h3><p>Education, advocacy and positive participation.</p></div>
-        </div>
-    </div>
-</section>
-
-<section class="kpn-home-section kpn-home-section-soft">
-    <div class="kpn-home-container">
-        <div class="kpn-home-section-heading"><div><p class="kpn-eyebrow">From the newsroom</p><h2>Latest news</h2><p class="kpn-home-introduction" style="margin:8px 0 0">Verified reports from across Kebbi State.</p></div><a href="{% url 'campaigns:newsroom' %}" class="kpn-home-link">View all stories <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
-        {% if latest_news %}
-        <div class="kpn-feature-grid">
-            {% with lead=latest_news.0 %}
-            <article class="kpn-lead-story">
-                {% if lead.featured_image %}<img src="{{ lead.featured_image.url }}" alt="">{% endif %}
-                <div class="overlay">
-                    <span class="kpn-tag gold">{{ lead.get_category_display }}</span>
-                    <h3><a href="{% url 'campaigns:article_detail' lead.slug %}">{{ lead.title }}</a></h3>
-                    <p>{% if lead.location %}{{ lead.location }} · {% endif %}{% if lead.published_at %}{{ lead.published_at|date:"j M Y" }}{% endif %}</p>
-                </div>
-            </article>
-            {% endwith %}
-            <div class="kpn-side-stories">
-                {% for news in latest_news|slice:"1:3" %}
-                <article class="kpn-mini-story">
-                    {% if news.featured_image %}<img src="{{ news.featured_image.url }}" alt="">{% endif %}
-                    <div>
-                        <span class="kpn-tag soft">{{ news.get_category_display }}</span>
-                        <h3><a href="{% url 'campaigns:article_detail' news.slug %}">{{ news.title }}</a></h3>
-                        {% if news.published_at %}<small>{{ news.published_at|date:"j M Y" }}</small>{% endif %}
-                    </div>
-                </article>
-                {% endfor %}
+    <section class="kpn-sample-hero">
+        <div>
+            <p class="kpn-eyebrow">Kebbi Progressive Youth Network</p>
+            <h1 class="kpn-headline">One Voice, One Change.</h1>
+            <p class="statement">Connecting communities, amplifying civic voices, sharing opportunities, and promoting positive development across Kebbi State.</p>
+            <div class="kpn-home-actions">
+                <a href="{% url 'staff:register' %}" class="kpn-btn kpn-btn-primary kpn-btn-lg">Join the Network</a>
+                <a href="{% url 'campaigns:newsroom' %}" class="kpn-btn kpn-btn-outline kpn-btn-lg">Explore the Newsroom</a>
             </div>
         </div>
-        <div class="kpn-news-rows">
-            {% for news in latest_news|slice:"3:6" %}
-            <article class="kpn-news-row">
-                {% if news.featured_image %}<img src="{{ news.featured_image.url }}" alt="">{% endif %}
+        <figure>
+            <img src="{% static 'img/home-hero.jpg' %}" srcset="{% static 'img/home-hero-mobile.jpg' %} 800w, {% static 'img/home-hero.jpg' %} 1600w" sizes="(max-width: 640px) 100vw, 50vw" alt="">
+        </figure>
+    </section>
+
+    <section class="kpn-sample-section" aria-labelledby="home-stories">
+        <div class="kpn-home-section-heading"><h2 id="home-stories" class="kpn-headline-600">Current stories</h2><a href="{% url 'campaigns:newsroom' %}" class="kpn-home-link">View all stories</a></div>
+        {% if latest_news %}
+        <div class="kpn-sample-list">
+            {% for news in latest_news %}
+            <article class="kpn-sample-row">
                 <div>
-                    <span class="kpn-tag soft">{{ news.get_category_display }}</span>
-                    <h3><a href="{% url 'campaigns:article_detail' news.slug %}">{{ news.title }}</a></h3>
-                    <small>{% if news.location %}{{ news.location }} · {% endif %}{% if news.published_at %}{{ news.published_at|date:"j M Y" }}{% endif %}</small>
+                    <h3 class="kpn-headline-600"><a href="{% url 'campaigns:article_detail' news.slug %}">{{ news.title }}</a></h3>
+                    <p class="kpn-sample-next">{% if news.location %}{{ news.location }} · {% endif %}{% if news.published_at %}{{ news.published_at|date:"j M Y" }}{% endif %}</p>
                 </div>
-                <a class="read" href="{% url 'campaigns:article_detail' news.slug %}">Read <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                <a class="kpn-home-link" href="{% url 'campaigns:article_detail' news.slug %}">Read</a>
             </article>
             {% endfor %}
         </div>
         {% else %}
-        <div class="kpn-home-empty"><h3>No stories published yet</h3><p>Published KPN updates will appear here.</p></div>
+        <p class="kpn-sample-next">No stories published yet. <a href="{% url 'campaigns:newsroom' %}" class="kpn-home-link">Visit the Newsroom</a> for KPN's published reporting.</p>
         {% endif %}
-    </div>
-</section>
+    </section>
 
-<section class="kpn-home-section">
-    <div class="kpn-home-container">
-        <div class="kpn-home-section-heading"><div><p class="kpn-eyebrow">Inside the newsroom</p><h2>More than headlines</h2><p class="kpn-home-introduction" style="margin:8px 0 0">Tools that keep public information accountable.</p></div></div>
-        <div class="kpn-tool-grid">
-            <a href="{% url 'promises:list' %}"><b>Promise Tracker</b><span>Follow public commitments and their progress.</span></a>
-            <a href="{% url 'archive:home' %}"><b>Story Archive</b><span>Search past reports and records.</span></a>
-            <a href="{% url 'signals:list' %}"><b>Future Signal</b><span>Early indicators and emerging issues.</span></a>
-            <a href="{% url 'impact_files:list' %}"><b>Human Impact Files</b><span>Stories of how decisions affect people.</span></a>
-        </div>
-    </div>
-</section>
-
-<section class="kpn-home-section">
-    <div class="kpn-home-container">
-        <div class="kpn-home-section-heading"><div><p class="kpn-eyebrow">Take your next step</p><h2>Current opportunities</h2><p class="kpn-home-introduction" style="margin:8px 0 0">Verified listings with deadlines clearly shown.</p></div><a href="{% url 'core:opportunities' %}" class="kpn-home-link">Explore opportunities <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
-        <div class="kpn-home-story-grid">
+    <section class="kpn-sample-section" aria-labelledby="home-opportunities">
+        <div class="kpn-home-section-heading"><h2 id="home-opportunities" class="kpn-headline-600">Open opportunities</h2><a href="{% url 'core:opportunities' %}" class="kpn-home-link">Explore opportunities</a></div>
+        {% if latest_opportunities %}
+        <div class="kpn-sample-list">
             {% for opportunity in latest_opportunities %}
-            <article class="kpn-opp-card">
-                <div class="kpn-opp-top"><span class="kpn-tag soft">{{ opportunity.get_category_display }}</span><span class="kpn-status {% if opportunity.status == 'CLOSING_SOON' %}soon{% else %}open{% endif %}">{{ opportunity.get_status_display }}</span></div>
-                <h3>{{ opportunity.title }}</h3>
-                <p>{{ opportunity.provider }}</p>
-                <p>{% if opportunity.deadline %}Deadline: {{ opportunity.deadline|date:"j M Y" }}{% else %}No deadline listed{% endif %}</p>
-                <a href="{% url 'core:opportunity_detail' opportunity.slug %}" class="kpn-home-link">View opportunity <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+            <article class="kpn-sample-row">
+                <div>
+                    <h3 class="kpn-headline-600"><a href="{% url 'core:opportunity_detail' opportunity.slug %}">{{ opportunity.title }}</a></h3>
+                    <p class="kpn-sample-next">{{ opportunity.provider }}{% if opportunity.deadline %} · Deadline: {{ opportunity.deadline|date:"j M Y" }}{% endif %}</p>
+                </div>
+                <a class="kpn-home-link" href="{% url 'core:opportunity_detail' opportunity.slug %}">View opportunity</a>
             </article>
-            {% empty %}<div class="kpn-home-empty"><h3>No current opportunities listed</h3><p>Visit the opportunities hub for published listings and updates.</p></div>{% endfor %}
-        </div>
-    </div>
-</section>
-
-{% if featured_campaigns %}
-<section class="kpn-home-section kpn-home-section-soft">
-    <div class="kpn-home-container">
-        <div class="kpn-home-section-heading"><div><p class="kpn-eyebrow">Advocacy</p><h2>Advocacy in focus</h2></div><a href="{% url 'core:advocacy' %}" class="kpn-home-link">View advocacy <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
-        <div class="kpn-home-story-grid">
-            {% for campaign in featured_campaigns %}
-            <article class="kpn-home-story">{% if campaign.image %}<img src="{{ campaign.image.url }}" alt="" class="kpn-home-story-image" loading="lazy">{% endif %}<div class="kpn-home-story-body"><h3>{{ campaign.title }}</h3><p>{{ campaign.issue|striptags|truncatewords:24 }}</p><a href="{% url 'core:advocacy' %}" class="kpn-home-link">View campaign <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div></article>
             {% endfor %}
         </div>
-    </div>
-</section>
-{% endif %}
+        {% else %}
+        <p class="kpn-sample-next">No current opportunities listed. <a href="{% url 'core:opportunities' %}" class="kpn-home-link">Check the opportunities hub</a> for new listings.</p>
+        {% endif %}
+    </section>
 
-<section class="kpn-home-section">
-    <div class="kpn-home-container">
-        <div class="kpn-lead-story" style="min-height:220px">
-            <div class="overlay">
-                <p class="kpn-eyebrow" style="color:#ffe9ad">One Voice, One Change</p>
-                <h3>Be part of the movement.</h3>
-                <p style="margin-bottom:18px">KPN is a youth movement committed to promoting unity, civic participation, and development throughout Kebbi State.</p>
-                <a href="{% url 'staff:register' %}" class="kpn-btn kpn-btn-gold kpn-btn-lg">Join the Network <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-            </div>
+    <section class="kpn-sample-section" aria-labelledby="home-community">
+        <div class="kpn-home-section-heading"><h2 id="home-community" class="kpn-headline-600">Community action</h2><a href="{% url 'core:community' %}" class="kpn-home-link">See community work</a></div>
+        {% if featured_campaigns %}
+        <div class="kpn-sample-list">
+            {% for campaign in featured_campaigns %}
+            <article class="kpn-sample-row">
+                <div>
+                    <h3 class="kpn-headline-600"><a href="{% url 'core:advocacy_detail' campaign.pk %}">{{ campaign.title }}</a></h3>
+                    <p class="kpn-sample-next">{{ campaign.issue|striptags|truncatewords:24 }}</p>
+                </div>
+                <a class="kpn-home-link" href="{% url 'core:advocacy_detail' campaign.pk %}">View campaign</a>
+            </article>
+            {% endfor %}
         </div>
-    </div>
-</section>
+        {% else %}
+        <p class="kpn-sample-next">No campaigns are featured right now. <a href="{% url 'core:community_report' %}" class="kpn-home-link">Report a need in your area</a> so the KPN team can review it.</p>
+        {% endif %}
+    </section>
+</div>
 {% endblock %}

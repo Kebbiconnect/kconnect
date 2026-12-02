@@ -4,11 +4,11 @@
 {% block title %}Code of Conduct - KPN Constitution{% endblock %}
 
 {% block content %}
-<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/conduct-hero.jpg' %}')">
+<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/conduct-hero.jpg' %}');--hero-mobile:url('{% static 'img/conduct-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Our standards. Our responsibility.</p>
         <h1>Code of Conduct</h1>
-        <p>To explain the standards of conduct expected from every KPN member, volunteer and leader, and how disciplinary matters are handled.</p>
+        <p>Standards for KPN members, volunteers and leaders, and how disciplinary matters are handled.</p>
     </div>
 </section>
 
@@ -39,6 +39,7 @@
                 <div class="kpn-doc-meta">
                     <span>Official KPN policy</span>
                     <span>Article XII of the Kebbi Progressive Youth Network Constitution</span>
+                    <p><a href="{% load static %}{% static 'documents/kpn-constitution.pdf' %}" class="font-semibold underline">Read the full KPN Constitution (PDF)</a></p>
                 </div>
 
                 <div class="kpn-legal-note">
@@ -125,6 +126,9 @@
                         <li>Promote unity and peace among members and the wider Kebbi State community.</li>
                     </ul>
                     <p>The prohibition on hate speech and incitement of violence is set out in full under <a href="#prohibited-conduct">Prohibited conduct</a>.</p>
+                    <p>The Constitution (Article XII) is explicit that hate speech, tribalism, discrimination, harassment, intimidation and political violence shall not be tolerated, and that members shall respect fellow members, members of the community, public institutions and other stakeholders. Under Article XIV, KPN shall respect the dignity, privacy, safety and lawful rights of individuals and communities, and sensitive information shall be handled with care and shall not be published where doing so could cause unnecessary harm or danger.</p>
+                    <p>Where a serious allegation is made, it is reviewed fairly before disciplinary action is taken — except that temporary action may be taken first where it is necessary to protect members, the public or KPN (Article XII). Reports that involve legal, ethical, privacy, defamation or sensitive security concerns are guided by the Director of Legal Affairs &amp; Ethics (Article XIV).</p>
+                    <p>If you feel unsafe, or you are worried about how information about you or your community may be used, raise it through <a href="#reporting">Reporting a violation</a> — including the confidential route described there.</p>
                 </section>
 
                 <section id="reporting">
@@ -132,6 +136,9 @@
                     <ol>
                         <li><strong>Reporting:</strong> Any member can report a violation via the hierarchical reporting structure (Ward → LGA → Zone → State).</li>
                     </ol>
+                    <h3>Confidential complaints</h3>
+                    <p>Confidential complaints are received by the office of the <strong>Director of Legal Affairs &amp; Ethics</strong>, which oversees the Disciplinary Committee. This is the route to use where a complaint is sensitive, or where the person complained about sits in the ordinary reporting line.</p>
+                    <p><strong>The confidential online route is not yet available.</strong> No confidential contact address has been published for this office, and the general KPN contact channels are not confidential — please do not send a confidential complaint through the general Contact page expecting it to stay private.</p>
                 </section>
 
                 <section id="investigation">
@@ -183,11 +190,7 @@
 
                     <div class="kpn-faq-item" id="faq-zero-tolerance">
                         <h3>Which offenses are zero tolerance?</h3>
-                        <ul>
-                            <li><strong>Financial Misappropriation:</strong> Embezzlement, fraud, or mismanagement of KPN funds or resources.</li>
-                            <li><strong>Hate Speech:</strong> The use of ethnic, religious, or gender-based slurs, or incitement of violence against any group.</li>
-                            <li><strong>Sabotage:</strong> Engaging in anti-network activities or collaborating with entities to undermine KPN objectives.</li>
-                        </ul>
+                        <p>Financial misappropriation, hate speech and sabotage — see the Zero Tolerance Offenses box under <a href="#prohibited-conduct">Prohibited conduct</a>.</p>
                     </div>
 
                     <div class="kpn-faq-item" id="faq-reporting">
@@ -197,37 +200,22 @@
 
                     <div class="kpn-faq-item" id="faq-after-report">
                         <h3>What happens after a report is made?</h3>
-                        <ol>
-                            <li><strong>Investigation:</strong> The Disciplinary Committee shall investigate the allegations and grant the accused member a fair hearing.</li>
-                            <li><strong>Recommendation:</strong> The Committee submits its findings and recommended sanctions to the State Executive Council.</li>
-                            <li><strong>Ratification:</strong> The State Executive Council (or the President, in emergency cases) ratifies and enforces the sanction.</li>
-                        </ol>
+                        <p>The Disciplinary Committee investigates and grants the accused member a fair hearing, then recommends sanctions to the State Executive Council, which ratifies and enforces them. See <a href="#investigation">Investigation and fair hearing</a>.</p>
                     </div>
 
                     <div class="kpn-faq-item" id="faq-fair-hearing">
                         <h3>Will the accused member get a fair hearing?</h3>
-                        <p>Discipline within KPN is administered fairly, transparently, and without prejudice. The Disciplinary Committee shall investigate the allegations and grant the accused member a fair hearing.</p>
+                        <p>Yes. Discipline within KPN is administered fairly, transparently, and without prejudice, and the investigation always includes a fair hearing for the accused member — see <a href="#investigation">Investigation and fair hearing</a>.</p>
                     </div>
 
                     <div class="kpn-faq-item" id="faq-sanctions">
                         <h3>What sanctions can be applied?</h3>
-                        <p>Depending on the gravity of the offense, the following sanctions may be applied:</p>
-                        <ul>
-                            <li><strong>Reprimand:</strong> A formal written warning (First offense / Minor infractions).</li>
-                            <li><strong>Suspension:</strong> Temporary removal from the Network or leadership position for a specified period not exceeding 6 months.</li>
-                            <li><strong>Fines / Restitution:</strong> Mandatory repayment of misappropriated funds or replacement of damaged property.</li>
-                            <li><strong>Removal from Office:</strong> Permanent stripping of leadership titles and responsibilities (Requires 2/3 majority vote of the State Executive Council).</li>
-                            <li><strong>Expulsion:</strong> Complete revocation of KPN membership (Reserved for zero-tolerance offenses and severe sabotage).</li>
-                        </ul>
+                        <p>They range from a reprimand to expulsion, depending on the gravity of the offense. The full list is under <a href="#disciplinary-measures">Disciplinary measures</a>.</p>
                     </div>
 
                     <div class="kpn-faq-item" id="faq-appeals">
                         <h3>How can I appeal a disciplinary decision?</h3>
-                        <p>
-                            Any member subjected to disciplinary action has the right to appeal the decision within <strong>14 days</strong>
-                            of receiving official notice. Appeals must be submitted in writing to the General Secretary, who shall convene
-                            an independent Appeals Panel appointed by the President. The decision of the Appeals Panel shall be final.
-                        </p>
+                        <p>Appeal in writing to the General Secretary within <strong>14 days</strong> of receiving official notice — see <a href="#appeals">Appeals</a> for the full procedure.</p>
                     </div>
                 </section>
 

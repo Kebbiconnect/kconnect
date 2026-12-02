@@ -53,9 +53,13 @@
                     <td class="px-6 py-4">{{ action.issued_by.get_full_name }}</td>
                     <td class="px-6 py-4">{{ action.created_at|date:"M d, Y" }}</td>
                     <td class="px-6 py-4">
-                        {% if action.is_approved %}
+                        {% if action.status == 'APPROVED' %}
                             <span class="px-2 py-1 bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 rounded text-xs">
                                 <i class="fas fa-check"></i> Approved
+                            </span>
+                        {% elif action.status == 'REJECTED' %}
+                            <span class="px-2 py-1 bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded text-xs">
+                                <i class="fas fa-times"></i> Rejected
                             </span>
                         {% else %}
                             <span class="px-2 py-1 bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 rounded text-xs">
@@ -64,7 +68,7 @@
                         {% endif %}
                     </td>
                     <td class="px-6 py-4">
-                        {% if not action.is_approved and user.role == 'STATE' %}
+                        {% if action.status == 'PENDING' %}
                             <div class="flex gap-2">
                                 <a href="{% url 'staff:approve_disciplinary_action' action.id %}" class="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300">
                                     <i class="fas fa-check-circle"></i> Approve
@@ -73,10 +77,8 @@
                                     <i class="fas fa-times-circle"></i> Reject
                                 </a>
                             </div>
-                        {% elif action.is_approved %}
-                            <span class="text-gray-400">-</span>
                         {% else %}
-                            <span class="text-gray-400 text-sm">Awaiting approval</span>
+                            <span class="text-gray-400">-</span>
                         {% endif %}
                     </td>
                 </tr>

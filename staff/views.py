@@ -13,7 +13,7 @@ from django.core.mail import send_mail
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
 from .models import User, DisciplinaryAction, WomensProgram, YouthProgram, WelfareProgram, CommunityOutreach, WardMeeting, WardMeetingAttendance, Announcement
-from .decorators import specific_role_required, role_required, approved_leader_required, dashboard_access_required
+from .decorators import specific_role_required, strict_role_required, role_required, approved_leader_required, dashboard_access_required
 from .forms import MemberMobilizationFilterForm, CommunityOutreachForm, WardMeetingForm, WardMeetingAttendanceForm, AnnouncementForm
 from leadership.models import Zone, LGA, Ward, RoleDefinition
 from leadership.roles import canonical_role_title
@@ -50,7 +50,13 @@ def login_view(request):
     
     return render(request, 'staff/login.html')
 
+from django.views.decorators.http import require_POST
+
+
+@require_POST
 def logout_view(request):
+    # §32 A-18: logout changes state, so it is POST-only (CSRF-protected
+    # form in templates/base.html). A GET returns 405 and logs nobody out.
     logout(request)
     messages.success(request, 'You have been logged out successfully.')
     return redirect('core:home')
@@ -71,9 +77,28 @@ def register(request):
         if request.FILES.get('photo'): payload['photo']=request.FILES['photo']
         serializer=RegisterSerializer(data=payload)
         if not serializer.is_valid():
-            for field,errors in serializer.errors.items():
-                for error in errors: messages.error(request, f"{field.replace('_',' ').title()}: {error}")
-            return redirect('staff:register')
+            # §32 A-07: redisplay the SAME form with each error beside its
+            # field and the user's safe entries kept. Passwords are never
+            # put back into the page. Serializer field names are mapped to
+            # the template's field names (password -> password1, etc.).
+            field_map = {'password': 'password1',
+                         'password_confirm': 'password2'}
+            form_errors = {}
+            for field, errors in serializer.errors.items():
+                form_errors.setdefault(field_map.get(field, field), []).extend(
+                    str(e) for e in errors)
+            for error in form_errors.pop('non_field_errors', []):
+                messages.error(request, error)
+            safe_values = {k: v for k, v in payload.items()
+                           if k not in ('password', 'password_confirm', 'photo')}
+            return render(request, 'staff/register.html', {
+                'zones': Zone.objects.all(),
+                'lgas': LGA.objects.all(),
+                'wards': Ward.objects.all(),
+                'role_definitions': RoleDefinition.objects.all(),
+                'form_values': safe_values,
+                'form_errors': form_errors,
+            })
         try:
             user=serializer.save()
         except Exception as exc:
@@ -216,81 +241,35 @@ def general_member_dashboard(request):
 
 @login_required
 def profile(request):
-    user = request.user
-    # Everyone can now upload photos - restriction removed
-    can_upload_photo = True
-    
+    # §32 W-01: username and location are read-only here. Profile
+    # submissions ignore username/zone/lga/ward entirely (ProfileForm
+    # has no such fields); location changes happen only through
+    # staff.services.assignments by an authorised user. Other fields
+    # are saved through the validated ProfileForm, and failures show a
+    # generic message — never raw exception text.
+    import logging
+    logger = logging.getLogger(__name__)
+    from .forms import ProfileForm
+
     if request.method == 'POST':
-        import logging
-        logger = logging.getLogger(__name__)
-        
-        request.user.username = request.POST.get('username')
-        request.user.first_name = request.POST.get('first_name')
-        request.user.last_name = request.POST.get('last_name')
-        request.user.email = request.POST.get('email')
-        request.user.phone = request.POST.get('phone')
-        request.user.bio = request.POST.get('bio', '')
-        request.user.gender = request.POST.get('gender', '')
-        
-        # Update location fields
-        zone_id = request.POST.get('zone')
-        lga_id = request.POST.get('lga')
-        ward_id = request.POST.get('ward')
-        
-        if zone_id:
-            request.user.zone_id = zone_id
-        if lga_id:
-            request.user.lga_id = lga_id
-        if ward_id:
-            request.user.ward_id = ward_id
-        
-        # Update social media fields (optional)
-        request.user.facebook_url = request.POST.get('facebook_url', '')
-        request.user.twitter_url = request.POST.get('twitter_url', '')
-        request.user.instagram_url = request.POST.get('instagram_url', '')
-        request.user.tiktok_url = request.POST.get('tiktok_url', '')
-        
-        # Allow all users to upload profile photos
-        if request.FILES.get('photo'):
-            profile_photo = request.FILES['photo']
-            # Enforce 400KB maximum file size for profile photo
-            if profile_photo.size > 400 * 1024:  # 400KB in bytes
-                messages.error(request, 'Profile photo must not exceed 400KB. Please compress or resize your image and try again.')
+        form = ProfileForm(request.POST, request.FILES, instance=request.user)
+        if form.is_valid():
+            try:
+                form.save()
+            except Exception:
+                logger.exception('Profile save failed for user pk=%s', request.user.pk)
+                messages.error(request, 'Your profile could not be updated. Please try again.')
                 return redirect('staff:profile')
-            logger.info(f"📸 Photo upload started for user {request.user.id}")
-            logger.info(f"   File name: {profile_photo.name}")
-            logger.info(f"   File size: {profile_photo.size} bytes")
-            logger.info(f"   Content type: {profile_photo.content_type}")
-            
-            request.user.photo = profile_photo
-            logger.info(f"   Photo field set: {request.user.photo}")
-        
-        try:
-            request.user.save()
-            
-            # Log the saved photo URL
-            if request.user.photo:
-                logger.info(f"✅ Photo saved successfully!")
-                logger.info(f"   Photo URL: {request.user.photo.url}")
-                logger.info(f"   Photo path: {request.user.photo.name}")
-            
             messages.success(request, 'Profile updated successfully!')
-        except Exception as e:
-            logger.error(f"❌ Error saving profile: {str(e)}")
-            logger.exception(e)
-            messages.error(request, f'Error updating profile: {str(e)}')
-        
+            return redirect('staff:profile')
+        for field, errors in form.errors.items():
+            label = form.fields[field].label or field.replace('_', ' ').title() if field in form.fields else 'Profile'
+            for error in errors:
+                messages.error(request, f'{label}: {error}')
         return redirect('staff:profile')
-    
-    zones = Zone.objects.all()
-    lgas = LGA.objects.all()
-    wards = Ward.objects.all()
-    
+
     context = {
-        'can_upload_photo': can_upload_photo,
-        'zones': zones,
-        'lgas': lgas,
-        'wards': wards,
+        'can_upload_photo': True,
     }
     return render(request, 'staff/profile.html', context)
 
@@ -308,9 +287,16 @@ def change_password(request):
         if new_password1 != new_password2:
             messages.error(request, 'New passwords do not match.')
             return redirect('staff:change_password')
-        
-        if len(new_password1) < 6:
-            messages.error(request, 'Password must be at least 6 characters long.')
+
+        # §32 A-07: the shared password policy (AUTH_PASSWORD_VALIDATORS:
+        # minimum 8 characters, no common passwords) applies here too.
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            validate_password(new_password1, user=request.user)
+        except DjangoValidationError as exc:
+            for error in exc.messages:
+                messages.error(request, error)
             return redirect('staff:change_password')
         
         request.user.set_password(new_password1)
@@ -359,12 +345,9 @@ def forgot_password(request):
                     'Check email backend configuration and LOCKALLY_* environment variables.',
                     user.pk,
                 )
-                messages.error(
-                    request,
-                    'We could not deliver the reset email at this time. '
-                    'Please try again later or contact support.'
-                )
-                return redirect('staff:forgot_password')
+                # §32 A-07: fall through to the SAME generic response used
+                # for unknown addresses. A distinct delivery-failure message
+                # would reveal that this account exists.
 
         except User.DoesNotExist:
             # Return the same generic message to prevent email enumeration
@@ -396,9 +379,15 @@ def reset_password(request, uidb64, token):
             if password1 != password2:
                 messages.error(request, 'Passwords do not match.')
                 return redirect('staff:reset_password', uidb64=uidb64, token=token)
-            
-            if len(password1) < 6:
-                messages.error(request, 'Password must be at least 6 characters long.')
+
+            # §32 A-07: shared password policy (minimum 8, no common).
+            from django.contrib.auth.password_validation import validate_password
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            try:
+                validate_password(password1, user=user)
+            except DjangoValidationError as exc:
+                for error in exc.messages:
+                    messages.error(request, error)
                 return redirect('staff:reset_password', uidb64=uidb64, token=token)
             
             user.set_password(password1)
@@ -457,7 +446,7 @@ def check_vacant_roles(request):
         ward = None
     return JsonResponse({'vacant_roles': vacant_roles(zone=zone, lga=lga, ward=ward)})
 
-@specific_role_required('President')
+@strict_role_required('President')
 @dashboard_access_required
 def president_dashboard(request):
     from leadership.models import Zone
@@ -471,7 +460,8 @@ def president_dashboard(request):
     # Member statistics
     pending_approvals = User.objects.filter(status='PENDING').count()
     total_members = User.objects.filter(status='VERIFIED').count()
-    total_leaders = User.objects.filter(status='VERIFIED').exclude(role='GENERAL').count()
+    # "Active Leaders" card: active = VERIFIED and is_active (§32 definition).
+    total_leaders = User.objects.filter(status='VERIFIED', is_active=True).exclude(role='GENERAL').count()
     male_members = User.objects.filter(status='VERIFIED', gender='M').count()
     female_members = User.objects.filter(status='VERIFIED', gender='F').count()
     
@@ -481,7 +471,8 @@ def president_dashboard(request):
     member_growth_this_month = User.objects.filter(status='VERIFIED', created_at__gte=first_day_of_month).count()
     
     # Campaign statistics
-    total_campaigns = Campaign.objects.count()
+    # Card is labelled "Published Articles": count published only.
+    total_campaigns = Campaign.objects.filter(status='PUBLISHED').count()
     active_campaigns = Campaign.objects.filter(status='PUBLISHED').count()
     pending_campaigns = Campaign.objects.filter(status='PENDING').count()
     
@@ -490,12 +481,13 @@ def president_dashboard(request):
     total_events = Event.objects.count()
     
     # Financial statistics
-    total_donations = Donation.objects.filter(status='VERIFIED').aggregate(total=Sum('amount'))['total'] or 0
+    # Income rule (§32): verified plus recorded donations.
+    total_donations = Donation.objects.filter(status__in=['VERIFIED', 'RECORDED']).aggregate(total=Sum('amount'))['total'] or 0
     pending_donations = Donation.objects.filter(status='UNVERIFIED').count()
     total_expenses = Expense.objects.aggregate(total=Sum('amount'))['total'] or 0
     
     # Disciplinary actions
-    pending_disciplinary = DisciplinaryAction.objects.filter(is_approved=False).count()
+    pending_disciplinary = DisciplinaryAction.objects.filter(status='PENDING').count()
     
     # Reporting statistics
     pending_reports = Report.objects.filter(is_reviewed=False).count()
@@ -584,7 +576,7 @@ def president_dashboard(request):
 
     return render(request, 'staff/dashboards/president.html', context)
 
-@specific_role_required('President')
+@strict_role_required('President')
 def export_members_csv(request):
     import csv
     from django.http import HttpResponse
@@ -594,6 +586,9 @@ def export_members_csv(request):
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="kpn_all_members.csv"'
     
+    from .models import MemberExportLog
+    MemberExportLog.objects.create(user=request.user, format='csv', count=members.count(), filters='status=VERIFIED')
+
     writer = csv.writer(response)
     writer.writerow(['Name', 'Phone', 'Email', 'Gender', 'Role', 'Location', 'Date Joined'])
     
@@ -611,7 +606,7 @@ def export_members_csv(request):
     
     return response
 
-@specific_role_required('President')
+@strict_role_required('President')
 def export_members_pdf(request):
     from django.http import HttpResponse
     from reportlab.lib import colors
@@ -622,7 +617,10 @@ def export_members_pdf(request):
     from io import BytesIO
     
     members = User.objects.filter(status='VERIFIED', is_superuser=False).order_by('last_name', 'first_name')
-    
+
+    from .models import MemberExportLog
+    MemberExportLog.objects.create(user=request.user, format='pdf', count=members.count(), filters='status=VERIFIED')
+
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), topMargin=0.5*inch, bottomMargin=0.5*inch)
     
@@ -715,18 +713,27 @@ def review_applicant(request, user_id):
         return redirect('staff:approve_members')
     return render(request, 'staff/review_applicant.html', {'applicant': applicant})
 
-@role_required('STATE')
+@login_required
 def manage_staff(request):
+    # §32 Decision 3: the member directory is limited by the shared
+    # leadership.access rules — state-wide only for the five named
+    # titles, own area for senatorial/LGA/ward leaders, and no full
+    # directory for other State officers (incl. the Media Director).
+    from leadership.access import can_access_member_directory, directory_scope_qs
+    if not can_access_member_directory(request.user):
+        messages.error(request, 'You do not have permission to access the member directory.')
+        return redirect('staff:dashboard')
     search = request.GET.get('search', '')
     role_filter = request.GET.get('role', '')
     zone_filter = request.GET.get('zone', '')
     status_filter = request.GET.get('status', '')
-    
+
     # Exclude superusers from staff listings. §31 (owner, 1 Dec
     # 2026): rejected applicants and dismissed members are not staff —
     # they are hidden from this list unless a status filter names
     # them explicitly (the audit lookup stays possible).
     staff = User.objects.filter(is_superuser=False).order_by('-created_at')
+    staff = directory_scope_qs(request.user, staff)
     if not status_filter:
         staff = staff.exclude(status__in=('REJECTED', 'DISMISSED'))
 
@@ -737,58 +744,72 @@ def manage_staff(request):
             Q(username__icontains=search) |
             Q(email__icontains=search)
         )
-    
+
     if role_filter:
         staff = staff.filter(role=role_filter)
-    
+
     if zone_filter:
         staff = staff.filter(zone_id=zone_filter)
-    
+
     if status_filter:
         staff = staff.filter(status=status_filter)
-    
+
     zones = Zone.objects.all()
-    
+
+    # Decision 3: 25 people per page.
+    from django.core.paginator import Paginator
+    page_obj = Paginator(staff, 25).get_page(request.GET.get('page'))
+
     context = {
-        'staff': staff,
+        'staff': page_obj,
+        'page_obj': page_obj,
         'zones': zones,
         'search': search,
         'role_filter': role_filter,
         'zone_filter': zone_filter,
         'status_filter': status_filter,
     }
-    
+
     return render(request, 'staff/manage_staff.html', context)
 
 @approved_leader_required
 def my_jurisdiction_members(request):
-    """View all members in the leader's jurisdiction"""
+    """View all members in the leader's jurisdiction.
+
+    §32 Decision 3: this list follows the shared directory rules —
+    the five state-wide titles see all members, area leaders only
+    their own area, and other State officers (incl. the Media
+    Director) have no member directory here.
+    """
     user = request.user
-    
+    from leadership.access import can_access_member_directory, directory_scope_qs, role_title, DIRECTORY_STATEWIDE_TITLES
+    if not can_access_member_directory(user):
+        messages.error(request, 'You do not have permission to access the member directory.')
+        return redirect('staff:dashboard')
+
     search = request.GET.get('search', '')
     status_filter = request.GET.get('status', 'VERIFIED')
-    
-    # Base query - exclude superusers
+
+    # Base query - exclude superusers, scoped by the directory rules
+    # (which also enforce the leader's jurisdiction).
     members = User.objects.filter(is_superuser=False).order_by('last_name', 'first_name')
-    
-    # Filter based on user's role/jurisdiction
-    if user.role == 'ZONAL' and user.zone:
-        members = members.filter(zone=user.zone)
+    members = directory_scope_qs(user, members)
+
+    if role_title(user) in DIRECTORY_STATEWIDE_TITLES:
+        jurisdiction_name = "All Members"
+    elif user.role == 'ZONAL' and user.zone:
         jurisdiction_name = f"{user.zone.name} Zone"
     elif user.role == 'LGA' and user.lga:
-        members = members.filter(lga=user.lga)
         jurisdiction_name = f"{user.lga.name} LGA"
     elif user.role == 'WARD' and user.ward:
-        members = members.filter(ward=user.ward)
         jurisdiction_name = f"{user.ward.name} Ward"
     else:
-        # For state executives or others, show all
         jurisdiction_name = "All Members"
-    
+
     # Apply filters
     if status_filter:
         members = members.filter(status=status_filter)
-    
+
     if search:
         members = members.filter(
             Q(first_name__icontains=search) |
@@ -797,15 +818,20 @@ def my_jurisdiction_members(request):
             Q(email__icontains=search) |
             Q(phone__icontains=search)
         )
-    
+
+    total_count = members.count()
+    from django.core.paginator import Paginator
+    page_obj = Paginator(members, 25).get_page(request.GET.get('page'))
+
     context = {
-        'members': members,
+        'members': page_obj,
+        'page_obj': page_obj,
         'jurisdiction_name': jurisdiction_name,
-        'total_count': members.count(),
+        'total_count': total_count,
         'search': search,
         'status_filter': status_filter,
     }
-    
+
     return render(request, 'staff/my_jurisdiction_members.html', context)
 
 @approved_leader_required
@@ -876,128 +902,125 @@ def view_reports(request):
     
     return render(request, 'staff/view_reports.html', context)
 
-@role_required('STATE')
+@approved_leader_required
 def disciplinary_actions(request):
-    # Exclude disciplinary actions against superusers
-    actions = DisciplinaryAction.objects.filter(user__is_superuser=False).order_by('-created_at')
-    
+    # §32 W-02 / Decision 2 + W-06: the case list is scoped by the
+    # shared discipline service (President/VP/Legal see all but cases
+    # about themselves; everyone else sees only cases they opened), so
+    # a sub-state proposer lands on their own list after submitting.
+    from .services.discipline import visible_cases
+    actions = visible_cases(request.user)
+
     context = {
         'actions': actions,
     }
-    
+
     return render(request, 'staff/disciplinary_actions.html', context)
 
 
 @approved_leader_required
 def create_disciplinary_action(request):
+    # §32 W-02 / Decision 2: creation delegates to the shared discipline
+    # service (also used by the API). Warnings are NOT auto-approved;
+    # every case starts PENDING and needs a decision.
     from .forms import DisciplinaryActionForm
-    
+    from .services.discipline import DisciplineError, can_propose, propose_case
+
     if request.method == 'POST':
-        form = DisciplinaryActionForm(request.POST)
+        form = DisciplinaryActionForm(request.POST, proposer=request.user)
         if form.is_valid():
-            action = form.save(commit=False)
-            
-            # Double-check: Prevent disciplinary actions against superusers
-            if action.user.is_superuser:
-                messages.error(request, 'Cannot create disciplinary actions against website administrators.')
+            try:
+                action = propose_case(
+                    request.user, form.cleaned_data['user'],
+                    form.cleaned_data['action_type'], form.cleaned_data['reason'])
+            except DisciplineError as error:
+                messages.error(request, error.message)
                 return redirect('staff:disciplinary_actions')
-            
-            action.issued_by = request.user
-            
-            if action.action_type == 'WARNING':
-                action.is_approved = True
-                action.approved_by = request.user
-            else:
-                action.is_approved = False
-                action.approved_by = None
-            
-            action.save()
-            
-            if action.action_type == 'WARNING':
-                messages.success(request, f'Warning issued to {action.user.get_full_name()}.')
-            else:
-                messages.success(request, f'{action.get_action_type_display()} proposed for {action.user.get_full_name()}. Awaiting State President approval.')
-            
+            messages.success(
+                request,
+                f'{action.get_action_type_display()} proposed for '
+                f'{action.user.get_full_name()}. Awaiting a decision.')
             return redirect('staff:disciplinary_actions')
+        # A forged target is outside the service-filtered choices and
+        # fails validation; surface the service's own message (for a
+        # same-tier or upward target, the confidential-complaint
+        # guidance) instead of a bare form error.
+        target_id = request.POST.get('user')
+        target = User.objects.filter(pk=target_id).first() if target_id else None
+        if target is not None:
+            check = can_propose(request.user, target)
+            if not check.allowed:
+                if check.code == 'confidential_complaint':
+                    messages.warning(request, check.message)
+                else:
+                    messages.error(request, check.message)
+                return redirect('staff:disciplinary_actions')
     else:
-        form = DisciplinaryActionForm()
-    
+        form = DisciplinaryActionForm(proposer=request.user)
+
     context = {
         'form': form,
     }
-    
+
     return render(request, 'staff/create_disciplinary_action.html', context)
 
 
-@approved_leader_required
+def _disciplinary_decision_view(request, action_id, decision, template_name):
+    """Shared web decision path (§32 W-02): both approve and reject
+    delegate to staff.services.discipline.decide_case. Website
+    administration (a superuser account) may act here when Decision 2
+    makes it the decider of a President-proposed case, so the gate is
+    verified-leader OR active superuser; the service decides who may
+    actually decide."""
+    action = get_object_or_404(
+        DisciplinaryAction, pk=action_id, user__is_superuser=False)
+
+    if request.method == 'POST':
+        from .services.discipline import DisciplineError, decide_case
+        reason = (request.POST.get('decision_reason')
+                  or request.POST.get('reason') or '')
+        try:
+            decided = decide_case(request.user, action, decision, reason)
+        except DisciplineError as error:
+            messages.error(request, error.message)
+            return redirect('staff:disciplinary_actions')
+        member = decided.user
+        if decision == 'approve':
+            if decided.action_type == 'SUSPENSION':
+                messages.success(request, f'{member.get_full_name()} has been suspended.')
+            elif decided.action_type == 'DISMISSAL':
+                messages.success(request, f'{member.get_full_name()} has been dismissed from the organization.')
+            else:
+                messages.success(request, f'{decided.get_action_type_display()} for {member.get_full_name()} has been approved.')
+        else:
+            messages.success(request, f'Disciplinary case for {member.get_full_name()} has been rejected. The record has been kept.')
+        return redirect('staff:disciplinary_actions')
+
+    context = {
+        'action': action,
+    }
+
+    return render(request, template_name, context)
+
+
+@login_required
 def approve_disciplinary_action(request, action_id):
-    action = get_object_or_404(DisciplinaryAction, pk=action_id)
-    
-    # Prevent acting on superusers
-    if action.user.is_superuser:
-        messages.error(request, 'Cannot approve disciplinary actions against website administrators.')
-        return redirect('staff:disciplinary_actions')
-    
-    if action.is_approved:
-        messages.warning(request, 'This action has already been approved.')
-        return redirect('staff:disciplinary_actions')
-    
-    if request.user.role not in ['STATE']:
+    if not (request.user.is_superuser
+            or (request.user.status == 'VERIFIED' and request.user.is_leader())):
         messages.error(request, 'You do not have permission to approve disciplinary actions.')
         return redirect('staff:disciplinary_actions')
-    
-    if request.method == 'POST':
-        action.is_approved = True
-        action.approved_by = request.user
-        action.save()
-        
-        member = action.user
-        
-        if action.action_type == 'SUSPENSION':
-            member.status = 'SUSPENDED'
-            member.save()
-            messages.success(request, f'{member.get_full_name()} has been suspended.')
-        elif action.action_type == 'DISMISSAL':
-            # §31: dismissal is terminal (DISMISSED + inactive), not a
-            # suspension — the member leaves every member list.
-            member.status = 'DISMISSED'
-            member.is_active = False
-            member.save(update_fields=['status', 'is_active'])
-            messages.success(request, f'{member.get_full_name()} has been dismissed from the organization.')
-        else:
-            messages.success(request, f'{action.get_action_type_display()} for {member.get_full_name()} has been approved.')
-        
-        return redirect('staff:disciplinary_actions')
-    
-    context = {
-        'action': action,
-    }
-    
-    return render(request, 'staff/approve_disciplinary_action.html', context)
+    return _disciplinary_decision_view(
+        request, action_id, 'approve', 'staff/approve_disciplinary_action.html')
 
 
-@approved_leader_required
+@login_required
 def reject_disciplinary_action(request, action_id):
-    action = get_object_or_404(DisciplinaryAction, pk=action_id)
-    
-    if action.is_approved:
-        messages.warning(request, 'Cannot reject an already approved action.')
-        return redirect('staff:disciplinary_actions')
-    
-    if request.user.role not in ['STATE']:
+    if not (request.user.is_superuser
+            or (request.user.status == 'VERIFIED' and request.user.is_leader())):
         messages.error(request, 'You do not have permission to reject disciplinary actions.')
         return redirect('staff:disciplinary_actions')
-    
-    if request.method == 'POST':
-        action.delete()
-        messages.success(request, f'Disciplinary action for {action.user.get_full_name()} has been rejected and removed.')
-        return redirect('staff:disciplinary_actions')
-    
-    context = {
-        'action': action,
-    }
-    
-    return render(request, 'staff/reject_disciplinary_action.html', context)
+    return _disciplinary_decision_view(
+        request, action_id, 'reject', 'staff/reject_disciplinary_action.html')
 
 @specific_role_required('Director of Media & Communications')
 @dashboard_access_required
@@ -1017,6 +1040,8 @@ def media_director_dashboard(request):
         'pending_media': pending_media,
         'pending_members': pending_members,
         'trusted_reporters_count': User.objects.filter(is_trusted_reporter=True).count(),
+        # §32 dashboard card: community reports still PENDING review.
+        'pending_reports_count': CommunityReport.objects.filter(status='PENDING').count(),
         'community_reports': CommunityReport.objects.all().order_by('-created_at')[:30],
         'report_status_bars': bar_rows(count_by(
             CommunityReport.objects.all(), 'status',
@@ -1028,13 +1053,26 @@ def media_director_dashboard(request):
 @specific_role_required('Director of Finance')
 @dashboard_access_required
 def treasurer_dashboard(request):
-    from donations.models import Donation
+    from donations.models import Donation, Expense
     unverified_donations = Donation.objects.filter(status='UNVERIFIED').count()
     verified_donations = Donation.objects.filter(status='VERIFIED').count()
-    
+
+    # §32 dashboard cards (review source rule): income = verified plus
+    # recorded donations; expenses = stored expense total; the
+    # difference is a recorded balance over all records to date, not a
+    # bank balance. Statewide — finance records carry no area field.
+    total_income = Donation.objects.filter(
+        status__in=['VERIFIED', 'RECORDED']).aggregate(
+        total=Sum('amount'))['total'] or 0
+    total_expenses = Expense.objects.aggregate(
+        total=Sum('amount'))['total'] or 0
+
     context = {
         'unverified_donations': unverified_donations,
         'verified_donations': verified_donations,
+        'total_income': total_income,
+        'total_expenses': total_expenses,
+        'balance': total_income - total_expenses,
     }
     
     return render(request, 'staff/dashboards/treasurer.html', context)
@@ -1056,13 +1094,17 @@ def financial_secretary_dashboard(request):
 @specific_role_required('Director of Programmes & Events')
 @dashboard_access_required
 def organizing_secretary_dashboard(request):
-    from events.models import MeetingMinutes
+    from events.models import MeetingMinutes, EventAttendance
     upcoming_events = Event.objects.filter(start_date__gte=timezone.now()).count()
     past_events = Event.objects.filter(start_date__lt=timezone.now()).count()
-    
+
     context = {
         'upcoming_events': upcoming_events,
         'past_events': past_events,
+        # §32 dashboard cards: all stored events (statewide authority)
+        # and stored attendance records marked present.
+        'events_count': Event.objects.count(),
+        'attendance_count': EventAttendance.objects.filter(present=True).count(),
     }
     
     return render(request, 'staff/dashboards/organizing_secretary.html', context)
@@ -1128,6 +1170,11 @@ def lga_coordinator_dashboard(request):
         for value, label in CommunityReport.STATUS_CHOICES
     ])
 
+    # §33 (owner ruling, 2 Dec 2026): the D-05 sample workspace layout
+    # fed by the Stage 4 queue context that used to be built here was
+    # rejected by the owner; the dashboard renders its legacy template
+    # again, which does not use those values, so they are no longer
+    # computed.
     context = {
         'wards_in_lga': wards_in_lga,
         'members_in_lga': members_in_lga,
@@ -1196,7 +1243,7 @@ def vice_president_dashboard(request):
     
     # Get disciplinary actions for review (exclude actions against superusers)
     recent_disciplinary_actions = DisciplinaryAction.objects.filter(
-        is_approved=True,
+        status='APPROVED',
         user__is_superuser=False
     ).order_by('-created_at')[:10]
     
@@ -1233,11 +1280,21 @@ def assistant_general_secretary_dashboard(request):
     inactive_faqs = FAQ.objects.filter(is_active=False).count()
     recent_faqs = FAQ.objects.all().order_by('-created_at')[:5]
     
+    # §32 dashboard cards: minutes this officer recorded (drafts =
+    # unpublished minutes), events those minutes document, and all
+    # upcoming events (same definition as the General Secretary card).
+    from events.models import MeetingMinutes
     context = {
         'total_faqs': total_faqs,
         'active_faqs': active_faqs,
         'inactive_faqs': inactive_faqs,
         'recent_faqs': recent_faqs,
+        'minutes_drafted': MeetingMinutes.objects.filter(
+            recorded_by=request.user, is_published=False).count(),
+        'events_documented': MeetingMinutes.objects.filter(
+            recorded_by=request.user).values('event').distinct().count(),
+        'upcoming_meetings': Event.objects.filter(
+            start_date__gte=timezone.now()).count(),
     }
     return render(request, 'staff/dashboards/assistant_general_secretary.html', context)
 
@@ -1257,19 +1314,33 @@ def state_supervisor_dashboard(request):
         'total_zones': total_zones,
         'total_lgas': total_lgas,
         'pending_reports': pending_reports,
+        # §32 dashboard cards: "active" = VERIFIED status and is_active,
+        # statewide (this officer's authority); pending reviews = stored
+        # reports not yet reviewed, statewide.
+        'total_active_members': User.objects.filter(
+            status='VERIFIED', is_active=True).count(),
+        'zones_count': total_zones,
+        'pending_reviews': Report.objects.filter(is_reviewed=False).count(),
     }
-    
+
     return render(request, 'staff/dashboards/state_supervisor.html', context)
 
 @specific_role_required('Director of Legal Affairs & Ethics')
 @dashboard_access_required
 def legal_ethics_adviser_dashboard(request):
     disciplinary_actions = DisciplinaryAction.objects.all().count()
-    pending_actions = DisciplinaryAction.objects.filter(is_approved=False).count()
+    pending_actions = DisciplinaryAction.objects.filter(status='PENDING').count()
     
     context = {
         'disciplinary_actions': disciplinary_actions,
         'pending_actions': pending_actions,
+        # §32 dashboard cards: cases this adviser has legally reviewed,
+        # and open (still pending) cases, excluding any case about the
+        # adviser (Decision 2 visibility).
+        'cases_reviewed': DisciplinaryAction.objects.filter(
+            legal_reviewed_by=request.user).count(),
+        'open_cases': DisciplinaryAction.objects.filter(
+            status='PENDING').exclude(user=request.user).count(),
     }
     
     return render(request, 'staff/dashboards/legal_ethics_adviser.html', context)
@@ -1279,10 +1350,18 @@ def legal_ethics_adviser_dashboard(request):
 def director_of_mobilization_dashboard(request):
     total_members = User.objects.filter(status='VERIFIED').count()
     total_zones = Zone.objects.count()
-    
+    # §32 dashboard cards: new members = VERIFIED members whose
+    # records were created this calendar month (same definition as the
+    # President's member-growth card); pending = PENDING/UNDER_REVIEW.
+    _month_start = timezone.now().replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0)
     context = {
         'total_members': total_members,
         'total_zones': total_zones,
+        'new_members_this_month': User.objects.filter(
+            status='VERIFIED', created_at__gte=_month_start).count(),
+        'pending_members': User.objects.filter(
+            status__in=['PENDING', 'UNDER_REVIEW']).count(),
     }
     
     return render(request, 'staff/dashboards/director_of_mobilization.html', context)
@@ -1291,9 +1370,17 @@ def director_of_mobilization_dashboard(request):
 @dashboard_access_required
 def assistant_director_of_mobilization_dashboard(request):
     total_members = User.objects.filter(status='VERIFIED').count()
-    
+    # §32 dashboard cards: new members = VERIFIED members whose
+    # records were created this calendar month (same definition as the
+    # President's member-growth card); pending = PENDING/UNDER_REVIEW.
+    _month_start = timezone.now().replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0)
     context = {
         'total_members': total_members,
+        'new_members_this_month': User.objects.filter(
+            status='VERIFIED', created_at__gte=_month_start).count(),
+        'pending_members': User.objects.filter(
+            status__in=['PENDING', 'UNDER_REVIEW']).count(),
     }
     
     return render(request, 'staff/dashboards/assistant_director_of_mobilization.html', context)
@@ -1326,6 +1413,11 @@ def auditor_general_dashboard(request):
     reviewed_audits = audit_reports.filter(status='REVIEWED').count()
     
     context = {
+        # §32 dashboard cards: all stored audit reports; pending =
+        # submitted and not yet reviewed.
+        'audits_count': AuditReport.objects.count(),
+        'financial_reports_count': total_financial_reports,
+        'pending_audits': AuditReport.objects.filter(status='SUBMITTED').count(),
         'total_financial_reports': total_financial_reports,
         'total_audit_reports': total_audit_reports,
         'financial_reports': financial_reports[:5],  # Latest 5 financial reports
@@ -1394,7 +1486,17 @@ def youth_empowerment_officer_dashboard(request):
     completed_programs = youth_programs.filter(status='COMPLETED').count()
     total_participants = sum([p.get_participant_count() for p in youth_programs])
     
+    # §32 dashboard cards: opportunities currently listed on the hub
+    # (OPEN/CLOSING_SOON); youth enrolled = distinct stored YouthProgram
+    # participants within this officer's programme scope; active
+    # programmes = ONGOING programmes in the same scope.
+    from core.models import Opportunity
     context = {
+        'opportunities_count': Opportunity.objects.filter(
+            status__in=['OPEN', 'CLOSING_SOON']).count(),
+        'youth_enrolled': User.objects.filter(
+            youth_programs__in=youth_programs).distinct().count(),
+        'active_programs': youth_programs.filter(status='ONGOING').count(),
         'total_members': total_members,
         'youth_programs': youth_programs[:10],  # Latest 10 programs
         'ongoing_programs': ongoing_programs,
@@ -1427,7 +1529,18 @@ def women_leader_dashboard(request):
     ward_female_count = female_members.filter(role='WARD').count()
     general_female_count = female_members.filter(role='GENERAL').count()
     
+    # §32 dashboard cards: women members = VERIFIED, active, female
+    # members in scope; empowerment events = stored Women's Programmes
+    # of type EMPOWERMENT in the same scope.
+    _womens_scope = WomensProgram.objects.all()
+    if request.user.lga:
+        _womens_scope = _womens_scope.filter(lga=request.user.lga)
+    elif request.user.zone:
+        _womens_scope = _womens_scope.filter(zone=request.user.zone)
     context = {
+        'women_members_count': female_members.filter(is_active=True).count(),
+        'empowerment_events': _womens_scope.filter(
+            program_type='EMPOWERMENT').count(),
         'total_members': total_members,
         'female_members': female_members[:20],  # Show first 20
         'state_female_count': state_female_count,
@@ -1453,12 +1566,21 @@ def assistant_women_leader_dashboard(request):
         female_members = User.objects.none()
     
     total_members = female_members.count()
-    
+
+    # §32 dashboard cards: as on the Women's Director dashboard;
+    # events supported = stored Women's Programmes in scope.
+    _womens_scope = WomensProgram.objects.all()
+    if request.user.lga:
+        _womens_scope = _womens_scope.filter(lga=request.user.lga)
+    elif request.user.zone:
+        _womens_scope = _womens_scope.filter(zone=request.user.zone)
     context = {
+        'women_members_count': female_members.filter(is_active=True).count(),
+        'events_supported': _womens_scope.count(),
         'total_members': total_members,
         'female_members': female_members[:20],  # Show first 20
     }
-    
+
     return render(request, 'staff/dashboards/assistant_women_leader.html', context)
 
 @specific_role_required('Assistant Director of Media & Communications')
@@ -1466,10 +1588,18 @@ def assistant_women_leader_dashboard(request):
 def assistant_media_director_dashboard(request):
     pending_campaigns = Campaign.objects.filter(status='PENDING').count()
     pending_media = MediaItem.objects.filter(status='PENDING').count()
-    
+
     context = {
         'pending_campaigns': pending_campaigns,
         'pending_media': pending_media,
+        # §32 dashboard cards, filtered by this officer as author:
+        # internal reports submitted, stories published, stories
+        # pending review.
+        'reports_submitted': Report.objects.filter(submitted_by=request.user).count(),
+        'published_stories': Campaign.objects.filter(
+            author=request.user, status='PUBLISHED').count(),
+        'pending_review': Campaign.objects.filter(
+            author=request.user, status='PENDING').count(),
     }
     
     return render(request, 'staff/dashboards/assistant_media_director.html', context)
@@ -1480,11 +1610,16 @@ def pr_officer_dashboard(request):
     published_campaigns = Campaign.objects.filter(status='PUBLISHED').count()
     total_outreach = CommunityOutreach.objects.count()
     completed_outreach = CommunityOutreach.objects.filter(status='COMPLETED').count()
-    
+
+    # §32 dashboard card: active campaigns = stored AdvocacyCampaign
+    # records with lifecycle status ACTIVE and shown publicly.
+    from core.models import AdvocacyCampaign
     context = {
         'published_campaigns': published_campaigns,
         'total_outreach': total_outreach,
         'completed_outreach': completed_outreach,
+        'active_campaigns': AdvocacyCampaign.objects.filter(
+            status='ACTIVE', is_active=True).count(),
     }
     
     return render(request, 'staff/dashboards/pr_officer.html', context)
@@ -1498,17 +1633,24 @@ def zonal_secretary_dashboard(request):
     context = {
         'lgas_in_zone': lgas_in_zone,
         'members_in_zone': members_in_zone,
+        # §32 dashboard card: stored internal reports submitted by
+        # members of this officer's zone.
+        'reports_documented': Report.objects.filter(
+            submitted_by__zone=request.user.zone).count() if request.user.zone else 0,
     }
-    
+
     return render(request, 'staff/dashboards/zonal_secretary.html', context)
 
 @specific_role_required('Senatorial Communications Officer')
 @dashboard_access_required
 def zonal_publicity_officer_dashboard(request):
     members_in_zone = User.objects.filter(zone=request.user.zone, status='VERIFIED').count() if request.user.zone else 0
-    
+
     context = {
         'members_in_zone': members_in_zone,
+        'lgas_in_zone': LGA.objects.filter(zone=request.user.zone).count() if request.user.zone else 0,
+        # §32 dashboard card: announcements this officer created.
+        'announcements': Announcement.objects.filter(created_by=request.user).count(),
     }
     
     return render(request, 'staff/dashboards/zonal_publicity_officer.html', context)
@@ -1522,8 +1664,12 @@ def lga_secretary_dashboard(request):
     context = {
         'wards_in_lga': wards_in_lga,
         'members_in_lga': members_in_lga,
+        # §32 dashboard card: stored internal reports submitted by
+        # members of this officer's LGA.
+        'reports_documented': Report.objects.filter(
+            submitted_by__lga=request.user.lga).count() if request.user.lga else 0,
     }
-    
+
     return render(request, 'staff/dashboards/lga_secretary.html', context)
 
 @specific_role_required('LGA Programmes Officer')
@@ -1557,15 +1703,18 @@ def lga_publicity_officer_dashboard(request):
         'members_in_lga': members_in_lga,
     }
     
+    context['announcements'] = Announcement.objects.filter(created_by=request.user).count()
     return render(request, 'staff/dashboards/lga_publicity_officer.html', context)
 
 @specific_role_required('LGA Monitoring Officer')
 @dashboard_access_required
 def lga_supervisor_dashboard(request):
     wards_in_lga = Ward.objects.filter(lga=request.user.lga).count() if request.user.lga else 0
-    
+    members_in_lga = User.objects.filter(lga=request.user.lga, status='VERIFIED').count() if request.user.lga else 0
+
     context = {
         'wards_in_lga': wards_in_lga,
+        'members_in_lga': members_in_lga,
     }
     
     return render(request, 'staff/dashboards/lga_supervisor.html', context)
@@ -1579,6 +1728,11 @@ def lga_women_leader_dashboard(request):
         'members_in_lga': members_in_lga,
     }
     
+    # §32 dashboard card: women members = VERIFIED, active, female
+    # members in this officer's LGA.
+    context['women_count'] = User.objects.filter(
+        lga=request.user.lga, status='VERIFIED', is_active=True,
+        gender='F').count() if request.user.lga else 0
     return render(request, 'staff/dashboards/lga_women_leader.html', context)
 
 @specific_role_required('LGA Member Support Officer')
@@ -1601,6 +1755,13 @@ def lga_contact_mobilization_dashboard(request):
         'members_in_lga': members_in_lga,
     }
     
+    # §32 dashboard card: VERIFIED members in this LGA whose records
+    # were created this calendar month.
+    _month_start = timezone.now().replace(
+        day=1, hour=0, minute=0, second=0, microsecond=0)
+    context['new_members'] = User.objects.filter(
+        lga=request.user.lga, status='VERIFIED',
+        created_at__gte=_month_start).count() if request.user.lga else 0
     return render(request, 'staff/dashboards/lga_contact_mobilization.html', context)
 
 @specific_role_required('LGA Adviser')
@@ -1623,8 +1784,12 @@ def ward_secretary_dashboard(request):
     context = {
         'members_in_ward': members_in_ward,
         'total_meetings': total_meetings,
+        # §32 dashboard card: ward meetings in this ward with minutes
+        # recorded (non-empty minutes text).
+        'meetings_documented': WardMeeting.objects.filter(
+            ward=request.user.ward).exclude(minutes='').count() if request.user.ward else 0,
     }
-    
+
     return render(request, 'staff/dashboards/ward_secretary.html', context)
 
 @specific_role_required('Ward Programmes Officer')
@@ -1658,6 +1823,7 @@ def ward_publicity_officer_dashboard(request):
         'members_in_ward': members_in_ward,
     }
     
+    context['announcements'] = Announcement.objects.filter(created_by=request.user).count()
     return render(request, 'staff/dashboards/ward_publicity_officer.html', context)
 
 @specific_role_required('Ward Community Support Officer')
@@ -1694,7 +1860,7 @@ def ward_adviser_dashboard(request):
     return render(request, 'staff/dashboards/ward_adviser.html', context)
 
 
-@specific_role_required('President')
+@strict_role_required('President')
 def edit_member_role(request, user_id):
     from .forms import EditMemberRoleForm
     
@@ -1724,7 +1890,7 @@ def edit_member_role(request, user_id):
     return render(request, 'staff/edit_member_role.html', context)
 
 
-@specific_role_required('President')
+@strict_role_required('President')
 def promote_member(request, user_id):
     from .forms import PromoteMemberForm
     
@@ -1759,7 +1925,7 @@ def promote_member(request, user_id):
     return render(request, 'staff/promote_member.html', context)
 
 
-@specific_role_required('President')
+@strict_role_required('President')
 def demote_member(request, user_id):
     from .forms import DemoteMemberForm
     
@@ -1796,7 +1962,7 @@ def demote_member(request, user_id):
     return render(request, 'staff/demote_member.html', context)
 
 
-@specific_role_required('President')
+@strict_role_required('President')
 def dismiss_member(request, user_id):
     member = get_object_or_404(
         User.objects.filter(is_superuser=False), pk=user_id)
@@ -1819,7 +1985,7 @@ def dismiss_member(request, user_id):
     return render(request, 'staff/dismiss_member.html', context)
 
 
-@specific_role_required('President')
+@strict_role_required('President')
 def suspend_member(request, user_id):
     member = get_object_or_404(
         User.objects.filter(is_superuser=False), pk=user_id)
@@ -1838,7 +2004,7 @@ def suspend_member(request, user_id):
     return render(request, 'staff/suspend_member.html', context)
 
 
-@specific_role_required('President')
+@strict_role_required('President')
 def reinstate_member(request, user_id):
     member = get_object_or_404(
         User.objects.filter(is_superuser=False), pk=user_id)
@@ -1869,7 +2035,7 @@ def reinstate_member(request, user_id):
     return render(request, 'staff/reinstate_member.html', context)
 
 
-@specific_role_required('President')
+@strict_role_required('President')
 def swap_positions(request):
     from .forms import SwapPositionsForm
     
@@ -1937,15 +2103,18 @@ def women_members(request):
     return render(request, 'staff/women_members.html', context)
 
 
-@specific_role_required('Director of Membership & Mobilization', 'Assistant Director of Membership & Mobilization', 'LGA Community Engagement Officer', 'President', 'Senatorial Director', 'LGA Network Lead', 'Ward Community Lead')
+@strict_role_required('Director of Membership & Mobilization', 'Assistant Director of Membership & Mobilization', 'LGA Community Engagement Officer', 'President', 'Senatorial Director', 'LGA Network Lead', 'Ward Community Lead')
 def member_mobilization(request):
     """Member filtering and contact list generation for mobilization"""
     import csv
     from django.http import HttpResponse
     
     form = MemberMobilizationFilterForm(request.GET or None)
-    # Start with all members - exclude superusers
-    members = User.objects.filter(is_superuser=False).order_by('last_name', 'first_name')
+    # §32 Decision 3: start from the shared member list — jurisdiction
+    # scoping and the §31 REJECTED/DISMISSED exclusions come from
+    # member_admin.members_qs, never a raw all-members query.
+    from staff.services.member_admin import members_qs
+    members = members_qs(request.user)
     
     # Apply filters
     if form.is_valid():
@@ -1973,6 +2142,18 @@ def member_mobilization(request):
             # If no status filter selected, default to APPROVED members only
             members = members.filter(status='VERIFIED')
     
+    # §32 Decision 3: exports are President-only and logged, on every
+    # surface — including this mobilisation screen.
+    if 'export' in request.GET:
+        from leadership.access import can_export_members
+        if not can_export_members(request.user):
+            messages.error(request, 'Only the President may export member lists.')
+            return redirect('staff:member_mobilization')
+        from .models import MemberExportLog
+        MemberExportLog.objects.create(
+            user=request.user, format=request.GET.get('export', ''),
+            count=members.count(), filters=str(dict(request.GET)))
+
     # Handle CSV export
     if 'export' in request.GET and request.GET['export'] == 'csv':
         response = HttpResponse(content_type='text/csv')
@@ -2117,7 +2298,7 @@ def member_mobilization(request):
     
     # Pagination
     from django.core.paginator import Paginator
-    paginator = Paginator(members, 50)  # Show 50 members per page
+    paginator = Paginator(members, 25)  # Decision 3: 25 members per page
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
     
@@ -2130,9 +2311,32 @@ def member_mobilization(request):
     return render(request, 'staff/member_mobilization.html', context)
 
 
+
+def _scoped_programmes(model, user):
+    """§32 W-05: the one area scope for programme records on the web —
+    mirrors rest_api.workflow_views.scoped_programs. STATE sees all,
+    ZONAL its zone (plus state-wide), LGA its LGA (plus zonal/state-wide
+    for its zone), every other tier none (no ward field exists)."""
+    if user.role == 'STATE':
+        return model.objects.all()
+    if user.role == 'ZONAL' and user.zone_id:
+        return model.objects.filter(models.Q(zone_id=user.zone_id) | models.Q(zone__isnull=True, lga__isnull=True))
+    if user.role == 'LGA' and user.lga_id:
+        return model.objects.filter(models.Q(lga_id=user.lga_id) | models.Q(zone_id=user.lga.zone_id, lga__isnull=True) | models.Q(zone__isnull=True, lga__isnull=True))
+    return model.objects.none()
+
+
+def _set_programme_jurisdiction(program, user):
+    if user.role == 'ZONAL':
+        program.zone = user.zone
+    elif user.role == 'LGA':
+        program.lga = user.lga
+        program.zone = user.lga.zone if user.lga else user.zone
+
+
 # Women's Program Management Views
 
-@specific_role_required('Director of Women Development', 'Assistant Director of Women Development')
+@strict_role_required('Director of Women\'s Development', 'Assistant Director of Women\'s Development', 'LGA Women\'s Development Officer')
 def womens_programs_list(request):
     """List all women's programs"""
     user = request.user
@@ -2159,7 +2363,7 @@ def womens_programs_list(request):
     return render(request, 'staff/womens_programs/list.html', context)
 
 
-@specific_role_required('Director of Women Development', 'Assistant Director of Women Development')
+@strict_role_required('Director of Women\'s Development', 'Assistant Director of Women\'s Development', 'LGA Women\'s Development Officer')
 def create_womens_program(request):
     """Create a new women's program"""
     from .forms import WomensProgramForm
@@ -2189,12 +2393,12 @@ def create_womens_program(request):
     return render(request, 'staff/womens_programs/form.html', context)
 
 
-@specific_role_required('Director of Women Development', 'Assistant Director of Women Development')
+@strict_role_required('Director of Women\'s Development', 'Assistant Director of Women\'s Development', 'LGA Women\'s Development Officer')
 def edit_womens_program(request, program_id):
     """Edit an existing women's program"""
     from .forms import WomensProgramForm
     
-    program = get_object_or_404(WomensProgram, pk=program_id)
+    program = get_object_or_404(_scoped_programmes(WomensProgram, request.user), pk=program_id)
     
     if request.method == 'POST':
         form = WomensProgramForm(request.POST, instance=program)
@@ -2212,10 +2416,10 @@ def edit_womens_program(request, program_id):
     return render(request, 'staff/womens_programs/form.html', context)
 
 
-@specific_role_required('Director of Women Development', 'Assistant Director of Women Development')
+@strict_role_required('Director of Women\'s Development', 'Assistant Director of Women\'s Development', 'LGA Women\'s Development Officer')
 def delete_womens_program(request, program_id):
     """Delete a women's program"""
-    program = get_object_or_404(WomensProgram, pk=program_id)
+    program = get_object_or_404(_scoped_programmes(WomensProgram, request.user), pk=program_id)
     
     if request.method == 'POST':
         program_title = program.title
@@ -2229,7 +2433,7 @@ def delete_womens_program(request, program_id):
     return render(request, 'staff/womens_programs/delete.html', context)
 
 
-@specific_role_required('Director of Women Development', 'Assistant Director of Women Development')
+@strict_role_required('Director of Women\'s Development', 'Assistant Director of Women\'s Development', 'LGA Women\'s Development Officer')
 def manage_program_participants(request, program_id):
     """Manage participants for a women's program"""
     
@@ -2373,7 +2577,7 @@ def legal_review_queue(request):
     # Get disciplinary actions that need legal review (not warnings, not already legally reviewed)
     pending_actions = DisciplinaryAction.objects.filter(
         legal_reviewed_by__isnull=True,
-        is_approved=False
+        status='PENDING'
     ).exclude(action_type='WARNING').order_by('-created_at')
     
     # Get actions already reviewed by this legal adviser
@@ -2392,22 +2596,28 @@ def legal_review_queue(request):
 def legal_review_action(request, action_id):
     """Legal review of a disciplinary action"""
     from .forms import LegalReviewForm
-    
+
     action = get_object_or_404(DisciplinaryAction, pk=action_id)
-    
+
     if action.legal_reviewed_by:
         messages.warning(request, 'This action has already been legally reviewed.')
         return redirect('staff:legal_review_queue')
-    
+
     if request.method == 'POST':
         form = LegalReviewForm(request.POST)
         if form.is_valid():
-            action.legal_reviewed_by = request.user
-            action.legal_opinion = form.cleaned_data['legal_opinion']
-            action.legal_approved = form.cleaned_data.get('legal_approved', False)
-            action.legal_reviewed_at = timezone.now()
-            action.save()
-            
+            # §32 W-02: legal advice is recorded through the shared
+            # service, which bars the proposer and the subject and
+            # never substitutes for the Decision 2 decision.
+            from .services.discipline import DisciplineError, record_legal_advice
+            try:
+                record_legal_advice(
+                    request.user, action, form.cleaned_data['legal_opinion'],
+                    form.cleaned_data.get('legal_approved', False))
+            except DisciplineError as error:
+                messages.error(request, error.message)
+                return redirect('staff:legal_review_queue')
+
             status = "approved" if action.legal_approved else "rejected"
             messages.success(request, f'Legal review completed. Action {status}.')
             return redirect('staff:legal_review_queue')
@@ -2423,7 +2633,7 @@ def legal_review_action(request, action_id):
 
 # Youth Program Management Views
 
-@specific_role_required('Youth Development & Empowerment Officer')
+@strict_role_required('Director of Youth Development')
 def youth_programs_list(request):
     """List all youth programs"""
     from .models import YouthProgram
@@ -2452,7 +2662,7 @@ def youth_programs_list(request):
     return render(request, 'staff/youth_programs/list.html', context)
 
 
-@specific_role_required('Youth Development & Empowerment Officer')
+@strict_role_required('Director of Youth Development')
 def create_youth_program(request):
     """Create a new youth program"""
     from .forms import YouthProgramForm
@@ -2463,6 +2673,7 @@ def create_youth_program(request):
         if form.is_valid():
             program = form.save(commit=False)
             program.created_by = request.user
+            _set_programme_jurisdiction(program, request.user)
             program.save()
             messages.success(request, 'Youth program created successfully!')
             return redirect('staff:youth_programs_list')
@@ -2475,13 +2686,13 @@ def create_youth_program(request):
     return render(request, 'staff/youth_programs/form.html', context)
 
 
-@specific_role_required('Youth Development & Empowerment Officer')
+@strict_role_required('Director of Youth Development')
 def edit_youth_program(request, program_id):
     """Edit an existing youth program"""
     from .forms import YouthProgramForm
     from .models import YouthProgram
     
-    program = get_object_or_404(YouthProgram, pk=program_id)
+    program = get_object_or_404(_scoped_programmes(YouthProgram, request.user), pk=program_id)
     
     if request.method == 'POST':
         form = YouthProgramForm(request.POST, instance=program)
@@ -2499,12 +2710,12 @@ def edit_youth_program(request, program_id):
     return render(request, 'staff/youth_programs/form.html', context)
 
 
-@specific_role_required('Youth Development & Empowerment Officer')
+@strict_role_required('Director of Youth Development')
 def delete_youth_program(request, program_id):
     """Delete a youth program"""
     from .models import YouthProgram
     
-    program = get_object_or_404(YouthProgram, pk=program_id)
+    program = get_object_or_404(_scoped_programmes(YouthProgram, request.user), pk=program_id)
     
     if request.method == 'POST':
         program.delete()
@@ -2517,7 +2728,7 @@ def delete_youth_program(request, program_id):
     return render(request, 'staff/youth_programs/delete.html', context)
 
 
-@specific_role_required('Youth Development & Empowerment Officer')
+@strict_role_required('Director of Youth Development')
 def manage_youth_participants(request, program_id):
     """Manage participants for a youth program"""
     from .models import YouthProgram
@@ -2564,7 +2775,7 @@ def manage_youth_participants(request, program_id):
 
 # Welfare Program Management Views
 
-@specific_role_required('Welfare Officer')
+@strict_role_required('Director of Member Support & Welfare', 'LGA Member Support Officer')
 def welfare_programs_list(request):
     """List all welfare programs"""
     from .models import WelfareProgram
@@ -2593,7 +2804,7 @@ def welfare_programs_list(request):
     return render(request, 'staff/welfare_programs/list.html', context)
 
 
-@specific_role_required('Welfare Officer')
+@strict_role_required('Director of Member Support & Welfare', 'LGA Member Support Officer')
 def create_welfare_program(request):
     """Create a new welfare program"""
     from .forms import WelfareProgramForm
@@ -2604,6 +2815,7 @@ def create_welfare_program(request):
         if form.is_valid():
             program = form.save(commit=False)
             program.created_by = request.user
+            _set_programme_jurisdiction(program, request.user)
             program.save()
             messages.success(request, 'Welfare program created successfully!')
             return redirect('staff:welfare_programs_list')
@@ -2616,13 +2828,13 @@ def create_welfare_program(request):
     return render(request, 'staff/welfare_programs/form.html', context)
 
 
-@specific_role_required('Welfare Officer')
+@strict_role_required('Director of Member Support & Welfare', 'LGA Member Support Officer')
 def edit_welfare_program(request, program_id):
     """Edit an existing welfare program"""
     from .forms import WelfareProgramForm
     from .models import WelfareProgram
     
-    program = get_object_or_404(WelfareProgram, pk=program_id)
+    program = get_object_or_404(_scoped_programmes(WelfareProgram, request.user), pk=program_id)
     
     if request.method == 'POST':
         form = WelfareProgramForm(request.POST, instance=program)
@@ -2640,12 +2852,12 @@ def edit_welfare_program(request, program_id):
     return render(request, 'staff/welfare_programs/form.html', context)
 
 
-@specific_role_required('Welfare Officer')
+@strict_role_required('Director of Member Support & Welfare', 'LGA Member Support Officer')
 def delete_welfare_program(request, program_id):
     """Delete a welfare program"""
     from .models import WelfareProgram
     
-    program = get_object_or_404(WelfareProgram, pk=program_id)
+    program = get_object_or_404(_scoped_programmes(WelfareProgram, request.user), pk=program_id)
     
     if request.method == 'POST':
         program.delete()
@@ -2658,7 +2870,7 @@ def delete_welfare_program(request, program_id):
     return render(request, 'staff/welfare_programs/delete.html', context)
 
 
-@specific_role_required('Welfare Officer')
+@strict_role_required('Director of Member Support & Welfare', 'LGA Member Support Officer')
 def manage_welfare_beneficiaries(request, program_id):
     """Manage beneficiaries for a welfare program"""
     from .models import WelfareProgram
@@ -2831,9 +3043,11 @@ def vice_president_staff_directory(request):
 @specific_role_required('Vice President')
 def vice_president_disciplinary_review(request):
     """View and review disciplinary actions (read-only with comments)"""
-    
-    # Get all disciplinary actions
-    disciplinary_actions = DisciplinaryAction.objects.all().order_by('-created_at')
+
+    # §32 W-02: scoped by the shared visibility rule (the Vice
+    # President sees all cases except cases about themself).
+    from .services.discipline import visible_cases
+    disciplinary_actions = visible_cases(request.user)
     
     # Filter options
     action_type = request.GET.get('action_type')
@@ -3064,7 +3278,7 @@ def create_announcement(request):
                 messages.success(request, 'Announcement created successfully! It is now active and visible to the targeted members.')
                 return redirect('staff:announcements_list')
             except Exception as e:
-                messages.error(request, f'Error creating announcement: {str(e)}')
+                messages.error(request, 'Sorry, the announcement could not be created. Please check the details and try again.')
     else:
         form = AnnouncementForm(user=request.user)
     
@@ -3205,7 +3419,7 @@ def generate_id_tag(request):
         front_card = Image.open(front_path).convert('RGBA')
         back_card = Image.open(back_path).convert('RGBA')
     except Exception as e:
-        messages.error(request, f'Error loading ID card templates: {str(e)}. Please ensure id_card_front.png and id_card_back.png exist in static/images/.')
+        messages.error(request, 'Sorry, your ID tag could not be generated because the card templates are unavailable. Please contact the ICT Admin.')
         return redirect('staff:dashboard')
         
     draw_front = ImageDraw.Draw(front_card)
@@ -3260,8 +3474,8 @@ def generate_id_tag(request):
         font_type = get_font(26, bold=True)      # Scaled up from 20
         font_id = get_font(42, bold=True)        # Scaled up from 32
         font_date = get_font(24, bold=True, italic=True) # Scaled up from 18
-    except ValueError as e:
-        messages.error(request, str(e))
+    except ValueError:
+        messages.error(request, 'Sorry, your ID tag could not be generated because a required font is unavailable. Please contact the ICT Admin.')
         return redirect('staff:dashboard')
 
     # 1. ID Number

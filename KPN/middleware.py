@@ -5,6 +5,38 @@ KPN Custom Middleware
 from django.http import HttpResponsePermanentRedirect
 
 
+class ContentSecurityPolicyReportOnlyMiddleware:
+    """§32 A-18: send a Content-Security-Policy in REPORT-ONLY mode.
+
+    Report-only means browsers report violations but block nothing, so
+    pages keep rendering exactly as before while KPN learns what a
+    future enforcing policy must allow. The policy is conservative:
+    same-origin by default, with the allowances the current templates
+    already rely on (inline styles/scripts in the base layout, the
+    Telegram login widget, and https images such as Cloudinary media).
+    """
+
+    POLICY = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://telegram.org; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; "
+        "font-src 'self' data:; "
+        "connect-src 'self' https:; "
+        "frame-src https://telegram.org; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'"
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response.setdefault(
+            'Content-Security-Policy-Report-Only', self.POLICY)
+        return response
+
+
 class RemoveWWWMiddleware:
     """
     Permanently redirects any request with a 'www.' prefix to the

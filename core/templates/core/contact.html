@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 
 {% block title %}Contact Us - KPN{% endblock %}
+{% block meta_description %}Contact the Kebbi Progressive Youth Network: visit us on Sani Abacha Bypass Road, Birnin Kebbi, call, email, or send a message through the contact form.{% endblock %}
 
 {% block content %}
 <section class="kpn-page-hero">
@@ -22,7 +23,7 @@
                 <div class="icon">
                     <i class="fas fa-map-marker-alt"></i>
                 </div>
-                <h3>Visit Us</h3>
+                <h2>Visit Us</h2>
                 <p>Sani Abacha Bypass Road, Birnin Kebbi</p>
             </div>
 
@@ -30,7 +31,7 @@
                 <div class="icon gold">
                     <i class="fas fa-phone"></i>
                 </div>
-                <h3>Call Us</h3>
+                <h2>Call Us</h2>
                 <p>+234 803 785 1112</p>
             </div>
 
@@ -38,7 +39,7 @@
                 <div class="icon">
                     <i class="fas fa-envelope"></i>
                 </div>
-                <h3>Email Us</h3>
+                <h2>Email Us</h2>
                 <p>info@kpn.com.ng</p>
             </div>
         </div>
@@ -60,43 +61,57 @@
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div class="kpn-form-group !mb-0">
-                                <label class="kpn-label-text">
+                                <label class="kpn-label-text" for="contact-name">
                                     <i class="fas fa-user text-kpn-green mr-1"></i> Your Name
                                 </label>
                                 <input
                                     type="text"
+                                    id="contact-name"
                                     name="name"
                                     required
                                     class="kpn-input"
                                     placeholder="Isah Musa"
+                                    value="{{ form.name.value|default:'' }}"
                                 >
+                                {% if form.name.errors %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form.name.errors|join:" " }}</p>{% endif %}
                             </div>
 
                             <div class="kpn-form-group !mb-0">
-                                <label class="kpn-label-text">
+                                <label class="kpn-label-text" for="contact-email">
                                     <i class="fas fa-envelope text-kpn-green mr-1"></i> Email Address
                                 </label>
                                 <input
                                     type="email"
+                                    id="contact-email"
                                     name="email"
                                     required
                                     class="kpn-input"
                                     placeholder="musa@example.com"
+                                    value="{{ form.email.value|default:'' }}"
                                 >
+                                {% if form.email.errors %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form.email.errors|join:" " }}</p>{% endif %}
                             </div>
                         </div>
 
                         <div class="kpn-form-group !mb-0">
-                            <label class="kpn-label-text">
+                            <label class="kpn-label-text" for="contact-message">
                                 <i class="fas fa-comment-alt text-gray-400 mr-1"></i> Your Message
                             </label>
                             <textarea
+                                id="contact-message"
                                 name="message"
                                 rows="6"
                                 required
                                 class="kpn-textarea"
                                 placeholder="Faɗa Mana Abinda ke Ranka..."
-                            ></textarea>
+                            >{{ form.message.value|default:'' }}</textarea>
+                            {% if form.message.errors %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form.message.errors|join:" " }}</p>{% endif %}
+                            <div class="kpn-honeypot-wrap" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+                                <label>Leave this field empty
+                                    <input type="text" name="website" tabindex="-1" autocomplete="off">
+                                </label>
+                            </div>
+                            {% if form.website.errors %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form.website.errors|join:" " }}</p>{% endif %}
                         </div>
 
                         <button type="submit" class="kpn-btn kpn-btn-primary kpn-btn-lg w-full">

@@ -4,11 +4,11 @@
 {% block title %}Future Signal | KPN — Kebbi Progressive Youth Network{% endblock %}
 
 {% block content %}
-<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/signals-hero.jpg' %}')">
+<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/signals-hero.jpg' %}');--hero-mobile:url('{% static 'img/signals-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Looking ahead, grounded in evidence</p>
         <h1>Future Signal</h1>
-        <p>To publish forward-looking analysis that identifies emerging developments, risks, opportunities and issues that may affect Kebbi State.</p>
+        <p>Analysis of developments, risks and opportunities that may affect Kebbi State.</p>
     </div>
 </section>
 
@@ -20,6 +20,7 @@
         <div>
             <b>What is a Future Signal?</b>
             <p>Forward-looking analysis that identifies emerging developments, risks, opportunities and issues that may affect Kebbi State. Every report distinguishes confirmed facts, estimates, projections and analyst judgments — and never presents predictions as established facts.</p>
+            <p><a href="{% url 'core:methodology' %}">How our trackers and signals work <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i></a></p>
         </div>
     </div>
 

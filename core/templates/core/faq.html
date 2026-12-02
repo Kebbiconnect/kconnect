@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 
 {% block title %}FAQ - KPN{% endblock %}
+{% block meta_description %}Find answers to common questions about the Kebbi Progressive Youth Network, its membership, leadership, reporting and opportunities.{% endblock %}
 
 {% block content %}
 <section class="kpn-page-hero">
@@ -24,7 +25,8 @@
                     <span class="kpn-input-icon">
                         <i class="fas fa-search text-gray-400"></i>
                     </span>
-                    <input type="text" class="kpn-input !h-11 !pl-10" id="faqSearch" placeholder="Search FAQs...">
+                    <label class="sr-only" for="faqSearch">Search FAQs</label>
+                    <input type="text" class="kpn-input !h-11 !pl-10" id="faqSearch" placeholder="Search FAQs..." aria-label="Search FAQs">
                 </div>
             </div>
 
@@ -49,7 +51,7 @@
                         <span>What is the Kebbi Progressive Youth Network (KPN)?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 1 }"></i>
                     </button>
-                    <div x-show="openFaq === 1" x-collapse x-cloak>
+                    <div x-show="openFaq === 1" x-cloak>
                         <div class="answer">
                             <p>The Kebbi Progressive Youth Network (KPN) is a civic, media, advocacy, youth development, and community engagement organization. Our vision is to build a digitally empowered generation of young people leading positive change for a better, united, and progressive Kebbi State.</p>
                             <p class="mt-2"><strong>Our motto is:</strong>"One Voice, One Change."</p>
@@ -62,7 +64,7 @@
                         <span>Is KPN a political organization?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 2 }"></i>
                     </button>
-                    <div x-show="openFaq === 2" x-collapse x-cloak>
+                    <div x-show="openFaq === 2" x-cloak>
                         <div class="answer">
                             <p>No. KPN is a civic, non-partisan organization. While we advocate for good governance, transparency, and accountability across the state, members must not use KPN platforms or resources to promote unauthorized partisan activities or present political statements as official KPN positions.</p>
                         </div>
@@ -74,7 +76,7 @@
                         <span>How does KPN fund its activities?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 3 }"></i>
                     </button>
-                    <div x-show="openFaq === 3" x-collapse x-cloak>
+                    <div x-show="openFaq === 3" x-cloak>
                         <div class="answer">
                             <p>KPN raises funds through voluntary donations from members, civic-minded citizens, crowdfunding campaigns, support from NGOs and development partners, and other lawful grants. Financial transparency is heavily prioritized, and all funds are strictly managed by our finance directors.</p>
                         </div>
@@ -88,7 +90,7 @@
                         <span>When was KPN founded, and is it registered?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 10 }"></i>
                     </button>
-                    <div x-show="openFaq === 10" x-collapse x-cloak>
+                    <div x-show="openFaq === 10" x-cloak>
                         <div class="answer">
                             <p>KPN was founded on 30 May 2023. It is registered with the Corporate Affairs Commission (CAC) of Nigeria as Incorporated Trustees, so it operates as a recognised non-profit organisation.</p>
                         </div>
@@ -100,7 +102,7 @@
                         <span>Which areas does KPN cover?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 11 }"></i>
                     </button>
-                    <div x-show="openFaq === 11" x-collapse x-cloak>
+                    <div x-show="openFaq === 11" x-cloak>
                         <div class="answer">
                             <p>KPN operates across all 21 local government areas and 225 wards of Kebbi State, with leadership and member teams at state, senatorial zone, LGA and ward levels.</p>
                         </div>
@@ -112,7 +114,7 @@
                         <span>What does 'One Voice, One Change' mean?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 12 }"></i>
                     </button>
-                    <div x-show="openFaq === 12" x-collapse x-cloak>
+                    <div x-show="openFaq === 12" x-cloak>
                         <div class="answer">
                             <p>'One Voice, One Change' is the motto of KPN. It expresses the idea behind the network: young people across Kebbi State speaking together, with one voice, to bring positive change to their communities.</p>
                         </div>
@@ -125,7 +127,7 @@
                         <span>Who can join KPN?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 4 }"></i>
                     </button>
-                    <div x-show="openFaq === 4" x-collapse x-cloak>
+                    <div x-show="openFaq === 4" x-cloak>
                         <div class="answer">
                             <p>Membership is open to youths and eligible persons who:</p>
                             <ul class="list-disc pl-5 mt-2 space-y-1">
@@ -143,7 +145,7 @@
                         <span>What are the responsibilities of a member?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 5 }"></i>
                     </button>
-                    <div x-show="openFaq === 5" x-collapse x-cloak>
+                    <div x-show="openFaq === 5" x-cloak>
                         <div class="answer">
                             <p>Members are expected to:</p>
                             <ul class="list-disc pl-5 mt-2 space-y-1">
@@ -162,7 +164,7 @@
                         <span>Can I lose my membership?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 6 }"></i>
                     </button>
-                    <div x-show="openFaq === 6" x-collapse x-cloak>
+                    <div x-show="openFaq === 6" x-cloak>
                         <div class="answer">
                             <p>Yes. Membership can be revoked due to persistent inactivity, serious violations of the Code of Conduct (including hate speech, harassment, or fraud), deliberate spreading of false information, or the misuse of KPN platforms for personal financial gain.</p>
                         </div>
@@ -176,7 +178,7 @@
                         <span>How do I join KPN?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 13 }"></i>
                     </button>
-                    <div x-show="openFaq === 13" x-collapse x-cloak>
+                    <div x-show="openFaq === 13" x-cloak>
                         <div class="answer">
                             <p>You can join on the KPN website or in the KPN mobile app. Create an account, complete your profile, and choose your ward and LGA. Your application is reviewed by KPN leaders, and you will be notified when it is approved.</p>
                         </div>
@@ -188,7 +190,7 @@
                         <span>What happens after I submit my membership application?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 14 }"></i>
                     </button>
-                    <div x-show="openFaq === 14" x-collapse x-cloak>
+                    <div x-show="openFaq === 14" x-cloak>
                         <div class="answer">
                             <p>Your application shows as pending while it is reviewed by the leaders responsible for your area. Once it is approved, your account becomes fully active and you can take part in KPN activities and use member features on the website and in the app.</p>
                         </div>
@@ -200,9 +202,9 @@
                         <span>How do I sign in to the KPN mobile app?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 15 }"></i>
                     </button>
-                    <div x-show="openFaq === 15" x-collapse x-cloak>
+                    <div x-show="openFaq === 15" x-cloak>
                         <div class="answer">
-                            <p>The app uses the same account as the KPN website. Sign in with the username or email address and password you registered with on kpn.com.ng. If you do not have an account yet, you can create one from the app.</p>
+                            <p>The app uses the same account as the KPN website. On both the website and the app, sign in with your username and the password you registered with on kpn.com.ng &mdash; sign-in does not accept your email address. Your email address is used for password reset: if you forget your password, use the Forgot Password link and a reset link will be sent to your registered email. If you do not have an account yet, you can create one from the app.</p>
                         </div>
                     </div>
                 </div>
@@ -213,7 +215,7 @@
                         <span>How is KPN structured?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 7 }"></i>
                     </button>
-                    <div x-show="openFaq === 7" x-collapse x-cloak>
+                    <div x-show="openFaq === 7" x-cloak>
                         <div class="answer">
                             <p>The organization operates through four main levels to ensure grassroots connection and state-wide coordination:</p>
                             <ol class="list-decimal pl-5 mt-2 space-y-1">
@@ -233,7 +235,7 @@
                         <span>Who leads KPN in my ward or LGA?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 16 }"></i>
                     </button>
-                    <div x-show="openFaq === 16" x-collapse x-cloak>
+                    <div x-show="openFaq === 16" x-cloak>
                         <div class="answer">
                             <p>Every ward and LGA in Kebbi State has its own KPN leadership team. You can see the current office holders for your area in the Leadership Directory on the website and in the app.</p>
                         </div>
@@ -245,7 +247,7 @@
                         <span>What are the senatorial zones in KPN?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 17 }"></i>
                     </button>
-                    <div x-show="openFaq === 17" x-collapse x-cloak>
+                    <div x-show="openFaq === 17" x-cloak>
                         <div class="answer">
                             <p>For coordination, KPN groups the 21 LGAs into three senatorial zones: Kebbi North, Kebbi Central and Kebbi South. Each zone has its own leadership team supporting the LGA and ward teams.</p>
                         </div>
@@ -258,7 +260,7 @@
                         <span>How does KPN gather community reports?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 8 }"></i>
                     </button>
-                    <div x-show="openFaq === 8" x-collapse x-cloak>
+                    <div x-show="openFaq === 8" x-cloak>
                         <div class="answer">
                             <p>Ward and LGA teams observe and identify community needs, abandoned projects, positive developments, and opportunities. Reports are collected with evidence (summaries, photos, videos) and submitted upward.</p>
                             <p class="mt-2">Reports undergo verification at the LGA level, are escalated by Senatorial teams, and undergo a final editorial review and fact-checking by the State Media &amp; Communications Team before publication.</p>
@@ -271,9 +273,9 @@
                         <span>How is information classified before publication?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 9 }"></i>
                     </button>
-                    <div x-show="openFaq === 9" x-collapse x-cloak>
+                    <div x-show="openFaq === 9" x-cloak>
                         <div class="answer">
-                            <p>To ensure public trust, KPN classifies information based on its verification level:</p>
+                            <p>KPN classifies information based on its verification level:</p>
                             <ul class="list-disc pl-5 mt-2 space-y-1">
                                 <li><strong>KPN VERIFIED:</strong> Checked and supported by reliable evidence.</li>
                                 <li><strong>KPN CONFIRMED:</strong> Confirmed by multiple reliable sources.</li>
@@ -292,7 +294,7 @@
                         <span>How do I report a problem or a story from my community?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 18 }"></i>
                     </button>
-                    <div x-show="openFaq === 18" x-collapse x-cloak>
+                    <div x-show="openFaq === 18" x-cloak>
                         <div class="answer">
                             <p>Use the community report form on the website or in the app (Report a Concern). Describe what happened, where and when, and add photos or other evidence if you have them. Reports are reviewed and verified before anything is published, and a reporter's name and phone number are never published.</p>
                         </div>
@@ -304,7 +306,7 @@
                         <span>What kind of issues can I report?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 19 }"></i>
                     </button>
-                    <div x-show="openFaq === 19" x-collapse x-cloak>
+                    <div x-show="openFaq === 19" x-cloak>
                         <div class="answer">
                             <p>You can report community needs, abandoned or delayed public projects, positive developments, and anything else affecting your community's welfare or safety. Reports help KPN follow up issues and recognise progress.</p>
                         </div>
@@ -318,7 +320,7 @@
                         <span>What is the Opportunities Hub?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 20 }"></i>
                     </button>
-                    <div x-show="openFaq === 20" x-collapse x-cloak>
+                    <div x-show="openFaq === 20" x-cloak>
                         <div class="answer">
                             <p>The Opportunities Hub on the KPN website and app collects scholarships, grants, jobs, internships, trainings and fellowships that are open to young people in Kebbi State and Nigeria. Each listing shows the provider, who is eligible, the deadline and the official application link.</p>
                         </div>
@@ -330,7 +332,7 @@
                         <span>What does 'Verification Pending' mean on an opportunity?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 21 }"></i>
                     </button>
-                    <div x-show="openFaq === 21" x-collapse x-cloak>
+                    <div x-show="openFaq === 21" x-cloak>
                         <div class="answer">
                             <p>It means the listing is still being checked by the KPN media team. While a listing is under verification, its application link is hidden. Only apply through a listing once it is fully published with its official link.</p>
                         </div>
@@ -342,7 +344,7 @@
                         <span>How do I apply for an opportunity listed on KPN?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 22 }"></i>
                     </button>
-                    <div x-show="openFaq === 22" x-collapse x-cloak>
+                    <div x-show="openFaq === 22" x-cloak>
                         <div class="answer">
                             <p>KPN does not receive applications. Open the listing and follow its official application link to apply directly to the provider, and complete your application before the deadline shown.</p>
                         </div>
@@ -354,7 +356,7 @@
                         <span>How do I report a suspicious opportunity listing?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 23 }"></i>
                     </button>
-                    <div x-show="openFaq === 23" x-collapse x-cloak>
+                    <div x-show="openFaq === 23" x-cloak>
                         <div class="answer">
                             <p>Open the listing and use the option to report a suspicious listing, or contact the KPN media team through the Contact page. Reported listings are reviewed, and any listing found to be false or misleading is removed.</p>
                         </div>
@@ -368,7 +370,7 @@
                         <span>What is the Promise Tracker?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 24 }"></i>
                     </button>
-                    <div x-show="openFaq === 24" x-collapse x-cloak>
+                    <div x-show="openFaq === 24" x-cloak>
                         <div class="answer">
                             <p>The Promise Tracker records public promises made to communities in Kebbi State and follows each one with updates and evidence until it is fulfilled or its true position is known. It helps communities see what was promised and what has actually been delivered.</p>
                         </div>
@@ -380,7 +382,7 @@
                         <span>What does 'Verified Completed' mean on the Promise Tracker?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 25 }"></i>
                     </button>
-                    <div x-show="openFaq === 25" x-collapse x-cloak>
+                    <div x-show="openFaq === 25" x-cloak>
                         <div class="answer">
                             <p>It means KPN has checked evidence that the promise has actually been delivered. A promise is never marked verified completed based on an announcement alone.</p>
                         </div>
@@ -392,7 +394,7 @@
                         <span>What is the Project Tracker?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 26 }"></i>
                     </button>
-                    <div x-show="openFaq === 26" x-collapse x-cloak>
+                    <div x-show="openFaq === 26" x-cloak>
                         <div class="answer">
                             <p>The Project Tracker follows public projects across the LGAs of Kebbi State. It keeps reported information separate from verified information, and KPN only publishes project figures, such as contract details, where they are supported by documents.</p>
                         </div>
@@ -406,7 +408,7 @@
                         <span>How can I support KPN?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 27 }"></i>
                     </button>
-                    <div x-show="openFaq === 27" x-collapse x-cloak>
+                    <div x-show="openFaq === 27" x-cloak>
                         <div class="answer">
                             <p>You can support KPN through the Support KPN page on the website or in the app, where you will find the approved ways to donate. Support from members and well-wishers helps KPN run its community, media and youth programmes.</p>
                         </div>
@@ -418,7 +420,7 @@
                         <span>How do I contact KPN?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 28 }"></i>
                     </button>
-                    <div x-show="openFaq === 28" x-collapse x-cloak>
+                    <div x-show="openFaq === 28" x-cloak>
                         <div class="answer">
                             <p>You can reach KPN by email at info@kpn.com.ng, or through the Contact page on the website and in the app.</p>
                         </div>
@@ -430,7 +432,7 @@
                         <span>What can I do with the KPN mobile app?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 29 }"></i>
                     </button>
-                    <div x-show="openFaq === 29" x-collapse x-cloak>
+                    <div x-show="openFaq === 29" x-cloak>
                         <div class="answer">
                             <p>With the KPN app you can read Kebbi news, follow the Promise and Project Trackers, find opportunities, and report community issues. Members who sign in can also open their role dashboard, manage their profile and ID tag, and use the tools for their position.</p>
                         </div>
@@ -442,7 +444,7 @@
                         <span>How do I follow KPN on Telegram?</span>
                         <i class="fas fa-chevron-down transition-transform duration-200 text-gray-400 flex-shrink-0 ml-3" :class="{ 'rotate-180': openFaq === 30 }"></i>
                     </button>
-                    <div x-show="openFaq === 30" x-collapse x-cloak>
+                    <div x-show="openFaq === 30" x-cloak>
                         <div class="answer">
                             <p>KPN publishes its stories to its Telegram channel, and members can connect Telegram inside the app to receive updates and ask the KPN bot questions about the network.</p>
                         </div>
@@ -457,8 +459,9 @@
                     <div class="w-12 h-12 bg-kpn-green/10 text-kpn-green rounded-lg flex items-center justify-center mx-auto mb-4">
                         <i class="fas fa-question-circle text-xl"></i>
                     </div>
-                    <h4 class="text-xl font-semibold text-gray-900 dark:text-white mb-2">Still Have Questions?</h4>
+                    <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-2">Still Have Questions?</h2>
                     <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">Can't find what you're looking for? Reach out to us or view our full Constitution.</p>
+                    <p class="mb-6 text-sm"><a href="{% load static %}{% static 'documents/kpn-constitution.pdf' %}" class="font-semibold underline">Read the KPN Constitution (PDF)</a></p>
                     <div class="flex flex-col sm:flex-row justify-center gap-3">
                         <a href="{% url 'core:contact' %}" class="kpn-btn kpn-btn-primary kpn-btn-lg">
                             <i class="fas fa-envelope"></i> Contact Us
@@ -478,50 +481,31 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // Search functionality
+    // Search + category filtering COMBINE (A-14): an item is shown
+    // only when it matches BOTH the active category and the search term.
     const searchInput = document.getElementById('faqSearch');
     const faqItems = document.querySelectorAll('.faq-item');
-    
-    searchInput.addEventListener('input', function() {
-        const searchTerm = this.value.toLowerCase();
-        
-        faqItems.forEach(function(item) {
-            const text = item.textContent.toLowerCase();
-            if (text.includes(searchTerm)) {
-                item.style.display = 'block';
-            } else {
-                item.style.display = 'none';
-            }
-        });
-    });
-    
-    // Category filtering
     const categoryButtons = document.querySelectorAll('.category-btn');
-    
+    let activeCategory = 'all';
+    function applyFaqFilters() {
+        const searchTerm = searchInput.value.toLowerCase();
+        faqItems.forEach(function(item) {
+            const matchesCategory = activeCategory === 'all' || item.getAttribute('data-category') === activeCategory;
+            const matchesSearch = item.textContent.toLowerCase().includes(searchTerm);
+            item.style.display = (matchesCategory && matchesSearch) ? 'block' : 'none';
+        });
+    }
+    searchInput.addEventListener('input', applyFaqFilters);
     categoryButtons.forEach(function(button) {
         button.addEventListener('click', function() {
-            const category = this.getAttribute('data-category');
-            
-            // Update active button classes
+            activeCategory = this.getAttribute('data-category');
             categoryButtons.forEach(btn => {
                 btn.classList.remove('active', 'bg-kpn-green', 'text-white');
                 btn.classList.add('text-kpn-green');
             });
             this.classList.add('active', 'bg-kpn-green', 'text-white');
             this.classList.remove('text-kpn-green');
-            
-            // Filter items
-            faqItems.forEach(function(item) {
-                const itemCategory = item.getAttribute('data-category');
-                if (category === 'all' || itemCategory === category) {
-                    item.style.display = 'block';
-                } else {
-                    item.style.display = 'none';
-                }
-            });
-            
-            // Clear search
-            searchInput.value = '';
+            applyFaqFilters();
         });
     });
 });

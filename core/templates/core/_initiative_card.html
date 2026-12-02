@@ -2,7 +2,7 @@
 <article class="kpn-opp-card">
     {% if initiative.image %}
     <a href="{% url 'core:community_initiative_detail' initiative.pk %}">
-        <img src="{{ initiative.image.url }}" alt="{{ initiative.title }}" class="w-full h-44 object-cover rounded-lg mb-4">
+        <img loading="lazy" src="{{ initiative.image.url }}" alt="{{ initiative.title }}" class="w-full h-44 object-cover rounded-lg mb-4">
     </a>
     {% endif %}
     <div class="kpn-opp-top">

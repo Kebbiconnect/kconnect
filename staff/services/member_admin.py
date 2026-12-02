@@ -27,13 +27,24 @@ def members_qs(viewer):
  base=User.objects.filter(is_superuser=False).exclude(status__in=("REJECTED","DISMISSED")).select_related("role_definition","zone","lga","ward").order_by("last_name","first_name","id")
  return users_in_jurisdiction(viewer,base) if viewer.role in {"STATE","ZONAL","LGA","WARD"} else base.filter(pk=viewer.pk)
 
+def directory_members_qs(viewer):
+ # §32 Decision 3: the member directory (web manage/directory lists,
+ # search and the REST member endpoints) is scoped by the shared
+ # leadership.access directory rules on top of the §31 member list:
+ # the five state-wide titles see everyone, area leaders only their
+ # own area, other State officers (incl. the Media Director) nothing.
+ from leadership.access import directory_scope_qs
+ return directory_scope_qs(viewer,members_qs(viewer))
+
 def assert_can_decide(approver,applicant):
  if not can_approve_members(approver): raise MemberDecisionError("permission_denied","Your role cannot decide membership applications.")
  if applicant.is_superuser or not is_in_jurisdiction(approver,applicant): raise MemberDecisionError("outside_jurisdiction","This applicant is outside your jurisdiction.")
  if applicant.status not in PENDING_STATUSES: raise MemberDecisionError("invalid_status","This application is no longer pending.")
  applicant_tier=applicant.role_definition.tier if applicant.role_definition else applicant.role
- if applicant_tier=="STATE" and role_title(approver) not in {"President","Vice President","Director of Media & Communications"}:
-  raise MemberDecisionError("tier_ceiling","Only the President, Vice President or Media Director may approve State applicants.")
+ # §32 Decision 1: the Director of Media & Communications no longer
+ # approves State-level applicants.
+ if applicant_tier=="STATE" and role_title(approver) not in {"President","Vice President"}:
+  raise MemberDecisionError("tier_ceiling","Only the President or Vice President may approve State applicants.")
  if ENFORCE_TIER_CEILING and TIER_RANK.get(approver.role,-1)<TIER_RANK.get(applicant_tier,99):
   raise MemberDecisionError("tier_ceiling","You cannot approve an applicant above your tier.")
 

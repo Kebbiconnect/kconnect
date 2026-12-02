@@ -8,7 +8,7 @@
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">People behind the issues</p>
         <h1>Human Impact Files</h1>
-        <p>To document the human experiences behind development, community challenges, public interventions and positive change.</p>
+        <p>Stories about how development and public decisions affect people.</p>
     </div>
 </section>
 
@@ -81,14 +81,13 @@
         {% elif not featured %}
         <div class="kpn-home-empty">
             <p class="kpn-empty-title">{% if active_category %}No stories filed under {{ active_category_label }} yet{% else %}No Human Impact Files published yet{% endif %}</p>
-            <p class="kpn-empty-desc">This collection documents the human experiences behind development, community challenges, public interventions and positive change in Kebbi State. New files appear here as the documentary desk publishes them.</p>
+            <p class="kpn-empty-desc">This collection documents the human experiences behind development, community challenges, public interventions and positive change in Kebbi State. New files appear here as they are published.</p>
             {% if active_category %}<p style="margin-top:14px"><a href="{% url 'impact_files:list' %}" class="kpn-btn kpn-btn-primary">See all stories</a></p>{% endif %}
         </div>
         {% endif %}
 
         <div class="kpn-ethics-note">
             <b>Consent and safeguards</b>
-            <p>Consent procedures and appropriate safeguards are essential. Protect vulnerable people and do not publish sensitive personal information without proper justification and safeguards.</p>
             <p>Every Human Impact File about identifiable people is published only when a consent record is on file for it, and the record is checked before publication.</p>
             <a href="{% url 'core:about' %}">How our newsroom works &rarr;</a>
         </div>

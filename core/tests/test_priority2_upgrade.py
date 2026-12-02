@@ -386,11 +386,17 @@ class CivicSectionTests(TestCase):
         self.assertContains(response, 'No observation findings have been published yet')
 
     def test_election_observation_links_real_findings(self):
+        # §32: A-04 (Stage 3A) replaced title-word matching with the
+        # editor-set is_election_finding label — an article appears as
+        # a finding only when an editor has explicitly labelled it, so
+        # this fixture now sets the label (an unlabelled article with
+        # election words in its title must NOT appear).
         author = media_director('p2_author3')
         article = Campaign.objects.create(
             author=author, slug='election-findings',
             title='KPN Observers Report Calm Election Day',
-            content='Body.', content_json=BODY_JSON, status='PUBLISHED')
+            content='Body.', content_json=BODY_JSON, status='PUBLISHED',
+            is_election_finding=True)
         Campaign.objects.filter(pk=article.pk).update(
             published_at=timezone.now())
         response = self.client.get(reverse('core:election_observation'))

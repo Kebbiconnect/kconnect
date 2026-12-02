@@ -46,11 +46,22 @@ class ReleaseRuleTests(Fixtures, TestCase):
         applicant=self.applicant();decide_application(self.approver,applicant.pk,'reject')
         with self.assertRaises(MemberDecisionError):decide_application(self.approver,applicant.pk,'approve')
     def test_media_director_gets_all_confirmed_capabilities(self):
+        # §32 Decision 1 (deliberately updated): the Media Director no
+        # longer receives every capability. He keeps the media set
+        # (articles, media, story records, intelligence, hubs, patrons,
+        # reporters, community reports, members export, Security Desk)
+        # and loses member governance, State-applicant approval,
+        # discipline decisions, staff administration and all finance.
         media=User.objects.create_user(username='synthetic_media',phone='s2',role='STATE',status='VERIFIED',role_definition=self.media_role)
-        self.assertEqual(capabilities_for(media),tuple(cap for cap in ALL_CAPABILITIES if cap != "SUBMIT_REPORTS"))
+        caps=set(capabilities_for(media))
+        for kept in ("REVIEW_ARTICLES","ALL_ARTICLES","UPLOAD_MEDIA","REVIEW_MEDIA","MANAGE_HUBS","MANAGE_PATRONS","MANAGE_REPORTERS","REVIEW_COMMUNITY_REPORTS","EXPORT_MEMBERS","MANAGE_STORY_RECORDS","VIEW_INTELLIGENCE","REVIEW_INTELLIGENCE","VIEW_SECURITY_DESK","HANDLE_SECURITY_ALERTS","APPROVE_SENSITIVE"):
+            self.assertIn(kept,caps)
+        for removed in ("DECIDE_DISCIPLINE","STAFF_ADMIN","RECORD_DONATION","VERIFY_DONATION","RECORD_EXPENSE","MANAGE_FINANCIAL_REPORTS","VIEW_FINANCE","SUBMIT_REPORTS"):
+            self.assertNotIn(removed,caps)
         applicant=self.applicant('synthetic_state',RoleDefinition.objects.create(title='General Secretary',tier='STATE',seat_number=3))
-        decide_application(media,applicant.pk,'approve');applicant.refresh_from_db()
-        self.assertEqual(applicant.status,'VERIFIED')
+        with self.assertRaises(MemberDecisionError):decide_application(media,applicant.pk,'approve')
+        applicant.refresh_from_db()
+        self.assertEqual(applicant.status,'PENDING')
     def test_pending_media_director_has_no_management_access(self):
         media=self.applicant('synthetic_pending_media',self.media_role)
         self.assertEqual(capabilities_for(media),())

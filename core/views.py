@@ -23,26 +23,14 @@ def home(request):
     ).filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate())).order_by(
         F('deadline').asc(nulls_last=True), '-created_at'
     )[:3]
-    # Network figures, computed exactly as the Impact page computes
-    # them (core.metrics.headline_figures). Priority 5 (decision
-    # D-02) removed the old max(50, …) communities-reached floor: the
-    # figure is the true recorded sum everywhere it is used.
-    from .metrics import headline_figures
-    figures = headline_figures()
-    verified_members = figures['verified_members']
-    lgas_active = figures['lgas_active']
-    wards_active = figures['wards_active']
-    communities_reached = figures['communities_reached']
+    # A-13: the home view previously computed network figures that
+    # the template never showed and that carried no source or date on
+    # this page. The calculation is removed (figures live, sourced and
+    # dated, on the Impact page) rather than displaying undated figures.
     context = {
         'featured_campaigns': featured_campaigns,
         'latest_news': latest_news,
         'latest_opportunities': latest_opportunities,
-        'network_figures': {
-            'verified_members': verified_members,
-            'lgas_active': lgas_active,
-            'wards_active': wards_active,
-            'communities_reached': communities_reached,
-        },
     }
     return render(request, 'core/home.html', context)
 
@@ -63,10 +51,32 @@ def patrons(request):
     }
     return render(request, 'core/patrons.html', context)
 
+def _valid_id(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def leadership(request):
+    # A-11: malformed filter values must never 500 — an invalid id
+    # falls back to no filter for that level.
     zone_filter = request.GET.get('zone')
     lga_filter = request.GET.get('lga')
     ward_filter = request.GET.get('ward')
+    if zone_filter and _valid_id(zone_filter) is None:
+        zone_filter = ''
+    if lga_filter and _valid_id(lga_filter) is None:
+        lga_filter = ''
+    if ward_filter and _valid_id(ward_filter) is None:
+        ward_filter = ''
+    # A nonexistent (but numeric) id also falls back to no filter.
+    if zone_filter and not Zone.objects.filter(pk=zone_filter).exists():
+        zone_filter = ''
+    if lga_filter and not LGA.objects.filter(pk=lga_filter).exists():
+        lga_filter = ''
+    if ward_filter and not Ward.objects.filter(pk=ward_filter).exists():
+        ward_filter = ''
     
     from leadership.models import RoleDefinition
     
@@ -271,11 +281,38 @@ def leadership(request):
     return render(request, 'core/leadership.html', context)
 
 def view_profile(request, user_id):
-    profile_user = get_object_or_404(User, id=user_id, status='VERIFIED', is_superuser=False)
+    # §32 Decision 4 / A-01 (owner, 1 Dec 2026): public profiles exist
+    # ONLY for office holders (verified users holding a leadership
+    # role definition). Ordinary members have no public profile.
+    # Personal email and phone are never shown on a public page.
+    # The role's official_email field stays stored on the
+    # RoleDefinition for staff/admin use; it is not a public contact
+    # action.
+    # §36 (owner, 2 Dec 2026) supersedes §34: the ONLY contact action
+    # is a phone-icon button on this profile page, shown solely to a
+    # signed-in VERIFIED member (the codebase's full-member test, as
+    # in staff.decorators) viewing ANOTHER leader, and it dials that
+    # leader's own phone from their member record. The number is never
+    # rendered as text — it exists only inside the tel: href, which is
+    # added to the context (and so the response) only for a qualifying
+    # viewer. No phone on record, own profile, pending account or
+    # anonymous visitor -> no icon, no tel: link, no number anywhere.
+    profile_user = get_object_or_404(
+        User, id=user_id, status='VERIFIED', is_superuser=False,
+        role_definition__isnull=False)
     from django.urls import reverse
+
+    leader_call_tel = ''
+    viewer = request.user
+    if (viewer.is_authenticated
+            and getattr(viewer, 'status', None) == 'VERIFIED'
+            and viewer.pk != profile_user.pk
+            and profile_user.phone):
+        leader_call_tel = profile_user.phone.replace(' ', '')
 
     context = {
         'profile_user': profile_user,
+        'leader_call_tel': leader_call_tel,
         'crumbs': [
             ('Leadership', reverse('core:leadership')),
             (profile_user.get_full_name(), None),
@@ -364,8 +401,10 @@ def opportunities(request):
         filtered = filtered.filter(category=category)
     if status_filter in ('OPEN', 'CLOSING_SOON', 'VERIFICATION_PENDING'):
         filtered = filtered.filter(status=status_filter)
-    if lga_id:
+    if lga_id and _valid_id(lga_id) is not None:
         filtered = filtered.filter(lga_id=lga_id)
+    elif lga_id:
+        lga_id = ''
     if search:
         filtered = filtered.filter(
             Q(title__icontains=search) | Q(provider__icontains=search) |
@@ -510,50 +549,61 @@ def gallery(request):
         media_items = media_items.filter(media_type='VIDEO')
     
     media_items = media_items.order_by('-created_at')
-    
+
+    # A-11: paginate the gallery (12 per page), preserving the type filter.
+    page_obj = Paginator(media_items, 12).get_page(request.GET.get('page'))
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
     context = {
-        'media_items': media_items,
+        'media_items': page_obj,
+        'page_obj': page_obj,
+        'gallery_base_qs': query_params.urlencode(),
         'selected_type': media_type,
         'crumbs': [('Gallery', None)],
     }
     return render(request, 'core/gallery.html', context)
 
+@ratelimit(key='ip', rate='5/h', method='POST', block=True)
 def contact(request):
+    # §32 A-08: validated Django form, fixed email subject (the typed
+    # name never reaches a header), the project's existing django-
+    # ratelimit pattern (5/hour per IP, as on register/forgot-password)
+    # and a honeypot spam field on the form.
+    from .forms import ContactForm
     if request.method == 'POST':
-        name = request.POST.get('name')
-        email = request.POST.get('email')
-        message = request.POST.get('message')
-        
-        try:
-            email_subject = f'KPN Contact Form: Message from {name}'
+        form = ContactForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data
             email_body = f"""
 New contact form submission from KPN website:
 
-Name: {name}
-Email: {email}
+Name: {data['name']}
+Email: {data['email']}
 
 Message:
-{message}
+{data['message']}
 
 ---
 This message was sent via the KPN contact form.
             """
-            
-            send_mail(
-                subject=email_subject,
-                message=email_body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[settings.CONTACT_RECIPIENT_EMAIL],
-                fail_silently=False,
-            )
-            
-            messages.success(request, 'Thank you for contacting us! We will get back to you soon.')
-        except Exception as e:
-            messages.error(request, 'There was an error sending your message. Please try again later or contact us directly via email.')
-        
-        return redirect('core:contact')
+            try:
+                send_mail(
+                    subject='Website contact message',
+                    message=email_body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[settings.CONTACT_RECIPIENT_EMAIL],
+                    fail_silently=False,
+                )
+                messages.success(request, 'Thank you for contacting us! We will get back to you soon.')
+                return redirect('core:contact')
+            except Exception:
+                messages.error(request, 'There was an error sending your message. Please try again later or contact us directly via email.')
+                return redirect('core:contact')
+    else:
+        form = ContactForm()
 
     return render(request, 'core/contact.html', {
+        'form': form,
         'crumbs': [('Contact', None)],
     })
 
@@ -573,6 +623,50 @@ def faq(request):
 def code_of_conduct(request):
     return render(request, 'core/code_of_conduct.html', {
         'crumbs': [('Code of Conduct', None)],
+    })
+
+
+def methodology(request):
+    # §32 A-15: how the public trackers work, described only from the
+    # status vocabularies and verification guards actually implemented
+    # in story_intelligence / intelligence (see the template, which is
+    # rendered from those choice lists so it cannot drift from the code).
+    from story_intelligence.models import Promise, StoryProfile
+    from intelligence.models import PROJECT_STATUSES
+    context = {
+        'promise_statuses': [
+            (label, Promise.STATUS_LABELS.get(key, label))
+            for key, label in Promise.STATUS_CHOICES],
+        'project_statuses': PROJECT_STATUSES,
+        'signal_confidences': StoryProfile.SIGNAL_CONFIDENCE_CHOICES,
+        'crumbs': [('Tracker methodology', None)],
+    }
+    return render(request, 'core/methodology.html', context)
+
+
+def corrections(request):
+    # §32 A-15: corrections are real records in the code
+    # (story_intelligence.Correction: CORRECTION / CLARIFICATION /
+    # REDACTION, linked to the article, update or claim they correct,
+    # published as new records — history is never silently rewritten).
+    return render(request, 'core/corrections.html', {
+        'crumbs': [('Corrections', None)],
+    })
+
+
+def privacy_policy(request):
+    # §35 (owner, 2 Dec 2026): the privacy policy is published on the
+    # owner's direct instruction (A-03). Its content is built only
+    # from the §32 code-verified data-collection list and the KPN
+    # Constitution (Art XIV §10(4)-(5), Art VI, Art XIV §§3-4) — no
+    # invented contacts, officers or retention periods.
+    return render(request, 'core/privacy_policy.html', {
+        # §36: the §34 settings these values came from are removed;
+        # the privacy page passes the same literals the footer and
+        # contact page have always carried (§35 content unchanged).
+        'official_phone_display': '+234 803 785 1112',
+        'official_phone_tel': '+2348037851112',
+        'crumbs': [('Privacy Policy', None)],
     })
 
 
@@ -796,8 +890,10 @@ def community(request):
         filtered = filtered.filter(status=status_filter)
     if category in dict(CommunityInitiative.CATEGORY_CHOICES):
         filtered = filtered.filter(category=category)
-    if lga_id:
+    if lga_id and _valid_id(lga_id) is not None:
         filtered = filtered.filter(lga_id=lga_id)
+    elif lga_id:
+        lga_id = ''
     if search:
         filtered = filtered.filter(
             Q(title__icontains=search) | Q(description__icontains=search) |
@@ -874,6 +970,9 @@ def community_report(request):
             report = form.save(commit=False)
             report.status = 'PENDING'
             report.save()
+            # W-07: the reporter keeps a non-guessable reference for
+            # this report, shown once on the confirmation page.
+            request.session['community_report_reference'] = report.reference
             return redirect('core:community_report_submitted')
     else:
         form = PublicCommunityReportForm()
@@ -893,8 +992,9 @@ def community_report_submitted(request):
         ('Report a community concern', reverse('core:community_report')),
         ('Received', None),
     ]
+    reference = request.session.pop('community_report_reference', None)
     return render(request, 'core/community_report_submitted.html',
-                  {'crumbs': crumbs})
+                  {'crumbs': crumbs, 'reference': reference})
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -1042,10 +1142,11 @@ def election_observation(request):
     runs an observation mission, not before."""
     from django.urls import reverse
     from campaigns.models import Campaign as Article
-    findings = (Article.objects.filter(status='PUBLISHED')
-                .filter(Q(title__icontains='election') |
-                        Q(title__icontains='observer') |
-                        Q(title__icontains='polling'))
+    # A-04: findings are only articles an editor has explicitly
+    # labelled is_election_finding. Title words no longer qualify an
+    # article, so ordinary election news never appears as a finding.
+    findings = (Article.objects.filter(status='PUBLISHED',
+                                       is_election_finding=True)
                 .order_by('-published_at')[:6])
     crumbs = [
         ('Civic Engagement & Advocacy', reverse('core:civic')),
@@ -1065,13 +1166,20 @@ def report_a_story(request):
     # Only Trusted Reporters and Leaders can submit official community reports
     can_report = request.user.is_trusted_reporter or request.user.is_leader()
     if not can_report:
-        messages.warning(
-            request,
-            'Only KPN Trusted Reporters and Leaders can submit community reports. '
-            'Build your reporting record first and your LGA or Senatorial Team can recommend you for Trusted Reporter status.'
-        )
-        return redirect('core:home')
-        
+        # W-07: explain eligibility on the page itself instead of a
+        # silent redirect to Home.
+        return render(request, 'core/report_a_story.html', {
+            'form': None,
+            'not_eligible': True,
+            'eligibility_message': (
+                'Only KPN Trusted Reporters and Leaders can submit '
+                'community reports through this page. Build your '
+                'reporting record first and your LGA or Senatorial Team '
+                'can recommend you for Trusted Reporter status. Anyone '
+                'can raise a community concern through the public '
+                'concern form.'),
+        })
+
     if request.method == 'POST':
         form = CommunityReportForm(request.POST, request.FILES)
         if form.is_valid():
@@ -1191,9 +1299,18 @@ def download_app_apk(request):
 
 # ── Notification Views ────────────────────────────────────────────────
 
+from django.views.decorators.http import require_POST
+
+
 @login_required
+@require_POST
 def mark_notifications_read(request):
-    """Mark all of the logged-in user's notifications as read and redirect back."""
+    """Mark all of the logged-in user's notifications as read and redirect back.
+
+    §32 A-18: POST-only — a GET must not change state. The only web
+    caller (templates/includes/notification_bell.html) already submits
+    a CSRF-protected POST form.
+    """
     from .notification_queries import visible_notifications
     from django.utils.http import url_has_allowed_host_and_scheme
     visible_notifications(request.user).filter(is_read=False).update(is_read=True)
@@ -1203,3 +1320,58 @@ def mark_notifications_read(request):
     ):
         next_url = '/'
     return redirect(next_url)
+
+
+# ── A-17: robots.txt + sitemap (public pages only) ───────────────────
+
+from django.http import HttpResponse
+from django.urls import reverse
+
+
+def robots_txt(request):
+    lines = [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /admin/',
+        'Disallow: /account/',
+        'Disallow: /editorial/',
+        'Disallow: /api/',
+        'Disallow: /story/desk/',
+        'Disallow: /health/',
+        '',
+        f"Sitemap: {request.build_absolute_uri(reverse('core:sitemap'))}",
+        '',
+    ]
+    return HttpResponse('\n'.join(lines), content_type='text/plain')
+
+
+def sitemap_xml(request):
+    """Simple generated sitemap containing PUBLIC pages only."""
+    public = [
+        ('core:home', {}), ('core:about', {}), ('core:patrons', {}),
+        ('core:leadership', {}), ('core:impact', {}),
+        ('core:opportunities', {}), ('core:community', {}),
+        ('core:advocacy', {}), ('core:civic', {}),
+        ('core:civic_education', {}), ('core:civic_governance', {}),
+        ('core:community_voice', {}), ('core:election_observation', {}),
+        ('core:gallery', {}), ('core:contact', {}),
+        ('core:support_us', {}), ('core:faq', {}),
+        ('core:code_of_conduct', {}), ('core:download_app', {}),
+        ('campaigns:newsroom', {}),
+    ]
+    urls = []
+    for name, kwargs in public:
+        try:
+            urls.append(request.build_absolute_uri(reverse(name, kwargs=kwargs)))
+        except Exception:
+            continue
+    for article in Campaign.objects.filter(status='PUBLISHED'):
+        urls.append(request.build_absolute_uri(
+            reverse('campaigns:article_detail', kwargs={'slug': article.slug})))
+    body = ['<?xml version="1.0" encoding="UTF-8"?>',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for u in urls:
+        from django.utils.html import escape
+        body.append(f'<url><loc>{escape(u)}</loc></url>')
+    body.append('</urlset>')
+    return HttpResponse('\n'.join(body), content_type='application/xml')

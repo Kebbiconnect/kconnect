@@ -1,5 +1,71 @@
 from django import forms
+from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from .models import Report, OpportunityReport, CommunityReport
+
+
+# §32 A-08: server-side evidence-video rules for community reports.
+# No video upload limit existed anywhere in the codebase before this
+# (the only upload limits are 400 KiB profile photos and 2 MB article
+# images), so these values are new and explicit: the formats ordinary
+# phones record (MP4/MOV/WebM, by extension AND content type) and a
+# 20 MB ceiling. The same constants are reused by the API serializer
+# (rest_api.serializers.CommunityReportSerializer) so web and app
+# enforce identical rules.
+EVIDENCE_VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm']
+EVIDENCE_VIDEO_CONTENT_TYPES = ['video/mp4', 'video/quicktime', 'video/webm']
+EVIDENCE_VIDEO_MAX_BYTES = 20 * 1024 * 1024
+_validate_evidence_video_extension = FileExtensionValidator(
+    allowed_extensions=EVIDENCE_VIDEO_EXTENSIONS)
+
+
+def validate_evidence_video(upload):
+    """Raise forms.ValidationError for a wrong-type or oversized video."""
+    if upload is None:
+        return upload
+    _validate_evidence_video_extension(upload)
+    content_type = getattr(upload, 'content_type', '') or ''
+    if content_type and content_type not in EVIDENCE_VIDEO_CONTENT_TYPES:
+        raise ValidationError(
+            'Evidence video must be an MP4, MOV or WebM video file.')
+    if getattr(upload, 'size', 0) and upload.size > EVIDENCE_VIDEO_MAX_BYTES:
+        raise ValidationError(
+            'Evidence video must not exceed 20 MB.')
+    return upload
+
+
+class EvidenceVideoValidationMixin:
+    def clean_evidence_video(self):
+        return validate_evidence_video(self.cleaned_data.get('evidence_video'))
+
+
+class ContactForm(forms.Form):
+    """§32 A-08: the public contact form as a validated Django form.
+
+    The sender's name is NEVER used in the email subject (header
+    injection / spoofing risk): the view sends a fixed subject and puts
+    the name in the body. ``website`` is an invisible honeypot — a
+    human never fills it, so any submission with a value is spam and
+    is rejected.
+    """
+    name = forms.CharField(max_length=200)
+    email = forms.EmailField(max_length=254)
+    message = forms.CharField(max_length=20000, widget=forms.Textarea)
+    website = forms.CharField(required=False, widget=forms.TextInput(attrs={
+        'class': 'kpn-honeypot', 'tabindex': '-1', 'autocomplete': 'off',
+        'aria-hidden': 'true'}))
+
+    def clean_website(self):
+        if self.cleaned_data.get('website'):
+            raise ValidationError('This submission could not be accepted.')
+        return ''
+
+    def clean_name(self):
+        value = self.cleaned_data['name']
+        if '\r' in value or '\n' in value:
+            raise ValidationError('Use a single-line name.')
+        return value
+
 
 
 class OpportunityReportForm(forms.ModelForm):
@@ -24,7 +90,7 @@ class OpportunityReportForm(forms.ModelForm):
         }
 
 
-class PublicCommunityReportForm(forms.ModelForm):
+class PublicCommunityReportForm(EvidenceVideoValidationMixin, forms.ModelForm):
     """Public community-report form (brief §D/§E, decision D-08).
 
     The open door into the same CommunityReport review queue the
@@ -162,7 +228,7 @@ class ReportReviewForm(forms.ModelForm):
 
 from .models import CommunityReport
 
-class CommunityReportForm(forms.ModelForm):
+class CommunityReportForm(EvidenceVideoValidationMixin, forms.ModelForm):
     class Meta:
         model = CommunityReport
         fields = [

@@ -2,13 +2,14 @@
 {% load static %}
 
 {% block title %}Opportunities Hub - Kebbi Progressive Youth Network{% endblock %}
+{% block meta_description %}The KPN Opportunities Hub lists scholarships, grants, jobs and other opportunities for young people in Kebbi State, with providers, deadlines and official application links.{% endblock %}
 
 {% block content %}
 <section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/opportunities-hero.jpg' %}')">
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Find your next step</p>
         <h1>Opportunities Hub</h1>
-        <p>To help young people and communities discover legitimate opportunities and understand how to apply. KPN should help visitors distinguish legitimate opportunities from questionable or misleading offers.</p>
+        <p>Find scholarships, jobs, grants and training. Check each deadline and apply through the official source.</p>
     </div>
 </section>
 
@@ -26,21 +27,21 @@
         <form method="GET" action="{% url 'core:opportunities' %}" class="kpn-filter-form kpn-opp-filter-form flex flex-wrap gap-3 items-center">
             <div class="relative min-w-[220px] flex-grow md:flex-grow-0">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><i class="fas fa-search text-xs"></i></span>
-                <input type="text" name="q" value="{{ search_query }}" placeholder="Search scholarships, jobs, grants…" class="kpn-input kpn-search">
+                <input type="text" aria-label="Search opportunities" name="q" value="{{ search_query }}" placeholder="Search scholarships, jobs, grants…" class="kpn-input kpn-search">
             </div>
-            <select name="category" class="kpn-input kpn-select w-auto min-w-[160px]">
+            <select aria-label="Filter by category" name="category" class="kpn-input kpn-select w-auto min-w-[160px]">
                 <option value="">All categories</option>
                 {% for value, label in categories %}
                 <option value="{{ value }}" {% if active_category == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <select name="status" class="kpn-input kpn-select w-auto min-w-[160px]">
+            <select aria-label="Filter by status" name="status" class="kpn-input kpn-select w-auto min-w-[160px]">
                 <option value="">Application status</option>
                 {% for value, label in status_choices %}
                 <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <select name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
+            <select aria-label="Filter by LGA" name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
                 <option value="">All locations</option>
                 {% for l in lgas %}
                 <option value="{{ l.id }}" {% if active_lga == l.id|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>

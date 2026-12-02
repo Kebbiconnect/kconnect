@@ -31,6 +31,7 @@
                                class="kpn-input pl-10"
                                placeholder="Enter your username">
                     </div>
+                    <small class="text-gray-500 dark:text-gray-400 mt-1 block">Sign in with your username. Your email address is used for password reset, not for sign-in.</small>
                 </div>
                 
                 <div class="kpn-form-group">
@@ -72,6 +73,9 @@
                        class="font-bold text-kpn-blue hover:text-blue-700 transition-colors duration-300">
                         Join KPN Today
                     </a>
+                </p>
+                <p class="text-sm text-gray-600 dark:text-gray-400 mt-2">
+                    See how KPN handles your information in our <a href="{% url 'core:privacy_policy' %}" class="text-kpn-green hover:underline font-semibold">Privacy Policy</a>.
                 </p>
             </div>
         </div>

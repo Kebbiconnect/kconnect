@@ -63,6 +63,34 @@ def specific_role_required(*role_titles):
         return _wrapped_view
     return decorator
 
+def strict_role_required(*role_titles):
+    """Like specific_role_required but with NO blanket super-access.
+
+    §32 Decision 1 (owner, 1 Dec 2026): member-governance views and
+    finance-writing views must pass only for the exact titles listed —
+    the President/Media Director super-access in
+    specific_role_required must not let the President write finance or
+    the Media Director govern members.
+    """
+    def decorator(view_func):
+        @wraps(view_func)
+        @login_required
+        def _wrapped_view(request, *args, **kwargs):
+            if request.user.status != 'VERIFIED':
+                messages.error(request, 'Your account is pending verification.')
+                return redirect('core:home')
+
+            actual_title = canonical_role_title(request.user.role_definition.title) if request.user.role_definition else None
+            allowed_titles = {canonical_role_title(title) for title in role_titles}
+
+            if actual_title not in allowed_titles:
+                messages.error(request, 'You do not have permission to access this page.')
+                return redirect('staff:dashboard')
+
+            return view_func(request, *args, **kwargs)
+        return _wrapped_view
+    return decorator
+
 def approved_leader_required(view_func):
     @wraps(view_func)
     @login_required

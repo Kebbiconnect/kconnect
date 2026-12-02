@@ -31,6 +31,13 @@ class NewsroomWebRegressionTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.editor = media_director('reg_editor')
+        # §33 (owner ruling, 2 Dec 2026): article writing is restricted
+        # to the President and the Director of Media & Communications.
+        # The President is this suite's permitted author persona; the
+        # Ward/LGA Communications Officers below are legacy authors used
+        # to prove refusal and to own pre-existing records.
+        cls.president = make_user('reg_president', title='President',
+                                  tier='STATE', role='STATE')
         cls.writer = make_user('reg_writer', title='Ward Communications Officer',
                                tier='WARD', role='WARD')
         cls.other_writer = make_user('reg_other', title='LGA Communications Officer',
@@ -38,7 +45,9 @@ class NewsroomWebRegressionTests(TestCase):
 
     # ── create ────────────────────────────────────────────────────────────
     def test_write_article_creates_draft(self):
-        self.client.force_login(self.writer)
+        # §33: the author persona is the President — one of the only two
+        # roles allowed to write (the Media Director is the other).
+        self.client.force_login(self.president)
         response = self.client.post(reverse('campaigns:write_article'), {
             'title': 'A Brand New Story',
             'subheadline': '',
@@ -52,8 +61,45 @@ class NewsroomWebRegressionTests(TestCase):
         self.assertEqual(response.status_code, 302)
         article = Campaign.objects.get(title='A Brand New Story')
         self.assertEqual(article.status, 'DRAFT')
-        self.assertEqual(article.author, self.writer)
+        self.assertEqual(article.author, self.president)
         self.assertTrue(article.slug)
+
+    def test_media_director_can_also_write(self):
+        # §33: the second permitted role.
+        self.client.force_login(self.editor)
+        response = self.client.post(reverse('campaigns:write_article'), {
+            'title': 'Media Director Story',
+            'category': 'COMMUNITY',
+            'verification_status': 'DEVELOPING',
+            'reporter_credit': 'KPN_EDITORIAL',
+            'content_json': json.dumps(BODY_JSON),
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Campaign.objects.filter(
+            title='Media Director Story', author=self.editor).exists())
+
+    def test_write_article_refused_for_other_roles(self):
+        # §33: General Secretary, an LGA lead and a Ward officer are all
+        # refused — the page bounces them and a POST creates nothing.
+        gensec = make_user('reg_gensec', title='General Secretary',
+                           tier='STATE', role='STATE')
+        lga_lead = make_user('reg_lga_lead', title='LGA Network Lead',
+                             tier='LGA', role='LGA')
+        for user in (gensec, lga_lead, self.writer, self.other_writer):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                response = self.client.get(reverse('campaigns:write_article'))
+                self.assertEqual(response.status_code, 302)
+                response = self.client.post(reverse('campaigns:write_article'), {
+                    'title': 'Should Never Exist',
+                    'category': 'COMMUNITY',
+                    'verification_status': 'DEVELOPING',
+                    'reporter_credit': 'KPN_REPORTER',
+                    'content_json': json.dumps(BODY_JSON),
+                })
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(Campaign.objects.filter(
+                    title='Should Never Exist').exists())
 
     def test_write_article_requires_leader(self):
         member = make_user('reg_member', title=None, role='GENERAL')
@@ -63,8 +109,11 @@ class NewsroomWebRegressionTests(TestCase):
 
     # ── edit ──────────────────────────────────────────────────────────────
     def test_author_edits_own_draft(self):
-        article = make_article(self.writer, title='Editable Draft')
-        self.client.force_login(self.writer)
+        # §33: the editing author is the President (a permitted writer);
+        # editing is writing, so the old Ward-officer author flow is
+        # refused — see the two refusal tests below.
+        article = make_article(self.president, title='Editable Draft')
+        self.client.force_login(self.president)
         response = self.client.post(reverse('campaigns:edit_article', args=[article.pk]), {
             'title': 'Editable Draft Revised',
             'subheadline': '',
@@ -100,6 +149,9 @@ class NewsroomWebRegressionTests(TestCase):
         self.assertEqual(article.status, 'PUBLISHED')
 
     def test_author_cannot_edit_published_article(self):
+        # §33: the Ward Communications Officer author is now refused by
+        # the editor outright (non-writers cannot edit at all), so the
+        # published article is doubly locked and its title cannot move.
         article = make_article(self.writer, title='Locked Live', status='PUBLISHED',
                                published_at=timezone.now())
         self.client.force_login(self.writer)
@@ -118,7 +170,9 @@ class NewsroomWebRegressionTests(TestCase):
         article = make_article(self.other_writer, title='Not Yours')
         self.client.force_login(self.writer)
         response = self.client.get(reverse('campaigns:edit_article', args=[article.pk]))
-        self.assertEqual(response.status_code, 404)
+        # §33: previously 404 (not your article); a non-writer is now
+        # refused by the editor itself and bounced to the dashboard.
+        self.assertEqual(response.status_code, 302)
 
     # ── submit for review ─────────────────────────────────────────────────
     def test_submit_draft_moves_to_pending(self):

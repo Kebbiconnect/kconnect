@@ -1,6 +1,7 @@
 """Native equivalent of staff.views.member_mobilization, with mandatory server-side scope.
-Allowed titles mirror that view's specific_role_required arguments and the existing
-staff decorator's President/Media Director super-access. No capabilities are expanded.
+Allowed titles mirror that view's strict_role_required arguments.
+§32 Decision 3: the Director of Media & Communications has no member
+directory/mobilisation access, and exports are President-only and logged.
 """
 import csv,io
 from html import escape
@@ -18,7 +19,7 @@ from staff.services.member_admin import members_qs
 from .permissions import IsVerifiedMember
 from .serializers import MemberSerializer
 
-WEBSITE_MOBILIZATION_ROLES={canonical_role_title(title) for title in ('Director of Membership & Mobilization','Assistant Director of Membership & Mobilization','LGA Community Engagement Officer','President','Senatorial Director','LGA Network Lead','Ward Community Lead','Director of Media & Communications')}
+WEBSITE_MOBILIZATION_ROLES={canonical_role_title(title) for title in ('Director of Membership & Mobilization','Assistant Director of Membership & Mobilization','LGA Community Engagement Officer','President','Senatorial Director','LGA Network Lead','Ward Community Lead')}
 def can_mobilize(user):return bool(getattr(user,'is_authenticated',False) and user.status=='VERIFIED' and role_title(user) in WEBSITE_MOBILIZATION_ROLES)
 class CanMobilize(permissions.BasePermission):
     def has_permission(self,request,view):return can_mobilize(request.user)
@@ -66,6 +67,13 @@ class MobilizationFiltersView(APIView):
 class MobilizationExportView(APIView):
     permission_classes=AUTH
     def get(self,request,format_name):
+        # §32 Decision 3: export is President-only, and every export is logged.
+        from leadership.access import can_export_members
+        from rest_framework.exceptions import PermissionDenied
+        if not can_export_members(request.user):
+            raise PermissionDenied('Only the President may export member lists.')
+        from staff.models import MemberExportLog
+        MemberExportLog.objects.create(user=request.user, format=format_name, count=filtered_members(request).count(), filters=str(dict(request.query_params)))
         headers=['Name','Phone','Position','Zone','LGA','Ward','Gender','Status']
         def rows():
             for member in filtered_members(request).iterator(chunk_size=500):yield [member.get_full_name() or member.username,member.phone,role_title(member) or member.get_role_display(),member.zone.name if member.zone_id else '',member.lga.name if member.lga_id else '',member.ward.name if member.ward_id else '',member.get_gender_display() if member.gender else '',member.get_status_display()]

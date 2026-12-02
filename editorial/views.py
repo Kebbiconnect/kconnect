@@ -29,7 +29,11 @@ def index(request):
     from django.utils import timezone as _tz
     from core.dashboard_charts import bar_rows, count_by
     _scoped = items_for(request.user)
-    _today = _tz.now().date()
+    # §33 verification fix (2 Dec 2026): localdate(), not now().date() —
+    # the __date lookups below resolve in TIME_ZONE (Africa/Lagos)
+    # while now().date() is the UTC date, so for the first hour after
+    # Lagos midnight the day bars silently missed "today".
+    _today = _tz.localdate()
     _day_counts = {}
     for _row in _scoped.filter(created_at__date__gte=_today - timedelta(days=13)).values('created_at__date').annotate(n=Count('id')):
         _day_counts[_row['created_at__date']] = _row['n']

@@ -2,9 +2,10 @@
 {% load static %}
 
 {% block title %}Gallery - KPN{% endblock %}
+{% block meta_description %}Explore KPN's collection of approved photos and videos showcasing its journey and achievements across Kebbi State.{% endblock %}
 
 {% block content %}
-<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/metrics-hero.jpg' %}')">
+<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/metrics-hero.jpg' %}');--hero-mobile:url('{% static 'img/metrics-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <h1>Media Gallery</h1>
         <p>Explore our collection of photos and videos showcasing KPN's journey and achievements.</p>
@@ -37,11 +38,11 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {% for item in media_items %}
             <div class="kpn-media-card group {% if item.media_type == 'PHOTO' %}cursor-pointer{% endif %}"
-                 {% if item.media_type == 'PHOTO' %}onclick="openLightbox('{{ item.file.url }}')"{% endif %}>
+                 {% if item.media_type == 'PHOTO' %}tabindex="0" role="button" aria-label="Enlarge photo: {{ item.title }}" data-lightbox-src="{{ item.file.url }}" onclick="openLightbox('{{ item.file.url }}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLightbox('{{ item.file.url }}');}"{% endif %}>
 
                 {% if item.media_type == 'PHOTO' %}
                 <div class="photo">
-                    <img src="{{ item.file.url }}" alt="{{ item.title }}">
+                    <img loading="lazy" src="{{ item.file.url }}" alt="{{ item.title }}">
                     <!-- Type badge -->
                     <span class="type-badge kpn-badge kpn-badge-green text-[10px] font-bold uppercase tracking-wide backdrop-blur-sm">
                         <i class="fas fa-camera mr-0.5"></i> Photo
@@ -66,7 +67,7 @@
                 {% endif %}
 
                 <div class="body">
-                    <h3 class="line-clamp-1">{{ item.title }}</h3>
+                    <h2 class="line-clamp-1">{{ item.title }}</h2>
                     <p class="desc line-clamp-2">{{ item.description|truncatewords:15 }}</p>
 
                     <!-- Creator Info -->
@@ -110,6 +111,8 @@
             {% endfor %}
         </div>
 
+        {% include 'core/_pagination.html' with page_obj=page_obj param='page' base_qs=gallery_base_qs url_name='core:gallery' %}
+
         <!-- Upload CTA -->
         {% if media_items %}
         <div class="mt-16">
@@ -131,18 +134,32 @@
 </div>
 
 <!-- Lightbox -->
-<div id="lightbox" class="hidden fixed inset-0 bg-black/95 z-50 flex items-center justify-center" onclick="closeLightbox()">
-    <button class="absolute top-6 right-6 text-white text-4xl leading-none hover:text-gray-300 transition z-10" onclick="closeLightbox()">&times;</button>
+<div id="lightbox" class="hidden fixed inset-0 bg-black/95 z-50 flex items-center justify-center" role="dialog" aria-modal="true" aria-label="Photo viewer" onclick="closeLightbox()">
+    <button type="button" aria-label="Close photo viewer" class="absolute top-6 right-6 text-white text-4xl leading-none hover:text-gray-300 transition z-10" onclick="closeLightbox()">&times;</button>
+    <button type="button" aria-label="Previous photo" class="absolute left-4 text-white text-4xl leading-none z-10" onclick="event.stopPropagation();stepLightbox(-1)">&#8249;</button>
+    <button type="button" aria-label="Next photo" class="absolute right-4 text-white text-4xl leading-none z-10" onclick="event.stopPropagation();stepLightbox(1)">&#8250;</button>
     <img id="lightbox-img" class="max-w-[90vw] max-h-[90vh] object-contain rounded-lg" src="" alt="">
 </div>
 
 <script>
+let lightboxIndex = 0;
+function lightboxSources() {
+    return Array.from(document.querySelectorAll('[data-lightbox-src]')).map(el => el.getAttribute('data-lightbox-src'));
+}
 function openLightbox(imageSrc) {
     const lightbox = document.getElementById('lightbox');
     const lightboxImg = document.getElementById('lightbox-img');
+    const sources = lightboxSources();
+    lightboxIndex = Math.max(0, sources.indexOf(imageSrc));
     lightboxImg.src = imageSrc;
     lightbox.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+}
+function stepLightbox(delta) {
+    const sources = lightboxSources();
+    if (!sources.length) return;
+    lightboxIndex = (lightboxIndex + delta + sources.length) % sources.length;
+    document.getElementById('lightbox-img').src = sources[lightboxIndex];
 }
 
 function closeLightbox() {
@@ -154,6 +171,10 @@ function closeLightbox() {
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeLightbox();
+    }
+    if (!document.getElementById('lightbox').classList.contains('hidden')) {
+        if (e.key === 'ArrowRight') stepLightbox(1);
+        if (e.key === 'ArrowLeft') stepLightbox(-1);
     }
 });
 </script>

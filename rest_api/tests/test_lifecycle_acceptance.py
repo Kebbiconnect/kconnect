@@ -19,7 +19,7 @@ class LifecycleAcceptanceTests(TestCase):
         self.z=Zone.objects.create(name='Synthetic acceptance zone');self.l=LGA.objects.create(name='Synthetic acceptance LGA',zone=self.z);self.w=Ward.objects.create(name='Synthetic acceptance ward',lga=self.l)
         self.z2=Zone.objects.create(name='Synthetic other zone');self.l2=LGA.objects.create(name='Synthetic other LGA',zone=self.z2);self.w2=Ward.objects.create(name='Synthetic other ward',lga=self.l2)
         self.c=APIClient();self.users={}
-        titles=['President','Director of Media & Communications','Director of Finance','Finance Operations Officer','Director of Audit & Accountability','Director of Legal Affairs & Ethics','Director of Monitoring & Compliance','Director of Programmes & Events','General Secretary','Director of Women\'s Development','Director of Youth Development','Director of Member Support & Welfare','Director of Public Relations & Partnerships','Assistant General Secretary','Senatorial Director','LGA Network Lead','Ward Community Lead','Ward Communications Officer']
+        titles=['President','Vice President','Director of Media & Communications','Director of Finance','Finance Operations Officer','Director of Audit & Accountability','Director of Legal Affairs & Ethics','Director of Monitoring & Compliance','Director of Programmes & Events','General Secretary','Director of Women\'s Development','Director of Youth Development','Director of Member Support & Welfare','Director of Public Relations & Partnerships','Assistant General Secretary','Senatorial Director','LGA Network Lead','Ward Community Lead','Ward Communications Officer']
         for n,title in enumerate(titles):
             tier=next(t for t,roles in ROLES_BY_TIER.items() if title in roles)
             rd,_=RoleDefinition.objects.get_or_create(tier=tier,title=title,defaults={'seat_number':ROLES_BY_TIER[tier].index(title)+1})
@@ -78,10 +78,15 @@ class LifecycleAcceptanceTests(TestCase):
         self.as_role('Ward Community Lead');r=self.request('post','reports/',{'title':'Isolated report','content':'Test'},201)
         self.as_role('General Secretary');self.request('post',f"reports/{r['id']}/review/",{'action':'approve'},403)
     def test_editorial_draft_return_revision_publish_lifecycle(self):
-        self.as_role('Ward Communications Officer');a=self.request('post','articles/mine/',{'title':'Isolated acceptance story','content':'Local content','category':'GENERAL'},201)
+        # §33 (owner ruling, 2 Dec 2026): article writing is for the
+        # President and the Director of Media & Communications only, so
+        # the author persona is the President (previously a Ward
+        # Communications Officer, who is now refused — see
+        # rest_api.tests.test_section33_article_writing).
+        self.as_role('President');a=self.request('post','articles/mine/',{'title':'Isolated acceptance story','content':'Local content','category':'GENERAL'},201)
         self.request('post',f"articles/{a['id']}/submit/",{})
         self.as_role('Director of Media & Communications');self.request('post',f"articles/{a['id']}/decision/",{'action':'return','note':'Please revise.'})
-        self.as_role('Ward Communications Officer');a=self.request('patch',f"articles/mine/{a['id']}/",{'content':'Revised local content'});self.assertEqual(a['status'],'DRAFT');self.request('post',f"articles/{a['id']}/submit/",{})
+        self.as_role('President');a=self.request('patch',f"articles/mine/{a['id']}/",{'content':'Revised local content'});self.assertEqual(a['status'],'DRAFT');self.request('post',f"articles/{a['id']}/submit/",{})
         self.as_role('Director of Media & Communications');a=self.request('post',f"articles/{a['id']}/decision/",{'action':'publish'})
         self.c.force_authenticate(None);public=self.request('get',f"newsroom/{a['slug']}/");self.assertEqual(public['status'],'PUBLISHED')
     def test_media_upload_review_publication_lifecycle(self):
@@ -89,7 +94,9 @@ class LifecycleAcceptanceTests(TestCase):
         self.as_role('Director of Media & Communications');self.request('post',f"media/{m['id']}/decision/",{'action':'approve'})
         self.c.force_authenticate(None);r=self.request('get','gallery/');self.assertIn(m['id'],[x['id'] for x in r['results']])
     def test_article_body_image_upload_local_storage(self):
-        self.as_role('Ward Communications Officer');r=self.request('post','articles/images/',{'image':self.image()},201,'multipart');self.assertIn('kpn_newsroom/',r['url'])
+        # §33: the article body-image upload carries WRITE_ARTICLES, so
+        # the uploader is the President (previously a Ward officer).
+        self.as_role('President');r=self.request('post','articles/images/',{'image':self.image()},201,'multipart');self.assertIn('kpn_newsroom/',r['url'])
     def test_event_create_update_attendance_minutes_delete(self):
         self.as_role('Director of Programmes & Events');now=timezone.now();e=self.request('post','events/',{'title':'Isolated event','description':'Local fixture','location':'Isolated','start_date':now.isoformat(),'end_date':(now+timedelta(hours=1)).isoformat()},201)
         self.request('patch',f"events/{e['id']}/",{'title':'Updated isolated event'});self.request('put',f"events/{e['id']}/attendance/",{'records':[{'attendee':self.member.pk,'present':True}]})
@@ -116,10 +123,17 @@ class LifecycleAcceptanceTests(TestCase):
         self.request('patch',f"management/audit-reports/{a['id']}/",{'findings':'Revised local findings'});s=self.request('post',f"audit-reports/{a['id']}/submit/",{});self.assertEqual(s['submitted_to'],self.users['President'].pk)
         self.request('patch',f"management/audit-reports/{a['id']}/",{'findings':'Must not edit after submission'},403);self.request('delete',f"management/audit-reports/{a['id']}/",status=405)
     def test_disciplinary_legal_review_dismissal_lifecycle(self):
+        # §32 W-02 / Decision 2 (deliberately updated): the proposer can
+        # never decide their own case, so a President-proposed case is
+        # decided by the Vice President — the old flow, in which the
+        # President both proposed and approved, is exactly what
+        # Decision 2 removes. The favourable-legal-opinion gate for
+        # dismissals is unchanged.
         self.as_role('President');a=self.request('post','discipline/',{'user':self.member.pk,'action_type':'DISMISSAL','reason':'Isolated acceptance only'},201)
-        self.request('post',f"discipline/{a['id']}/decision/",{'decision':'APPROVE'},400)
+        self.request('post',f"discipline/{a['id']}/decision/",{'decision':'APPROVE'},403)
+        self.as_role('Vice President');self.request('post',f"discipline/{a['id']}/decision/",{'decision':'APPROVE'},400)
         self.as_role('Director of Legal Affairs & Ethics');self.request('post',f"discipline/{a['id']}/legal-opinion/",{'legal_opinion':'Isolated favorable review','legal_approved':True})
-        self.as_role('President');self.request('post',f"discipline/{a['id']}/decision/",{'decision':'APPROVE'});self.member.refresh_from_db();self.assertFalse(self.member.is_active)
+        self.as_role('Vice President');self.request('post',f"discipline/{a['id']}/decision/",{'decision':'APPROVE'});self.member.refresh_from_db();self.assertFalse(self.member.is_active);self.assertEqual(self.member.status,'DISMISSED')
     def test_notifications_read_unread_and_ownership(self):
         n=Notification.objects.create(user=self.member,title='Isolated',message='Local fixture');self.c.force_authenticate(self.member);self.assertEqual(self.request('get','notifications/summary/')['unread_count'],1)
         self.request('post',f'notifications/{n.pk}/state/',{'is_read':True});self.assertEqual(self.request('get','notifications/summary/')['unread_count'],0)

@@ -5,7 +5,8 @@ Public:
   newsroom          /campaigns/
   article_detail    /campaigns/<slug>/
   
-Staff (writers - any approved leader):
+Staff (writers — §33 owner ruling, 2 Dec 2026: article writing is for
+the President and the Director of Media & Communications only):
   write_article     /campaigns/write/
   my_articles       /campaigns/my-articles/
   edit_article      /campaigns/edit/<id>/
@@ -30,11 +31,13 @@ from django.utils.text import slugify
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.db.models import Q
+from django.core.paginator import Paginator
 
 from .models import Campaign
 from .forms import ArticleForm, CampaignForm
 from staff.decorators import approved_leader_required, specific_role_required
 from leadership.models import LGA, Ward
+from leadership.roles import canonical_role_title
 
 # Roles permitted to review and publish articles
 EDITOR_ROLES = [
@@ -71,6 +74,11 @@ def newsroom(request):
 
     if category:
         articles = articles.filter(category=category)
+    # A-11: malformed filter values fall back to unfiltered, never 500.
+    try:
+        lga_id = int(lga_id) if lga_id else ''
+    except (TypeError, ValueError):
+        lga_id = ''
     if lga_id:
         articles = articles.filter(lga_id=lga_id)
     if verification:
@@ -81,16 +89,31 @@ def newsroom(request):
             Q(subheadline__icontains=search) |
             Q(location__icontains=search)
         )
-    if date_from:
-        articles = articles.filter(published_at__date__gte=date_from)
-    if date_to:
-        articles = articles.filter(published_at__date__lte=date_to)
+    from datetime import date as _date
+    def _parse_date(value):
+        try:
+            return _date.fromisoformat(value)
+        except (TypeError, ValueError):
+            return None
+    _df, _dt = _parse_date(date_from), _parse_date(date_to)
+    if _df:
+        articles = articles.filter(published_at__date__gte=_df)
+    else:
+        date_from = ''
+    if _dt:
+        articles = articles.filter(published_at__date__lte=_dt)
+    else:
+        date_to = ''
     if provenance == 'community':
         # Stories with a recorded community-report source link
         # (story_intelligence StorySourceLink — linked records, §6).
         articles = articles.filter(source_links__isnull=False).distinct()
 
-    results = list(articles[:13])
+    # A-11: paginate the listing (13 per page: 1 lead + 12 grid) so
+    # page 2+ are reachable; the featured/breaking treatment applies
+    # to the first page's items.
+    page_obj = Paginator(articles, 13).get_page(request.GET.get('page'))
+    results = list(page_obj.object_list)
     featured = None
     for candidate in results:
         if candidate.verification_status == 'VERIFIED':
@@ -99,6 +122,8 @@ def newsroom(request):
     if featured is None and results:
         featured = results[0]
     rest = [a for a in results if featured is None or a.pk != featured.pk][:12]
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
 
     breaking = [
         a for a in results
@@ -124,6 +149,8 @@ def newsroom(request):
         'active_date_to': date_to,
         'active_provenance': provenance,
         'search_query': search,
+        'page_obj': page_obj,
+        'news_base_qs': query_params.urlencode(),
     }
     return render(request, 'campaigns/newsroom.html', context)
 
@@ -171,9 +198,23 @@ def article_detail(request, slug):
 
 # ─── WRITER VIEWS (any approved leader) ────────────────────────────────────────
 
+def _can_write_articles(user):
+    """§33 (owner ruling, 2 Dec 2026): article writing — creating and
+    editing through the CMS — belongs to the President and the Director
+    of Media & Communications only, enforced through the shared
+    capability source (leadership.capabilities WRITE_ARTICLES), not by
+    hiding links. Article review (EDITOR_ROLES) is separate and
+    unchanged."""
+    from leadership.capabilities import capabilities_for
+    return 'WRITE_ARTICLES' in capabilities_for(user)
+
+
 @approved_leader_required
 def write_article(request):
     """CMS editor — create a new article."""
+    if not _can_write_articles(request.user):
+        messages.error(request, 'Only the President and the Director of Media & Communications can write articles.')
+        return redirect('staff:dashboard')
     if request.method == 'POST':
         form = ArticleForm(request.POST, request.FILES)
         if form.is_valid():
@@ -198,7 +239,7 @@ def write_article(request):
 def _is_editor(user):
     """Editors (Media Director, Assistant, President, General Secretary)
     manage every article, including published ones."""
-    return getattr(user.role_definition, 'title', '') in EDITOR_ROLES
+    return canonical_role_title(getattr(user.role_definition, 'title', '') or '') in EDITOR_ROLES
 
 
 @approved_leader_required
@@ -220,7 +261,15 @@ def edit_article(request, article_id):
     Authors can edit their own drafts/returned articles. Editors can edit
     ANY article, including PUBLISHED ones, and a published article stays
     published after an editor saves it (owner request 2026-10-30: the
-    Director of Media must be able to fix a live article himself)."""
+    Director of Media must be able to fix a live article himself).
+
+    §33 (owner ruling, 2 Dec 2026): editing is writing — only the
+    President and the Director of Media & Communications may use this
+    editor at all. Other editors keep the review queue (publish /
+    return), which is a separate capability and is unchanged."""
+    if not _can_write_articles(request.user):
+        messages.error(request, 'Only the President and the Director of Media & Communications can write articles.')
+        return redirect('staff:dashboard')
     if _is_editor(request.user):
         article = get_object_or_404(Campaign, pk=article_id)
     else:
@@ -396,7 +445,9 @@ def image_upload(request):
     Expects multipart/form-data with 'image' field.
     Returns: {"success": 1, "file": {"url": "<cloudinary_url>"}}
     """
-    if not request.user.is_leader():
+    # §33 (owner ruling, 2 Dec 2026): this upload serves the article
+    # editor, so it carries the same WRITE_ARTICLES restriction.
+    if not _can_write_articles(request.user):
         return JsonResponse({'success': 0, 'error': 'Permission denied.'}, status=403)
 
     image_file = request.FILES.get('image')
@@ -456,7 +507,7 @@ def review_queue(request):
         messages.error(request, 'Access denied.')
         return redirect('staff:dashboard')
 
-    role_title = getattr(request.user.role_definition, 'title', '')
+    role_title = canonical_role_title(getattr(request.user.role_definition, 'title', '') or '')
     if role_title not in EDITOR_ROLES:
         messages.error(request, 'Only editors can access the review queue.')
         return redirect('staff:dashboard')
@@ -473,7 +524,7 @@ def review_queue(request):
 def publish_article(request, article_id):
     """Publish an article from the review queue."""
     article = get_object_or_404(Campaign, pk=article_id)
-    role_title = getattr(request.user.role_definition, 'title', '')
+    role_title = canonical_role_title(getattr(request.user.role_definition, 'title', '') or '')
     if role_title not in EDITOR_ROLES:
         messages.error(request, 'Permission denied.')
         return redirect('staff:dashboard')
@@ -511,7 +562,7 @@ def publish_article(request, article_id):
 def return_article(request, article_id):
     """Return an article for revision with an editor note."""
     article = get_object_or_404(Campaign, pk=article_id)
-    role_title = getattr(request.user.role_definition, 'title', '')
+    role_title = canonical_role_title(getattr(request.user.role_definition, 'title', '') or '')
     if role_title not in EDITOR_ROLES:
         messages.error(request, 'Permission denied.')
         return redirect('staff:dashboard')

@@ -60,7 +60,7 @@
                     {% if post.is_summary %}<span class="kpn-badge kpn-badge-yellow">Summary</span>{% endif %}
                 </div>
                 <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-2">{{ post.title }}</h2>
-                {% if post.card_image %}<img src="{{ post.card_image.url }}" alt="Community Voice card: {{ post.title }}" class="rounded-lg mb-4" style="max-width:460px;width:100%;border-radius:14px;box-shadow:0 12px 32px rgba(11,53,32,.22)">{% endif %}
+                {% if post.card_image %}<img loading="lazy" src="{{ post.card_image.url }}" alt="Community Voice card: {{ post.title }}" class="rounded-lg mb-4" style="max-width:460px;width:100%;border-radius:14px;box-shadow:0 12px 32px rgba(11,53,32,.22)">{% endif %}
                 <p class="text-gray-700 dark:text-gray-200" style="font-family:Georgia,'Times New Roman',serif;font-size:1.22rem;line-height:1.65;border-left:4px solid #d99a16;padding-left:18px">&ldquo;{{ post.body }}&rdquo;</p>
                 {% if post.context %}<p class="text-gray-600 dark:text-gray-300 mt-3">{{ post.context }}</p>{% endif %}
                 <p class="text-sm font-semibold text-gray-500 dark:text-gray-400 mt-4">

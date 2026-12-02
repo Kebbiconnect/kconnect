@@ -169,11 +169,18 @@ class ImpactHubPriority3Tests(TestCase):
         self.assertContains(response, '1 update over time')
 
     def test_ethics_note_uses_the_briefs_consent_wording(self):
+        # §32 D-04 (owner, 1 Dec 2026): the instruction addressed to
+        # staff was removed from the public page; the accurate consent
+        # statement is kept. This test now pins the D-04 outcome.
         response = self.client.get(reverse('impact_files:list'))
         self.assertContains(
             response,
+            'Every Human Impact File about identifiable people is '
+            'published only when a consent record is on file for it')
+        self.assertNotContains(
+            response,
             'Consent procedures and appropriate safeguards are essential.')
-        self.assertContains(
+        self.assertNotContains(
             response,
             'do not publish sensitive personal information without proper '
             'justification and safeguards.')

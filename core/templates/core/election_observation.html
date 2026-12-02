@@ -8,7 +8,7 @@
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Civic Engagement &amp; Advocacy</p>
         <h1>Election Observation</h1>
-        <p>May contain observer information and findings from elections KPN has formally observed.</p>
+        <p>Observer information and findings from elections KPN has formally observed.</p>
     </div>
 </section>
 
@@ -25,14 +25,14 @@
                     <i class="fas fa-eye text-xl" aria-hidden="true"></i>
                 </div>
                 <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">What observers do</h2>
-                <p class="text-gray-600 dark:text-gray-400">Our trained observers monitor polling units across Kebbi State to ensure free, fair, and credible elections. Observers watch the process; they do not take part in it, and they do not speak for any candidate or party.</p>
+                <p class="text-gray-600 dark:text-gray-400">When KPN formally observes an election, its observers watch the process at the polling units they are assigned to; they do not take part in it, and they do not speak for any candidate or party. Findings from elections KPN has formally observed are published below.</p>
             </div>
             <div class="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-sm border-t-4 border-kpn-green">
                 <div class="w-12 h-12 bg-green-100 dark:bg-green-900/30 text-kpn-green rounded-full flex items-center justify-center mb-4">
                     <i class="fas fa-user-check text-xl" aria-hidden="true"></i>
                 </div>
                 <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Becoming an observer</h2>
-                <p class="text-gray-600 dark:text-gray-400 mb-4">KPN observers are members of the Civic Observer Network. Join the network to be considered when KPN formally observes an election.</p>
+                <p class="text-gray-600 dark:text-gray-400 mb-4">When KPN formally observes an election, observers are drawn from KPN members. Registering as a member does not guarantee an observer role.</p>
                 <a href="{% url 'staff:register' %}" class="kpn-btn kpn-btn-primary">Join Our Civic Observer Network</a>
             </div>
             <div class="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-sm border-t-4 border-kpn-green">
@@ -51,7 +51,7 @@
             {% for article in findings %}
             <article class="kpn-opp-card">
                 {% if article.featured_image %}
-                <a href="{% url 'campaigns:article_detail' article.slug %}"><img src="{{ article.featured_image.url }}" alt="{{ article.title }}" class="w-full h-44 object-cover rounded-lg mb-4"></a>
+                <a href="{% url 'campaigns:article_detail' article.slug %}"><img loading="lazy" src="{{ article.featured_image.url }}" alt="{{ article.title }}" class="w-full h-44 object-cover rounded-lg mb-4"></a>
                 {% endif %}
                 <div class="kpn-opp-top">
                     <span class="kpn-tag soft">{{ article.get_category_display }}</span>

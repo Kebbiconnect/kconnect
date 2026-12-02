@@ -167,17 +167,21 @@ class ContactRoundBTests(TestCase):
 
 class SupportUsRoundBTests(TestCase):
     def test_support_hero_and_bank_card(self):
+        # §32 A-02 (deliberately updated): the bank-transfer section
+        # and its copy script are removed; the page states plainly
+        # that transfer donations are not open yet, and no longer
+        # claims that financial reports are published.
         response = self.client.get(reverse('core:support_us'))
         self.assertEqual(response.status_code, 200)
         html = response.content.decode('utf-8')
         self.assertIn('kpn-page-hero-photo', html)
         self.assertIn('impact-hero', html)
         self.assertIn('Support Our Mission', html)
-        self.assertIn('kpn-bank-card', html)
-        self.assertIn('Kebbi Progressive Youth Network', html)
-        self.assertIn('Access Bank Nigeria', html)
-        self.assertIn('Bank details are being verified', html)
-        self.assertIn('copyAccountNumber()', html)
+        self.assertIn('Transfer donations are not open yet', html)
+        self.assertNotIn('kpn-bank-card', html)
+        self.assertNotIn('copyAccountNumber', html)
+        self.assertNotIn('Account Number', html)
+        self.assertNotIn('financial reports are published', html)
         self.assertNotIn('kpn-hero-credit', html)
 
 

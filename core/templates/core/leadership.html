@@ -2,9 +2,10 @@
 {% load static %}
 
 {% block title %}Leadership - KPN{% endblock %}
+{% block meta_description %}Meet the leaders driving change across Kebbi State in the KPN Leadership Directory, filterable by senatorial zone, LGA and ward.{% endblock %}
 
 {% block content %}
-<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/leadership-hero.jpg' %}')">
+<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/leadership-hero.jpg' %}');--hero-mobile:url('{% static 'img/leadership-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <h1>KPN Leadership</h1>
         <p>Meet the leaders driving change across Kebbi State</p>
@@ -25,7 +26,7 @@
             </h2>
             <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4" id="leadershipFilterForm">
                 <div>
-                    <label class="kpn-label-text">
+                    <label class="kpn-label-text" for="zoneSelect">
                         <i class="fas fa-map-marked-alt text-kpn-green mr-1"></i>
                         Zone
                     </label>
@@ -37,7 +38,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="kpn-label-text">
+                    <label class="kpn-label-text" for="lgaSelect">
                         <i class="fas fa-building text-kpn-green mr-1"></i>
                         LGA
                     </label>
@@ -49,7 +50,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="kpn-label-text">
+                    <label class="kpn-label-text" for="wardSelect">
                         <i class="fas fa-home text-yellow-600 mr-1"></i>
                         Ward
                     </label>
@@ -125,6 +126,9 @@
                     </p>
                     {% endif %}
                 </a>
+{# §36 (owner, 2 Dec 2026): the directory carries NO contact action #}
+                {# (the §34 call pill is removed); calling a leader happens #}
+                {# only from their profile page, for signed-in members. #}
             {% endif %}
         </div>
         {% empty %}

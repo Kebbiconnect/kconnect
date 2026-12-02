@@ -4,11 +4,11 @@
 {% block title %}Impact & Metrics - Kebbi Progressive Youth Network{% endblock %}
 
 {% block content %}
-<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/metrics-hero.jpg' %}')">
+<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/metrics-hero.jpg' %}');--hero-mobile:url('{% static 'img/metrics-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Impact &amp; Metrics</p>
         <h1>Impact &amp; Metrics</h1>
-        <p>To show what KPN has actually achieved, where it operates and how its work is progressing.</p>
+        <p>What KPN has achieved, where it operates and how its work is progressing.</p>
     </div>
 </section>
 
@@ -151,6 +151,7 @@
                     {% if story.people_impacted %} · {{ story.people_impacted }} people impacted{% endif %}
                     {% if story.communities_reached %} · {{ story.communities_reached }} communities reached{% endif %}
                 </p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">Source: KPN Impact Story record, {{ story.date_achieved|date:"j F Y" }}</p>
             </article>
             {% endfor %}
         </div>

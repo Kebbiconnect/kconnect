@@ -2,13 +2,14 @@
 {% load static %}
 
 {% block title %}Civic Engagement & Advocacy - Kebbi Progressive Youth Network{% endblock %}
+{% block meta_description %}Learn how public decisions are made, follow KPN advocacy campaigns and raise a community concern through Civic Engagement and Advocacy.{% endblock %}
 
 {% block content %}
 <section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/civic-hero.jpg' %}')">
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Your voice in public life</p>
         <h1>Civic Engagement &amp; Advocacy</h1>
-        <p>Civic Engagement &amp; Advocacy should explain democratic participation, public accountability and community concerns. A community concern can be documented, evidenced and — where appropriate — become an advocacy campaign.</p>
+        <p>Learn how public decisions are made and raise a community concern.</p>
     </div>
 </section>
 
@@ -54,13 +55,13 @@
             <a href="{% url 'core:election_observation' %}" class="kpn-opp-card block">
                 <span class="kpn-tag soft"><i class="fas fa-vote-yea" aria-hidden="true"></i> Observe</span>
                 <h3>Election Observation</h3>
-                <p>May contain observer information and findings from elections KPN has formally observed.</p>
+                <p>Observer information and findings from elections KPN has formally observed.</p>
                 <span class="kpn-home-link">Observer information <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
             </a>
             <a href="{% url 'core:community_report' %}" class="kpn-opp-card block">
                 <span class="kpn-tag gold"><i class="fas fa-pen" aria-hidden="true"></i> Report</span>
                 <h3>Submit a concern</h3>
-                <p>Communities should be able to raise needs and concerns. Submissions are private and reviewed by the KPN team — nothing is published automatically.</p>
+                <p>Raise a need or concern. The KPN team reviews reports; nothing is published automatically.</p>
                 <span class="kpn-home-link">Submit a concern <i class="fas fa-arrow-right" aria-hidden="true"></i></span>
             </a>
         </div>

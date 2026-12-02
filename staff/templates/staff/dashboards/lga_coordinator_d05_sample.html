@@ -1,0 +1,91 @@
+{% extends 'staff/staff_shell.html' %}
+{% load dashboard_actions %}
+{% comment %} §33 (owner ruling, 2 Dec 2026): this D-05 sample staff-workspace
+   version of the LGA Network Lead dashboard was REJECTED by the owner.
+   It is kept in the tree unused, as design history only — no route
+   renders it. The live dashboard is lga_coordinator.html (legacy). {% endcomment %}
+
+{% block title %}LGA Network Lead Dashboard - KPN{% endblock %}
+
+{% block content %}
+{% comment %} Stage 4 sample (D-05): first screen order = role + area, Needs your
+   action, up to four real figures for the LGA, then recent activity.
+   Profile details and the fixed responsibilities block live on their
+   own pages (linked below), not on this first screen. Report rows show
+   a due date only when the record stores one. {% endcomment %}
+<h1 class="kpn-ws-role">LGA Network Lead · {{ user.lga.name|default:"No LGA assigned" }}</h1>
+
+<section class="kpn-ws-section" aria-labelledby="ws-action">
+    <h2 id="ws-action">Needs your action</h2>
+    {% if pending_report_list or pending_applicant_list %}
+        {% for report in pending_report_list %}
+        <div class="kpn-task-row">
+            <div>
+                <span class="type">Report</span>
+                <div class="subject">{{ report.title }}</div>
+                <div class="meta">{{ report.get_report_type_display }} · {{ user.lga.name }}{% if report.deadline %} · Due {{ report.deadline|date:"j M Y" }}{% endif %} · {{ report.get_status_display }}</div>
+            </div>
+            <a href="{% url 'staff:view_reports' %}" class="kpn-btn kpn-btn-primary">Review report</a>
+        </div>
+        {% endfor %}
+        {% for applicant in pending_applicant_list %}
+        <div class="kpn-task-row">
+            <div>
+                <span class="type">Applicant</span>
+                <div class="subject">{{ applicant.get_full_name|default:applicant.username }}</div>
+                <div class="meta">{% if applicant.ward %}{{ applicant.ward.name }} Ward, {% endif %}{{ user.lga.name }} · {{ applicant.get_status_display }}</div>
+            </div>
+            <a href="{% url 'staff:review_applicant' applicant.pk %}" class="kpn-btn kpn-btn-primary">Review applicant</a>
+        </div>
+        {% endfor %}
+    {% else %}
+        <p class="kpn-quiet">Nothing is waiting for your action.</p>
+    {% endif %}
+</section>
+
+<section class="kpn-ws-section" aria-labelledby="ws-figures">
+    <h2 id="ws-figures">Your LGA in figures</h2>
+    <div class="kpn-ws-figures">
+        <div class="kpn-ws-figure"><b>{{ members_in_lga }}</b><span>Verified members</span></div>
+        <div class="kpn-ws-figure"><b>{{ wards_in_lga }}</b><span>Wards in LGA</span></div>
+        <div class="kpn-ws-figure"><b>{{ pending_reports }}</b><span>Pending reports</span></div>
+        <div class="kpn-ws-figure"><b>{{ pending_applicants_count }}</b><span>Pending applicants</span></div>
+    </div>
+</section>
+
+<section class="kpn-ws-section" aria-labelledby="ws-activity">
+    <h2 id="ws-activity">Recent activity</h2>
+    {% if community_reports %}
+    <div class="kpn-sample-list">
+        {% for report in community_reports|slice:":5" %}
+        <div class="kpn-task-row">
+            <div>
+                <span class="type">Community report</span>
+                <div class="subject">{{ report.get_category_display }} — {{ report.reporter_name }}</div>
+                <div class="meta">{% if report.ward %}{{ report.ward.name }} Ward, {% endif %}{% if report.lga %}{{ report.lga.name }}{% endif %} · {{ report.get_status_display }} · {{ report.created_at|date:"M d, Y" }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="kpn-quiet">No community reports in your LGA yet.</p>
+    {% endif %}
+</section>
+
+<section class="kpn-ws-section">
+    {% include 'includes/_chart_bars.html' with chart_rows=community_report_status_bars chart_title='Community reports by status — most recent 20' %}
+</section>
+
+<section class="kpn-ws-section" aria-labelledby="ws-tools">
+    <h2 id="ws-tools">Tools</h2>
+    {% dashboard_quick_actions %}
+</section>
+
+<section class="kpn-ws-section">
+    <p class="kpn-fs-14">
+        <a href="{% url 'staff:profile' %}">Profile and responsibilities</a> ·
+        <a href="{% url 'staff:my_jurisdiction_members' %}">Members in your LGA</a> ·
+        <a href="{% url 'staff:view_reports' %}">All reports</a>
+    </p>
+</section>
+{% endblock %}

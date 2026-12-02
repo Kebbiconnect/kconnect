@@ -91,13 +91,17 @@ class CommunitiesReachedFloorTests(TestCase):
         self.assertEqual(response.context['communities_reached'], 0)
 
     def test_home_figures_have_no_floor(self):
+        # §32: A-13 (Stage 3A) removed the home figures calculation, so
+        # the home view no longer exposes network_figures in any form —
+        # there is no floored (or unfloored) home figure left to read.
+        # The no-floor rule itself is still pinned where figures are
+        # actually computed: the Impact page tests in this class.
         ImpactStory.objects.create(
             title='Home reach', category='PROJECT',
             description='Synthetic.', communities_reached=7,
             is_published=True)
         response = self.client.get(reverse('core:home'))
-        self.assertEqual(
-            response.context['network_figures']['communities_reached'], 7)
+        self.assertNotIn('network_figures', response.context)
 
 
 class MetricRegistryTests(TestCase):
@@ -316,7 +320,9 @@ class CoverageMapTests(TestCase):
             response,
             'Yauri Rigata, Kebbi State — Photo: Rex Clarke Adventures')
         self.assertNotContains(response, 'kpn-hero-credit')
+        # §32 D-04 sweep: the planning-style "To show…" hero purpose
+        # statement was replaced with reader-facing copy.
         self.assertContains(
             response,
-            'To show what KPN has actually achieved, where it '
+            'What KPN has achieved, where it '
             'operates and how its work is progressing.')

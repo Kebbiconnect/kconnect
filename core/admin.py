@@ -98,7 +98,7 @@ class AdvocacyActivityAdmin(admin.ModelAdmin):
 
 @admin.register(CommunityReport)
 class CommunityReportAdmin(admin.ModelAdmin):
-    list_display = ('category', 'reporter_name', 'status', 'info_status', 'created_at')
+    list_display = ('reference', 'category', 'reporter_name', 'status', 'info_status', 'created_at')
     list_filter = ('status', 'info_status', 'category')
     search_fields = ('what_happened', 'reporter_name')
 

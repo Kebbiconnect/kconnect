@@ -40,24 +40,49 @@ class WorkflowValidationTests(TestCase):
             self.assertEqual(self.client.post('/api/v1/members/999999/decision/',{'decision':value},format='json').status_code,400)
     def test_json_top_level_array_is_rejected(self):
         self.assertEqual(self.client.post('/api/v1/members/999999/decision/',[],format='json').status_code,400)
+    def legal_client(self):
+        # §32 Decision 1/2 (deliberately updated): legal opinions are
+        # recorded by the Director of Legal Affairs & Ethics
+        # (LEGAL_REVIEW), not by the Media Director's former blanket
+        # capabilities.
+        legal_role,_=RoleDefinition.objects.get_or_create(tier='STATE',title='Director of Legal Affairs & Ethics',defaults={'seat_number':16})
+        legal=User.objects.create_user(username='isolated_workflow_legal',password='<redacted>',role='STATE',status='VERIFIED',role_definition=legal_role,phone='isolated-legal')
+        client=APIClient();client.force_authenticate(legal);return client
     def test_legal_false_string_does_not_grant_approval(self):
         a=DisciplinaryAction.objects.create(user=self.target,issued_by=self.actor,action_type='DISMISSAL',reason='Isolated legal fixture')
-        r=self.client.post(f'/api/v1/discipline/{a.pk}/legal-opinion/',{'legal_opinion':'Not approved.','legal_approved':'false'},format='json')
+        r=self.legal_client().post(f'/api/v1/discipline/{a.pk}/legal-opinion/',{'legal_opinion':'Not approved.','legal_approved':'false'},format='json')
         self.assertEqual(r.status_code,200,r.data);a.refresh_from_db();self.assertFalse(a.legal_approved)
     def test_legal_true_boolean_grants_review_only(self):
         a=DisciplinaryAction.objects.create(user=self.target,issued_by=self.actor,action_type='DISMISSAL',reason='Isolated legal fixture')
-        r=self.client.post(f'/api/v1/discipline/{a.pk}/legal-opinion/',{'legal_opinion':'Approved for review.','legal_approved':True},format='json')
+        r=self.legal_client().post(f'/api/v1/discipline/{a.pk}/legal-opinion/',{'legal_opinion':'Approved for review.','legal_approved':True},format='json')
         self.assertEqual(r.status_code,200,r.data);a.refresh_from_db();self.assertTrue(a.legal_approved);self.assertFalse(a.is_approved)
     def test_attendance_and_minutes_success(self):
+        # §32 Decision 1 (deliberately updated): attendance recording
+        # belongs to the Programmes titles (RECORD_ATTENDANCE) and
+        # minutes to the General Secretary (EDIT_MINUTES); the Media
+        # Director's blanket capabilities are gone, so each action is
+        # exercised by the role that actually holds it.
+        prog_role,_=RoleDefinition.objects.get_or_create(tier='STATE',title='Director of Programmes & Events',defaults={'seat_number':15})
+        prog=User.objects.create_user(username='isolated_workflow_programmes',password='<redacted>',role='STATE',status='VERIFIED',role_definition=prog_role,phone='isolated-programmes')
+        gs_role,_=RoleDefinition.objects.get_or_create(tier='STATE',title='General Secretary',defaults={'seat_number':3})
+        gs=User.objects.create_user(username='isolated_workflow_gs',password='<redacted>',role='STATE',status='VERIFIED',role_definition=gs_role,phone='isolated-gs')
         now=timezone.now();e=Event.objects.create(title='Isolated event',description='Test fixture',location='Isolated',start_date=now,end_date=now+timedelta(hours=1),created_by=self.actor)
-        r=self.client.put(f'/api/v1/events/{e.pk}/attendance/',{'records':[{'attendee':self.target.pk,'present':True,'notes':'Isolated'}]},format='json')
+        prog_client=APIClient();prog_client.force_authenticate(prog)
+        r=prog_client.put(f'/api/v1/events/{e.pk}/attendance/',{'records':[{'attendee':self.target.pk,'present':True,'notes':'Isolated'}]},format='json')
         self.assertEqual(r.status_code,200,r.data);self.assertTrue(EventAttendance.objects.get(event=e,attendee=self.target).present)
-        r=self.client.put(f'/api/v1/events/{e.pk}/minutes/',{'content':'Isolated minutes','summary':'Isolated summary','attendees_present':[self.target.pk],'is_published':True},format='json')
+        gs_client=APIClient();gs_client.force_authenticate(gs)
+        r=gs_client.put(f'/api/v1/events/{e.pk}/minutes/',{'content':'Isolated minutes','summary':'Isolated summary','attendees_present':[self.target.pk],'is_published':True},format='json')
         self.assertEqual(r.status_code,200,r.data);self.assertIsNotNone(MeetingMinutes.objects.get(event=e).published_at)
     def test_attendance_malformed_records_return_400(self):
+        # §32 Decision 1 (deliberately updated): malformed-input checks
+        # run as a RECORD_ATTENDANCE holder (Programmes), since the
+        # Media Director no longer passes the permission gate.
+        prog_role,_=RoleDefinition.objects.get_or_create(tier='STATE',title='Director of Programmes & Events',defaults={'seat_number':15})
+        prog=User.objects.create_user(username='isolated_workflow_programmes2',password='<redacted>',role='STATE',status='VERIFIED',role_definition=prog_role,phone='isolated-programmes2')
+        prog_client=APIClient();prog_client.force_authenticate(prog)
         now=timezone.now();e=Event.objects.create(title='Isolated event',description='Test',location='Isolated',start_date=now,end_date=now+timedelta(hours=1),created_by=self.actor)
         for records in (None,{},[{}],[{'attendee':[]} ]):
-            self.assertEqual(self.client.put(f'/api/v1/events/{e.pk}/attendance/',{'records':records},format='json').status_code,400)
+            self.assertEqual(prog_client.put(f'/api/v1/events/{e.pk}/attendance/',{'records':records},format='json').status_code,400)
     def test_invalid_location_filters_return_400(self):
         for path,keys in (('/api/v1/locations/lgas/',('zone',)),('/api/v1/locations/wards/',('lga',)),('/api/v1/leadership/',('zone','lga','ward')),('/api/v1/registration/vacant-roles/',('zone','lga','ward'))):
             for key in keys:

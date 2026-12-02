@@ -154,15 +154,16 @@ class CodeOfConductPriority6Tests(TestCase):
         self.assertNotIn('kpn-hero-credit', self.html)
 
     def test_no_download_element_without_official_document(self):
-        # D-15: no official Code of Conduct document exists in the repo,
-        # so the page itself ships with no download button/link at all.
-        # Scoped to the page's <main> content: since §24 (2026-11-27)
-        # the global site footer carries the owner's "Download Android
-        # App" link on every page, which is site chrome, not a Code of
-        # Conduct document download.
+        # §32: A-14 — the KPN Constitution has since been supplied by
+        # the owner and is linked from this page
+        # (static/documents/kpn-constitution.pdf), so the D-15
+        # no-document premise no longer holds: the page's <main> now
+        # DOES link the official Constitution PDF, and that link is
+        # the only document link the page carries.
         main = self.html.split('<main', 1)[1].split('</main>', 1)[0]
-        self.assertNotIn('download', main.lower())
-        self.assertNotIn('.pdf', main.lower())
+        self.assertIn('kpn-constitution', main.lower())
+        self.assertIn('.pdf', main.lower())
+        self.assertIn('Read the full KPN Constitution (PDF)', main)
 
     def test_no_placeholder_or_guide_text(self):
         self.assertNotIn('verify current document', self.html.lower())

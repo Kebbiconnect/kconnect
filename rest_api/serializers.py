@@ -160,6 +160,17 @@ class UserSerializer(serializers.ModelSerializer):
                   'facebook_url','twitter_url','instagram_url','tiktok_url','mobile_tools']
         read_only_fields = fields
 
+    def to_representation(self, instance):
+        # §32 A-01 / Decision 4: a user's personal email and phone are
+        # only ever returned to that user themself.
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        requester = getattr(request, 'user', None)
+        if requester is not None and getattr(requester, 'is_authenticated', False) and requester.pk != instance.pk:
+            data.pop('email', None)
+            data.pop('phone', None)
+        return data
+
     def get_role_title(self, obj) -> str | None:
         return role_title(obj)
 
@@ -308,6 +319,16 @@ class RegisterSerializer(serializers.ModelSerializer):
             user=User.objects.create_user(password=password, **validated_data)
             user.photo=photo
             user.save(update_fields=['photo'])
+            # §35 (owner, 2 Dec 2026): record acceptance of the privacy
+            # policy version in force at registration (A-03). Both the
+            # web form and the app register through this one contract.
+            from django.conf import settings as dj_settings
+            from django.utils import timezone as dj_timezone
+            from staff.models import PrivacyPolicyAcceptance
+            PrivacyPolicyAcceptance.objects.create(
+                user=user,
+                version=dj_settings.KPN_PRIVACY_POLICY_VERSION,
+                accepted_at=dj_timezone.now())
             # Notify the leaders who can decide this application
             # (owner, 27 Nov 2026) once the registration commits. The
             # service never raises, so a notification failure cannot
@@ -342,6 +363,29 @@ class LeadershipSeatSerializer(serializers.Serializer):
 
 class MemberSerializer(serializers.ModelSerializer):
     role_title = serializers.SerializerMethodField()
+
+    def to_representation(self, instance):
+        # §32 A-01 / Decisions 3+4: personal email and phone are never
+        # exposed to other members by default. They are returned only
+        # to the member themself, to the five state-wide directory
+        # titles, to an area leader viewing their own area, or — phone
+        # only — to mobilisation officers whose task needs it.
+        data = super().to_representation(instance)
+        request = self.context.get('request')
+        requester = getattr(request, 'user', None)
+        if requester is None or not getattr(requester, 'is_authenticated', False):
+            data.pop('email', None); data.pop('phone', None)
+            return data
+        if requester.pk == instance.pk:
+            return data
+        from leadership.access import can_view_member_contacts
+        if can_view_member_contacts(requester, instance):
+            return data
+        data.pop('email', None)
+        from .mobilization_views import can_mobilize
+        if not can_mobilize(requester):
+            data.pop('phone', None)
+        return data
 
     def get_role_title(self, obj):
         return role_title(obj)
@@ -474,8 +518,8 @@ class ExpenseSerializer(serializers.ModelSerializer):
 class DisciplineSerializer(serializers.ModelSerializer):
     class Meta:
         model = DisciplinaryAction
-        fields = ['id','user','action_type','reason','issued_by','approved_by','is_approved','legal_reviewed_by','legal_opinion','legal_approved','legal_reviewed_at','created_at']
-        read_only_fields = ['id','issued_by','approved_by','is_approved','legal_reviewed_by','legal_opinion','legal_approved','legal_reviewed_at','created_at']
+        fields = ['id','user','action_type','reason','issued_by','approved_by','is_approved','status','decision_reason','decided_by','decided_at','legal_reviewed_by','legal_opinion','legal_approved','legal_reviewed_at','created_at']
+        read_only_fields = ['id','issued_by','approved_by','is_approved','status','decision_reason','decided_by','decided_at','legal_reviewed_by','legal_opinion','legal_approved','legal_reviewed_at','created_at']
 
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
@@ -504,6 +548,15 @@ class FAQSerializer(serializers.ModelSerializer):
         from core.faq_categories import faq_category
         return faq_category(obj.question)
 class CommunityReportSerializer(serializers.ModelSerializer):
+    # §32 A-08: the same server-side evidence-video rules as the web
+    # community-report forms (shared validator in core.forms).
+    def validate_evidence_video(self, value):
+        from core.forms import validate_evidence_video
+        try:
+            return validate_evidence_video(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(list(exc.messages))
+
     # Round 2 (screen 43): the Community Voice payload names the LGA
     # and ward, as the web page renders them ("<Ward> Ward, <LGA>
     # LGA"). Reporter identity fields are unchanged.

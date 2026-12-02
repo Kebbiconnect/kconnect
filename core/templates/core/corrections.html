@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Corrections - KPN{% endblock %}
+{% block meta_description %}How KPN handles corrections, clarifications and redactions on its published stories and tracker records.{% endblock %}
+
+{% block content %}
+<section class="kpn-page-hero">
+    <div class="kpn-home-container">
+        <h1>Corrections</h1>
+        <p>How KPN corrects its published work — openly, as part of the record.</p>
+    </div>
+</section>
+
+<div class="kpn-home-container">
+    {% include 'includes/breadcrumbs.html' %}
+</div>
+
+<div class="kpn-home-container pb-12">
+    <div class="max-w-3xl mx-auto space-y-8">
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Corrections are new records, not silent edits</h2>
+            <p>When KPN publishes something wrong, the fix is a correction record linked to the story it corrects. Published story updates are historical records: they are corrected through correction records, not silently rewritten, so a reader can always see what changed and when.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">The three kinds of notice</h2>
+            <dl class="space-y-3">
+                <div>
+                    <dt class="font-semibold">Correction</dt>
+                    <dd class="text-gray-600 dark:text-gray-400">Something KPN published was factually wrong and has been put right.</dd>
+                </div>
+                <div>
+                    <dt class="font-semibold">Clarification</dt>
+                    <dd class="text-gray-600 dark:text-gray-400">Something KPN published was accurate but unclear, and the record now says more precisely what was meant.</dd>
+                </div>
+                <div>
+                    <dt class="font-semibold">Redaction</dt>
+                    <dd class="text-gray-600 dark:text-gray-400">Material has been removed, for example for safety or privacy. A redaction notice describes the action taken only — it never republishes the sensitive material that was removed.</dd>
+                </div>
+            </dl>
+            <p class="mt-3">A correction can be attached to a whole story, to one of its published updates, or to a specific claim within it, so the notice sits exactly where the error was.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Tracker records</h2>
+            <p>The Promise Tracker and Project Tracker keep append-only timelines: every status change is a new dated entry. A verified finding can later be challenged — the record moves to Disputed — but it is never silently rewritten. See <a href="{% url 'core:methodology' %}" class="font-semibold underline">how our trackers work</a>.</p>
+        </section>
+
+        <section>
+            <h2 class="text-xl font-bold mb-3">Report an error</h2>
+            <p>If you believe something KPN has published is wrong, tell the editorial team through the <a href="{% url 'core:contact' %}" class="font-semibold underline">Contact page</a>. Say which story or tracker record you mean and what you believe is wrong; where you have evidence, include it or say where it can be checked.</p>
+        </section>
+
+    </div>
+</div>
+{% endblock %}

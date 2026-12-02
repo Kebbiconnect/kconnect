@@ -304,10 +304,15 @@ class NewsroomUpgradeTests(TestCase):
 
 class NavigationTests(TestCase):
     def test_home_shows_new_nav_structure(self):
+        # §32: A-13 renamed/unified the nav labels in Stage 3A — the
+        # group is now "Civic Engagement & Advocacy" and "Volunteer
+        # Network" was renamed to match registration (there is no
+        # volunteer sign-up), so the old labels must NOT appear.
         response = self.client.get(reverse('core:home'))
-        self.assertContains(response, 'Civic &amp; Advocacy')
+        self.assertContains(response, 'Civic Engagement &amp; Advocacy')
+        self.assertNotContains(response, 'Civic &amp; Advocacy')
         self.assertContains(response, 'Community Initiatives')
-        self.assertContains(response, 'Volunteer Network')
+        self.assertNotContains(response, 'Volunteer Network')
         self.assertContains(response, 'Support KPN')
         # D-05 order inside the Newsroom group: LGA News before Promise Tracker.
         content = response.content.decode()
@@ -316,12 +321,12 @@ class NavigationTests(TestCase):
         self.assertLess(content.index('Project Tracker'), content.index('Human Impact Files'))
 
     def test_home_figures_band_removed(self):
-        # Owner fix round (Priority 1 gate): the network-figures band no
-        # longer renders on the homepage — the figures live on the Impact
-        # & Metrics page. The view still computes them unchanged (no
-        # metric formula was touched), so the context key stays present.
+        # §32: A-13 (Stage 3A) removed the home figures calculation
+        # itself, not just the band — the home view no longer computes
+        # network_figures at all. The figures live on the Impact &
+        # Metrics page, which keeps its own computation.
         response = self.client.get(reverse('core:home'))
-        self.assertIn('network_figures', response.context)
+        self.assertNotIn('network_figures', response.context)
         self.assertNotContains(response, 'KPN across Kebbi State')
         self.assertNotContains(response, 'Verified members')
         self.assertNotContains(response, 'Communities reached')

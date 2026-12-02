@@ -66,9 +66,19 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(DisciplinaryAction)
 class DisciplinaryActionAdmin(admin.ModelAdmin):
-    list_display = ['user', 'action_type', 'issued_by', 'is_approved', 'created_at']
-    list_filter = ['action_type', 'is_approved']
+    # §32 W-02 / Decision 2: the Django admin must not become a way
+    # around the shared discipline service. Decision fields are
+    # read-only here — outcomes are produced only by
+    # staff.services.discipline.decide_case (which also applies the
+    # member status change and notifies the subject); legal fields are
+    # read-only because advice is recorded through the legal views.
+    list_display = ['user', 'action_type', 'issued_by', 'status', 'decided_by', 'created_at']
+    list_filter = ['action_type', 'status', 'is_approved']
     search_fields = ['user__username', 'reason']
+    readonly_fields = ['status', 'is_approved', 'approved_by', 'decision_reason',
+                       'decided_by', 'decided_at', 'legal_reviewed_by',
+                       'legal_opinion', 'legal_approved', 'legal_reviewed_at',
+                       'created_at']
 
 @admin.register(WomensProgram)
 class WomensProgramAdmin(admin.ModelAdmin):

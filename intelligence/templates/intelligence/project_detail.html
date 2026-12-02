@@ -5,7 +5,7 @@
 {% block content %}
 <div class="pt bg-gray-50 dark:bg-gray-900 min-h-screen">
 
-  <section class="pt-detail-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/projects-hero.jpg' %}')">
+  <section class="pt-detail-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/projects-hero.jpg' %}');--hero-mobile:url('{% static 'img/projects-hero-mobile.jpg' %}')">
     <i class="fas fa-hard-hat pt-hero-mark" aria-hidden="true"></i>
     <div class="pt-detail-inner">
       <a href="{% url 'projects:list' %}" class="pt-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Project Tracker</a>

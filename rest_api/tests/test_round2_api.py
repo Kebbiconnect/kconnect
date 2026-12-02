@@ -244,7 +244,11 @@ class DonationRejectRound2Tests(Round2Case):
 
 class ManagementContentTypesRound2Tests(Round2Case):
     def test_faq_create_accepts_json_and_multipart(self):
-        client = client_for(self.director)
+        # §32 Decision 1 (deliberately updated): FAQ management belongs
+        # to the Assistant General Secretary (MANAGE_FAQ); the Media
+        # Director's blanket capabilities are gone.
+        client = client_for(make_user(
+            'r2_faq_ags', title='Assistant General Secretary'))
         as_json = client.post(API + 'management/faq/', {
             'question': 'JSON question?', 'answer': 'JSON answer.',
             'order': 1, 'is_active': True,
@@ -280,7 +284,10 @@ class MembersWingAndTierRound2Tests(Round2Case):
     def test_wing_women_filters_server_side(self):
         woman = make_user('r2_woman', title=None, role='GENERAL', gender='F')
         man = make_user('r2_man', title=None, role='GENERAL', gender='M')
-        client = client_for(self.director)
+        # §32 Decision 3 (deliberately updated): the members list is a
+        # directory surface; the Media Director has no directory
+        # access, so the wing filter is exercised as the President.
+        client = client_for(self.president)
         response = client.get(API + 'members/', {'wing': 'women'})
         self.assertEqual(response.status_code, 200, response.content)
         ids = [row['id'] for row in response.data['results']]

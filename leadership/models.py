@@ -49,6 +49,11 @@ class RoleDefinition(models.Model):
     tier = models.CharField(max_length=10, choices=TIER_CHOICES)
     description = models.TextField(blank=True)
     seat_number = models.PositiveIntegerField(help_text="Position number within tier (e.g., 1 for President)")
+    # §32 Decision 4 (owner, 1 Dec 2026): an official role email is
+    # stored separately from any holder's account email, blank by
+    # default, and never pre-filled from a user record. Public profiles
+    # show it only when set; otherwise they show "Contact KPN".
+    official_email = models.EmailField(max_length=254, blank=True, default='', db_default='')
     
     class Meta:
         ordering = ['tier', 'seat_number']

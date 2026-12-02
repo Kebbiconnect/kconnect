@@ -1,0 +1,41 @@
+{% load static %}<!DOCTYPE html>
+{% comment %} Stage 4 sample (D-05): minimal staff shell — no public marketing menu
+   and no public footer. Used by the LGA Network Lead workspace sample
+   only; other dashboards keep their existing chrome. {% endcomment %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Staff Workspace - KPN{% endblock %}</title>
+    <script src="{% static 'staff/js/appearance.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'staff/css/tailwind.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
+    <link rel="stylesheet" href="{% static 'staff/css/kpn-design.css' %}?v=stage4-1">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="kpn-ws-shell">
+    <a href="#main-content" class="kpn-skip-link">Skip to content</a>
+    <header class="kpn-ws-topbar">
+        <a href="{% url 'staff:dashboard' %}" style="font-weight:700;color:var(--kpn-text)">KPN Staff Workspace</a>
+        <nav style="display:flex;gap:16px;align-items:center">
+            <a href="{% url 'core:home' %}">Public site</a>
+            <a href="{% url 'staff:profile' %}">Profile</a>
+            <a href="{% url 'staff:logout' %}">Sign out</a>
+        </nav>
+    </header>
+    <main id="main-content" class="kpn-ws-main">
+        {% if messages %}
+        <div style="margin-bottom:16px">
+            {% for message in messages %}<p class="kpn-alert kpn-alert-{{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+        </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+    <nav class="kpn-ws-phonebar" aria-label="Workspace">
+        <a href="{% url 'staff:lga_coordinator_dashboard' %}">Home</a>
+        <a href="{% url 'staff:view_reports' %}">Tasks</a>
+        <a href="{% url 'staff:my_jurisdiction_members' %}">People</a>
+        <a href="{% url 'staff:profile' %}">More</a>
+    </nav>
+</body>
+</html>

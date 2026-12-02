@@ -82,9 +82,12 @@ class PolishedDashboardRenderTests(TestCase):
     def test_financial_secretary(self):
         user = make_user('e_finsec',
                          role('Finance Operations Officer', 22), role='STATE')
+        # §32 dashboard cards: the dues cards (Members Paid / Unpaid /
+        # Total Collected) were removed — no dues model exists. The
+        # dashboard now shows the view's real stored-record counts.
         self.assert_polished(user,
                              '/account/dashboards/financial-secretary/',
-                             'Members Paid')
+                             'Verified Donations')
 
     def test_auditor_general(self):
         user = make_user('e_auditor',

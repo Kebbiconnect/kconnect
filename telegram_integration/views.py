@@ -115,41 +115,25 @@ def telegram_callback(request):
         return redirect('staff:dashboard')
         
     except ValueError as e:
-        messages.error(request, str(e))
+        # §32 A-18: never show raw error text to users — log the detail,
+        # show a friendly message instead.
+        import logging
+        logging.getLogger(__name__).warning(
+            'Telegram link rejected for user pk=%s: %s',
+            request.user.pk, e)
+        messages.error(request, "We could not link your Telegram account. Please try again, and contact KPN support if the problem continues.")
         return redirect('telegram_integration:connect')
-    except Exception as e:
-        messages.error(request, f"An error occurred while linking Telegram: {e}")
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception(
+            'Telegram link failed for user pk=%s', request.user.pk)
+        messages.error(request, "An error occurred while linking Telegram. Please try again later.")
         return redirect('telegram_integration:connect')
 
 
-@login_required
-def telegram_dev_bypass(request):
-    """
-    Local development bypass for the Telegram Login Widget.
-    Only available to superusers. It simulates a successful Telegram connection
-    so developers can access the dashboard without registering a Bot domain.
-    """
-    if not request.user.is_superuser:
-        messages.error(request, "This bypass is only available to administrators.")
-        return redirect('telegram_integration:connect')
-        
-    from .models import TelegramMembership
-    from django.utils import timezone
-    
-    # Create a mock verified membership
-    tm, created = TelegramMembership.objects.update_or_create(
-        user=request.user,
-        defaults={
-            'telegram_user_id': request.user.id + 90000, # Fake ID
-            'telegram_username': request.user.username + '_dev',
-            'telegram_status': 'member',
-            'is_verified': True,
-            'last_checked_at': timezone.now(),
-        }
-    )
-    
-    messages.success(request, "Development Bypass: Successfully simulated Telegram connection!")
-    return redirect('staff:dashboard')
+# §32 A-18: the former superuser developer bypass (telegram_dev_bypass)
+# was removed — no test or setup step depended on it, and it created a
+# verified Telegram membership without any Telegram check.
 
 
 @login_required
@@ -167,7 +151,12 @@ def telegram_verify(request):
     result = verify_telegram_membership(tm.telegram_user_id)
     
     if not result['success']:
-        messages.error(request, f"Verification failed: {result['error']}")
+        # §32 A-18: log the raw provider error; show a friendly message.
+        import logging
+        logging.getLogger(__name__).warning(
+            'Telegram verification failed for user pk=%s: %s',
+            request.user.pk, result.get('error'))
+        messages.error(request, "Verification failed. Please try again later.")
     elif result['is_member']:
         messages.success(request, "Your Telegram channel membership has been verified!")
     else:

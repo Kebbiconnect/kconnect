@@ -2,9 +2,10 @@
 {% load static %}
 
 {% block title %}About Us - Kebbi Progressive Youth Network{% endblock %}
+{% block meta_description %}About the Kebbi Progressive Youth Network: a youth-driven, state-wide organisation building unity, transparency and sustainable development across all 21 Local Government Areas of Kebbi State.{% endblock %}
 
 {% block content %}
-<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/about-hero.jpg' %}')">
+<section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/about-hero.jpg' %}');--hero-mobile:url('{% static 'img/about-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <h1>About Kebbi Progressive Youth Network</h1>
         <p>A modern civic network, community media, advocacy, development, and opportunities platform for the people of Kebbi State.</p>
@@ -26,6 +27,9 @@
                     The <strong>Kebbi Progressive Youth Network (KPN)</strong> is a youth-driven, state-wide organization dedicated to building unity, transparency, and sustainable development across all 21 Local Government Areas of Kebbi State.
                 </p>
                 <p>
+                    KPN was founded on 30 May 2023. It is registered with the Corporate Affairs Commission (CAC) of Nigeria as Incorporated Trustees.
+                </p>
+                <p>
                     We believe in collective action, civic awareness, and grassroots empowerment as the ultimate tools to move our communities forward and ensure the voices of our people count in governance and decision-making.
                     Through our extensive network of leaders down to the Ward level, we bridge the gap between the government and the governed.
                 </p>
@@ -38,7 +42,7 @@
                 <div class="icon">
                     <i class="fas fa-bullseye"></i>
                 </div>
-                <h3>Our Vision</h3>
+                <h2>Our Vision</h2>
                 <p>
                     To build a progressive, transparent, and united Kebbi State where every citizen has equal opportunities for growth, development, and meaningful participation in governance and societal advancement.
                 </p>
@@ -48,7 +52,7 @@
                 <div class="icon gold">
                     <i class="fas fa-rocket"></i>
                 </div>
-                <h3>Our Mission</h3>
+                <h2>Our Mission</h2>
                 <p>
                     To build a strong, connected civic network across Kebbi State—a platform where our collective voice influences the future of our state. We mobilize and empower citizens through advocacy, education, and community engagement.
                 </p>
@@ -65,7 +69,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <!-- Media -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-newspaper"></i> KPN MEDIA</h4>
+                    <h3><i class="fas fa-newspaper"></i> KPN MEDIA</h3>
                     <p>
                         The KPN Newsroom provides verified, grassroots reporting, community alerts, and development news from all 225 wards in Kebbi State.
                     </p>
@@ -73,7 +77,7 @@
 
                 <!-- Civic -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-landmark"></i> KPN CIVIC</h4>
+                    <h3><i class="fas fa-landmark"></i> KPN CIVIC</h3>
                     <p>
                         Promoting good governance, voter education, and holding leadership accountable at the local, zonal, and state levels.
                     </p>
@@ -81,7 +85,7 @@
 
                 <!-- Community -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-users"></i> KPN COMMUNITY</h4>
+                    <h3><i class="fas fa-users"></i> KPN COMMUNITY</h3>
                     <p>
                         Welfare programs, charity drives, and direct community interventions designed to support the vulnerable and build local resilience.
                     </p>
@@ -89,7 +93,7 @@
 
                 <!-- Opportunities -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-briefcase"></i> KPN OPPORTUNITIES</h4>
+                    <h3><i class="fas fa-briefcase"></i> KPN OPPORTUNITIES</h3>
                     <p>
                         A centralized hub connecting the youth of Kebbi State to scholarships, grants, jobs, and empowerment fellowships.
                     </p>
@@ -97,7 +101,7 @@
 
                 <!-- Advocacy -->
                 <div class="kpn-feature-card lg:col-span-2">
-                    <h4><i class="fas fa-bullhorn"></i> KPN ADVOCACY</h4>
+                    <h3><i class="fas fa-bullhorn"></i> KPN ADVOCACY</h3>
                     <p>
                         Championing policy changes, infrastructural development, and social justice campaigns that directly impact the lives of Kebbi citizens.
                     </p>
@@ -115,7 +119,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <!-- Living Stories -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-book-open"></i> Living Stories</h4>
+                    <h3><i class="fas fa-book-open"></i> Living Stories</h3>
                     <p>
                         Important stories do not end on the day they are published. KPN keeps each one as a living record: the original report, every later development added in order, and a permanent Story ID printed on the article so you can always find its full history.
                     </p>
@@ -123,7 +127,7 @@
 
                 <!-- Public Promise Tracker -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-handshake"></i> Public Promise Tracker</h4>
+                    <h3><i class="fas fa-handshake"></i> Public Promise Tracker</h3>
                     <p>
                         When leaders and public institutions make promises, KPN records them and keeps checking: what was promised, what evidence exists, and whether it has been delivered. Follow every tracked promise on the <a href="{% url 'promises:list' %}" class="font-semibold underline">Promise Tracker</a>.
                     </p>
@@ -131,7 +135,7 @@
 
                 <!-- Future Signal -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-chart-line"></i> Future Signal</h4>
+                    <h3><i class="fas fa-chart-line"></i> Future Signal</h3>
                     <p>
                         Careful analysis of changes taking shape in Kebbi &mdash; new trends, risks and opportunities, and the evidence behind them. <a href="{% url 'signals:list' %}" class="font-semibold underline">Future Signal</a> pieces are clearly labelled as analysis. They are not reports of established fact, and they are not predictions.
                     </p>
@@ -139,7 +143,7 @@
 
                 <!-- Community Radar -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-satellite-dish"></i> Community Radar</h4>
+                    <h3><i class="fas fa-satellite-dish"></i> Community Radar</h3>
                     <p>
                         People across our 225 wards see things first. Community reports bring local problems and achievements to the newsroom, where editors review them before anything is treated as news. A reporter&rsquo;s private details are never published.
                     </p>
@@ -147,7 +151,7 @@
 
                 <!-- Truth Layers -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-layer-group"></i> Truth Layers</h4>
+                    <h3><i class="fas fa-layer-group"></i> Truth Layers</h3>
                     <p>
                         Not everything reported is equally certain. On important stories, KPN shows what is confirmed, what is only an official statement, what is still developing, and what sources dispute &mdash; so you can see exactly how sure we are, and why.
                     </p>
@@ -155,7 +159,7 @@
 
                 <!-- Human Impact Files -->
                 <div class="kpn-feature-card">
-                    <h4><i class="fas fa-heart"></i> Human Impact Files</h4>
+                    <h3><i class="fas fa-heart"></i> Human Impact Files</h3>
                     <p>
                         Behind every policy and project are people. <a href="{% url 'impact_files:list' %}" class="font-semibold underline">Human Impact Files</a> tell their stories with their knowledge and consent, protecting their privacy and dignity &mdash; including the choice to remain anonymous.
                     </p>
@@ -163,7 +167,7 @@
 
                 <!-- KPN Knowledge Archive -->
                 <div class="kpn-feature-card md:col-span-2 lg:col-span-3">
-                    <h4><i class="fas fa-archive"></i> KPN Knowledge Archive</h4>
+                    <h3><i class="fas fa-archive"></i> KPN Knowledge Archive</h3>
                     <p>
                         Every published story, update and tracked promise becomes part of a permanent public record. In the <a href="{% url 'archive:home' %}" class="font-semibold underline">KPN Knowledge Archive</a> you can search the whole record &mdash; by topic, place, institution, or a story&rsquo;s permanent Story ID &mdash; and revisit how events developed over time.
                     </p>
@@ -171,7 +175,7 @@
             </div>
 
             <div class="kpn-feature-card mt-6">
-                <h4><i class="fas fa-shield-alt"></i> How KPN checks what it publishes</h4>
+                <h3><i class="fas fa-shield-alt"></i> How KPN checks what it publishes</h3>
                 <p>
                     Before KPN calls anything confirmed, editors check it against evidence and show the source on the article itself. Where we rely on an official statement, we say so plainly &mdash; an official statement is not the same as a confirmed fact. And when we get something wrong, we publish a correction openly instead of quietly changing the story.
                 </p>
@@ -186,27 +190,39 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="kpn-structure-tile">
                     <i class="fas fa-sitemap"></i>
-                    <h6>State Executive</h6>
+                    <h3>State Executive</h3>
                     <p>State-wide Leadership</p>
                 </div>
                 <div class="kpn-structure-tile green">
                     <i class="fas fa-map-marked-alt"></i>
-                    <h6>Senatorial Zones</h6>
+                    <h3>Senatorial Zones</h3>
                     <p>3 Zonal Teams</p>
                 </div>
                 <div class="kpn-structure-tile deep">
                     <i class="fas fa-building"></i>
-                    <h6>LGA Network</h6>
+                    <h3>LGA Network</h3>
                     <p>21 Local Governments</p>
                 </div>
                 <div class="kpn-structure-tile gold">
                     <i class="fas fa-home"></i>
-                    <h6>Ward Communities</h6>
+                    <h3>Ward Communities</h3>
                     <p>225 Wards</p>
                 </div>
             </div>
         </div>
 
+    </div>
+</section>
+
+<section class="py-12 pt-2">
+    <div class="kpn-home-container">
+        <h2 class="text-3xl font-bold text-gray-900 dark:text-white mb-4">Next steps</h2>
+        <p class="text-lg text-gray-600 dark:text-gray-400 mb-6">Find out more about the people behind KPN, apply for a leadership position, or get in touch with the team.</p>
+        <div class="flex flex-wrap gap-3">
+            <a href="{% url 'core:leadership' %}" class="kpn-btn kpn-btn-primary">Meet our Leadership</a>
+            <a href="{% url 'staff:register' %}" class="kpn-btn kpn-btn-secondary">Join KPN</a>
+            <a href="{% url 'core:contact' %}" class="kpn-btn kpn-btn-secondary">Contact us</a>
+        </div>
     </div>
 </section>
 {% endblock %}

@@ -23,7 +23,9 @@ from staff.models import User
 logger = logging.getLogger(__name__)
 
 TIER_RANK = {"GENERAL": 0, "WARD": 1, "LGA": 2, "ZONAL": 3, "STATE": 4}
-STATE_TIER_TITLES = {"President", "Vice President", "Director of Media & Communications"}
+# §32 Decision 1: the Director of Media & Communications is no longer a
+# State-tier approver, so he is not notified as one either.
+STATE_TIER_TITLES = {"President", "Vice President"}
 
 
 def approvers_for(applicant):

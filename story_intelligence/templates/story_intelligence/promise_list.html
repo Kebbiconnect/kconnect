@@ -6,7 +6,7 @@
 <div class="pt bg-gray-50 dark:bg-gray-900 min-h-screen">
 
   <!-- Hero -->
-  <section class="pt-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/promises-hero.jpg' %}')">
+  <section class="pt-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/promises-hero.jpg' %}');--hero-mobile:url('{% static 'img/promises-hero-mobile.jpg' %}')">
     <i class="fas fa-landmark pt-hero-mark" aria-hidden="true"></i>
     <div class="pt-hero-inner">
       <span class="pt-eyebrow">Public Accountability Portal</span>
@@ -37,7 +37,7 @@
       <div class="pt-updated">
         <span><i class="far fa-calendar" aria-hidden="true"></i> Last Updated: {{ last_updated|date:"F j, Y" }}</span>
         <span aria-hidden="true">|</span>
-        <a href="{% url 'core:about' %}">Methodology <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i></a>
+        <a href="{% url 'core:methodology' %}">Methodology <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i></a>
       </div>
       {% endif %}
     </div>

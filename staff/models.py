@@ -128,14 +128,27 @@ class DisciplinaryAction(models.Model):
         ('SUSPENSION', 'Suspension'),
         ('DISMISSAL', 'Dismissal'),
     ]
-    
+
+    # §32 W-02 / Decision 2: every case is decided once through
+    # staff.services.discipline; the outcome is kept on the record
+    # (rejected cases are never deleted).
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+    ]
+
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='disciplinary_actions')
     action_type = models.CharField(max_length=15, choices=ACTION_CHOICES)
     reason = models.TextField()
     issued_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='issued_actions')
     approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_actions')
     is_approved = models.BooleanField(default=False)
-    
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING')
+    decision_reason = models.TextField(blank=True)
+    decided_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='decided_actions')
+    decided_at = models.DateTimeField(null=True, blank=True)
+
     legal_reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='legal_reviewed_actions')
     legal_opinion = models.TextField(blank=True, help_text="Legal Adviser's opinion on the disciplinary action")
     legal_approved = models.BooleanField(default=False)
@@ -145,7 +158,13 @@ class DisciplinaryAction(models.Model):
     
     class Meta:
         ordering = ['-created_at']
-    
+
+    def save(self, *args, **kwargs):
+        # Backward compatibility: legacy readers use is_approved; it is
+        # True exactly when the Decision 2 status is APPROVED.
+        self.is_approved = self.status == 'APPROVED'
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.get_action_type_display()} - {self.user.get_full_name()}"
 
@@ -625,3 +644,42 @@ class LegalOpinionDraft(models.Model):
 
     def __str__(self):
         return f'Draft legal opinion by {self.author} on {self.action}'
+
+
+class MemberExportLog(models.Model):
+    """§32 Decision 3 (owner, 1 Dec 2026): member exports are
+    President-only, and every export is recorded — who exported, when,
+    in what format, how many members and with which filters."""
+    FORMAT_CHOICES = [
+        ('csv', 'CSV'),
+        ('pdf', 'PDF'),
+    ]
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='member_exports')
+    exported_at = models.DateTimeField(auto_now_add=True)
+    format = models.CharField(max_length=10, choices=FORMAT_CHOICES)
+    count = models.PositiveIntegerField(default=0)
+    filters = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-exported_at']
+
+    def __str__(self):
+        return f'Member export ({self.format}) by {self.user} at {self.exported_at}'
+
+
+class PrivacyPolicyAcceptance(models.Model):
+    """§35 (owner, 2 Dec 2026): registration records acceptance of the
+    privacy policy version in force (A-03) — one row per account,
+    created by the shared RegisterSerializer contract used by both
+    the web form and the app. Kept as its own table (like
+    MemberExportLog) rather than columns on User, so the migration
+    rollback tests that exercise historical User schemas are not
+    affected."""
+    user = models.OneToOneField(
+        User, on_delete=models.CASCADE, related_name='privacy_acceptance')
+    version = models.CharField(max_length=20)
+    accepted_at = models.DateTimeField()
+
+    def __str__(self):
+        return f'Privacy policy {self.version} accepted by {self.user} at {self.accepted_at}'

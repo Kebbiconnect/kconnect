@@ -157,37 +157,55 @@ class ExpenseListCreateView(generics.ListCreateAPIView):
         return [p() for p in [permissions.IsAuthenticated,IsVerifiedMember,capability_permission(required)]]
     def perform_create(self,s): s.save(recorded_by=self.request.user)
 
+def _discipline_error_response(error):
+    """Map a shared-service DisciplineError onto the API: permission
+    failures are 403, every other Decision 2 refusal is a 400 carrying
+    the service's message (including the confidential-complaint
+    guidance and the on-hold message)."""
+    from staff.services.discipline import PERMISSION_CODES
+    if error.code in PERMISSION_CODES: raise PermissionDenied(error.message)
+    raise ValidationError({'detail':error.message,'code':error.code})
+
 class DisciplineListCreateView(generics.ListCreateAPIView):
     serializer_class=DisciplineSerializer
-    def get_permissions(self):
-        required='CREATE_DISCIPLINE' if self.request.method=='POST' else 'VIEW_DISCIPLINE'
-        return [p() for p in [permissions.IsAuthenticated,IsVerifiedMember,capability_permission(required)]]
-    def get_queryset(self): return DisciplinaryAction.objects.filter(user__is_superuser=False).select_related('user')
-    def perform_create(self,s):
-        target=s.validated_data['user']
-        if target.is_superuser: raise ValidationError({'user':'Website administrators cannot be subject to this workflow.'})
-        warning=s.validated_data['action_type']=='WARNING'
-        s.save(issued_by=self.request.user,is_approved=warning,approved_by=self.request.user if warning else None)
+    # §32 W-02 / Decision 2: the shared discipline service is the
+    # enforcement for proposals and visibility (the capability table
+    # drives UI affordances). Any verified member may call these
+    # endpoints; the service refuses anyone who is not a verified
+    # leader proposing an eligible subject.
+    permission_classes=[permissions.IsAuthenticated,IsVerifiedMember]
+    def get_queryset(self):
+        from staff.services.discipline import visible_cases
+        return visible_cases(self.request.user)
+    def create(self,request,*args,**kwargs):
+        from staff.services.discipline import DisciplineError,propose_case
+        serializer=self.get_serializer(data=request.data); serializer.is_valid(raise_exception=True)
+        try:
+            action=propose_case(request.user,serializer.validated_data['user'],
+                                serializer.validated_data['action_type'],
+                                serializer.validated_data['reason'])
+        except DisciplineError as error: _discipline_error_response(error)
+        return Response(DisciplineSerializer(action).data,status=status.HTTP_201_CREATED)
 
 class DisciplineDecisionView(APIView):
-    permission_classes=[permissions.IsAuthenticated,IsVerifiedMember,capability_permission('DECIDE_DISCIPLINE')]
-    @transaction.atomic
+    # §32 W-02: the service decides who the decider is (President; for
+    # a President-proposed case, the Vice President or an active
+    # superuser website-administration account). A superuser decider
+    # need not be a verified member, so the gate is authentication
+    # plus (verified member OR active superuser).
+    permission_classes=[permissions.IsAuthenticated]
     def post(self,request,pk):
-        try: action=DisciplinaryAction.objects.select_for_update().select_related('user').get(pk=pk,user__is_superuser=False)
+        from leadership.access import is_verified
+        if not (is_verified(request.user) or (request.user.is_superuser and request.user.is_active)):
+            raise PermissionDenied('Verified KPN membership is required.')
+        from staff.services.discipline import DisciplineError,decide_case
+        try: action=DisciplinaryAction.objects.select_related('user').get(pk=pk,user__is_superuser=False)
         except DisciplinaryAction.DoesNotExist: raise NotFound('Disciplinary action not found.')
-        decision=serializers.CharField(max_length=32).run_validation(request.data.get('decision')).upper()
-        if decision not in {'APPROVE','REJECT'}: raise ValidationError({'decision':'Use APPROVE or REJECT.'})
-        if action.is_approved: raise ValidationError({'decision':'This action is already approved.'})
-        if decision=='REJECT': action.delete(); return Response(status=status.HTTP_204_NO_CONTENT)
-        if action.action_type=='DISMISSAL' and (not action.legal_reviewed_by_id or not action.legal_approved):
-            raise ValidationError({'decision':'A favorable legal opinion is required before dismissal approval.'})
-        action.is_approved=True; action.approved_by=request.user; action.save(update_fields=['is_approved','approved_by'])
-        if action.action_type=='SUSPENSION': action.user.status='SUSPENDED'; action.user.save(update_fields=['status'])
-        elif action.action_type=='DISMISSAL':
-            # §31: dismissal is its own terminal state (DISMISSED plus
-            # inactive login) — no longer recorded as a suspension, so
-            # the member leaves every member list.
-            action.user.status='DISMISSED'; action.user.is_active=False; action.user.save(update_fields=['status','is_active'])
+        decision=serializers.CharField(max_length=32).run_validation(request.data.get('decision'))
+        reason=request.data.get('reason') or request.data.get('decision_reason') or ''
+        if not isinstance(reason,str): raise ValidationError({'reason':'A text reason is required.'})
+        try: action=decide_case(request.user,action,decision,reason)
+        except DisciplineError as error: _discipline_error_response(error)
         return Response(DisciplineSerializer(action).data)
 
 class NotificationListView(generics.ListAPIView):
@@ -299,7 +317,9 @@ class PublicContactView(APIView):
         form=ContactInput(data=request.data);form.is_valid(raise_exception=True);data=form.validated_data
         from .auth import EmailDeliveryUnavailable
         try:
-            sent = send_mail(f"KPN Contact Form: Message from {data['name']}",f"Name: {data['name']}\nEmail: {data['email']}\n\n{data['message']}",settings.DEFAULT_FROM_EMAIL,[settings.CONTACT_RECIPIENT_EMAIL],fail_silently=False)
+            # §32 A-08: fixed subject — the typed name never reaches an
+            # email header; it stays in the body, as on the web form.
+            sent = send_mail("Website contact message",f"Name: {data['name']}\nEmail: {data['email']}\n\n{data['message']}",settings.DEFAULT_FROM_EMAIL,[settings.CONTACT_RECIPIENT_EMAIL],fail_silently=False)
             if sent != 1:
                 raise RuntimeError('Email provider did not accept the contact message.')
         except Exception:
@@ -431,11 +451,17 @@ class AuditReportSubmitView(APIView):
 class LegalOpinionView(APIView):
     permission_classes=[permissions.IsAuthenticated,IsVerifiedMember,capability_permission('LEGAL_REVIEW')]
     def post(self,request,pk):
-        try:a=DisciplinaryAction.objects.get(pk=pk,is_approved=False)
+        try:a=DisciplinaryAction.objects.get(pk=pk,status='PENDING')
         except DisciplinaryAction.DoesNotExist:raise NotFound('Pending disciplinary action not found.')
         opinion=serializers.CharField(max_length=20000).run_validation(request.data.get('legal_opinion')).strip()
         if not opinion:raise ValidationError({'legal_opinion':'This field is required.'})
-        a.legal_opinion=opinion;a.legal_approved=serializers.BooleanField().run_validation(request.data.get('legal_approved',False));a.legal_reviewed_by=request.user;a.legal_reviewed_at=timezone.now();a.save()
+        approved=serializers.BooleanField().run_validation(request.data.get('legal_approved',False))
+        # §32 W-02: recorded through the shared service — the Legal
+        # Director may not advise on a case they proposed or that is
+        # about them, and advice never substitutes for a decision.
+        from staff.services.discipline import DisciplineError,record_legal_advice
+        try: a=record_legal_advice(request.user,a,opinion,approved)
+        except DisciplineError as error: _discipline_error_response(error)
         # Part B (screen 118): the final opinion supersedes the
         # author's saved draft for this case — clear it.
         from staff.models import LegalOpinionDraft
@@ -459,7 +485,7 @@ class LegalOpinionDraftView(APIView):
     """
     permission_classes=[permissions.IsAuthenticated,IsVerifiedMember,capability_permission('LEGAL_REVIEW')]
     def get_action(self,pk):
-        try:return DisciplinaryAction.objects.get(pk=pk,is_approved=False)
+        try:return DisciplinaryAction.objects.get(pk=pk,status='PENDING')
         except DisciplinaryAction.DoesNotExist:raise NotFound('Pending disciplinary action not found.')
     def get(self,request,pk):
         from staff.models import LegalOpinionDraft
@@ -471,6 +497,11 @@ class LegalOpinionDraftView(APIView):
     def put(self,request,pk):
         from staff.models import LegalOpinionDraft
         action=self.get_action(pk)
+        # §32 W-02: a draft is still legal advice — the proposer and
+        # the subject may not record it.
+        from staff.services.discipline import DisciplineError,can_record_legal_advice
+        check=can_record_legal_advice(request.user,action)
+        if not check.allowed: _discipline_error_response(DisciplineError(check.code,check.message))
         opinion=serializers.CharField(max_length=20000,allow_blank=True).run_validation(request.data.get('legal_opinion',''))
         approved=serializers.BooleanField().run_validation(request.data.get('legal_approved',False))
         draft,_created=LegalOpinionDraft.objects.update_or_create(

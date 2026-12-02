@@ -68,10 +68,19 @@ def get_telegram_status(user):
 
 
 def requires_telegram(user) -> bool:
-    """Return True if this user's role requires Telegram verification for dashboard access."""
+    """Return True if this user's role requires Telegram verification for dashboard access.
+
+    §32 W-08: stored legacy titles (e.g. 'State Coordinator',
+    'Treasurer', 'LGA Coordinator') are canonicalised through
+    leadership.roles.ROLE_ALIASES before comparison — the alias map is
+    the provable mapping, and without it a legacy-titled President or
+    Finance officer silently bypassed the Telegram requirement.
+    """
     if not user.role_definition:
         return False
-    return user.role_definition.title in TELEGRAM_REQUIRED_ROLE_TITLES
+    from leadership.roles import canonical_role_title
+    required = {canonical_role_title(t) for t in TELEGRAM_REQUIRED_ROLE_TITLES}
+    return canonical_role_title(user.role_definition.title) in required
 
 
 def check_dashboard_access(user) -> dict:

@@ -6,7 +6,7 @@
 <div class="pt bg-gray-50 dark:bg-gray-900 min-h-screen">
 
   <!-- Hero -->
-  <section class="pt-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/projects-hero.jpg' %}')">
+  <section class="pt-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/projects-hero.jpg' %}');--hero-mobile:url('{% static 'img/projects-hero-mobile.jpg' %}')">
     <i class="fas fa-hard-hat pt-hero-mark" aria-hidden="true"></i>
     <div class="pt-hero-inner">
       <span class="pt-eyebrow">Public Accountability Portal</span>
@@ -36,7 +36,7 @@
       <div class="pt-updated">
         <span><i class="far fa-calendar" aria-hidden="true"></i> Last Updated: {{ last_updated|date:"F j, Y" }}</span>
         <span aria-hidden="true">|</span>
-        <a href="{% url 'core:about' %}">Methodology <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i></a>
+        <a href="{% url 'core:methodology' %}">Methodology <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i></a>
       </div>
       {% endif %}
     </div>
@@ -173,6 +173,13 @@
           {% endif %}
         </div>
         {% endfor %}
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav aria-label="Project register pagination" style="display:flex;gap:12px;align-items:center;margin-top:16px">
+          {% if page_obj.has_previous %}<a href="?{{ projects_base_qs }}{% if projects_base_qs %}&amp;{% endif %}page={{ page_obj.previous_page_number }}">&larr; Previous</a>{% endif %}
+          <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+          {% if page_obj.has_next %}<a href="?{{ projects_base_qs }}{% if projects_base_qs %}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next &rarr;</a>{% endif %}
+        </nav>
+        {% endif %}
       </section>
     </div>
 

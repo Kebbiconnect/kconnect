@@ -3,6 +3,31 @@ from .models import User, DisciplinaryAction, WomensProgram, YouthProgram, Welfa
 from leadership.models import RoleDefinition, Zone, LGA, Ward
 from core.models import FAQ, Patron
 
+class ProfileForm(forms.ModelForm):
+    """§32 W-01 (owner, 1 Dec 2026): the self-service profile form.
+
+    Username and location (zone/LGA/ward) are deliberately NOT fields
+    of this form: they are read-only after approval and can only change
+    through staff.services.assignments by an authorised user. Any
+    username/zone/lga/ward values in a profile submission are ignored.
+    The photo keeps the existing 400KB rule.
+    """
+
+    class Meta:
+        model = User
+        fields = ['first_name', 'last_name', 'email', 'phone', 'bio',
+                  'gender', 'facebook_url', 'twitter_url',
+                  'instagram_url', 'tiktok_url', 'photo']
+
+    def clean_photo(self):
+        photo = self.cleaned_data.get('photo')
+        if photo and getattr(photo, 'size', 0) and photo.size > 400 * 1024:
+            raise forms.ValidationError(
+                'Profile photo must not exceed 400KB. Please compress or '
+                'resize your image and try again.')
+        return photo
+
+
 class PatronForm(forms.ModelForm):
     class Meta:
         model = Patron
@@ -293,11 +318,20 @@ class DisciplinaryActionForm(forms.ModelForm):
     class Meta:
         model = DisciplinaryAction
         fields = ['user', 'action_type', 'reason']
-    
+
     def __init__(self, *args, **kwargs):
+        # §32 W-02 / Decision 2: target choices are limited to the
+        # subjects the shared discipline service allows this proposer
+        # to open a case about, so a forged POST naming an ineligible
+        # target fails form validation (and the service re-checks).
+        proposer = kwargs.pop('proposer', None)
         super().__init__(*args, **kwargs)
-        # Exclude superusers from disciplinary actions
-        self.fields['user'].queryset = User.objects.filter(status='VERIFIED', is_superuser=False).order_by('last_name', 'first_name')
+        if proposer is not None:
+            from .services.discipline import proposable_subjects
+            self.fields['user'].queryset = proposable_subjects(proposer)
+        else:
+            # Exclude superusers from disciplinary actions
+            self.fields['user'].queryset = User.objects.filter(status='VERIFIED', is_superuser=False).order_by('last_name', 'first_name')
 
 
 class MemberMobilizationFilterForm(forms.Form):

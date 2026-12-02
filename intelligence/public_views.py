@@ -90,10 +90,16 @@ def project_list(request):
     if stamps:
         last_updated = max(stamps)
 
-    project_rows = list(projects)
+    # A-11: paginate the project register (12 per page).
+    from django.core.paginator import Paginator
+    page_obj = Paginator(projects.order_by('-updated_at'), 12).get_page(request.GET.get('page'))
+    project_rows = list(page_obj.object_list)
+    _qp = request.GET.copy(); _qp.pop('page', None)
     context = {
         'projects': project_rows,
-        'result_count': len(project_rows),
+        'page_obj': page_obj,
+        'projects_base_qs': _qp.urlencode(),
+        'result_count': page_obj.paginator.count,
         'stats': _project_stats(),
         'status_choices': PROJECT_STATUSES,
         'sector_choices': Promise.SECTOR_CHOICES,

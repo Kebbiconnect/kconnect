@@ -101,27 +101,17 @@
                 </div>
                 {% endif %}
 
-                <!-- Contact Info -->
-                {% if profile_user.email or profile_user.phone %}
+{# Contact (§36, owner 2 Dec 2026; supersedes §34): a phone-icon #}
+                {# button ONLY, rendered only when the view passed a call #}
+                {# target — a signed-in verified member viewing another #}
+                {# leader with a phone on record. The number is never #}
+                {# displayed as text; anonymous visitors get no action. #}
+                {% if leader_call_tel %}
                 <div class="pt-5 border-t border-gray-200 dark:border-gray-700">
-                    <div class="flex flex-col sm:flex-row gap-4 justify-center">
-                        {% if profile_user.email %}
-                        <div class="flex items-center gap-2 text-sm">
-                            <i class="fas fa-envelope text-kpn-green"></i>
-                            <a href="mailto:{{ profile_user.email }}" class="text-gray-700 dark:text-gray-300 hover:text-kpn-green transition">
-                                {{ profile_user.email }}
-                            </a>
-                        </div>
-                        {% endif %}
-
-                        {% if profile_user.phone %}
-                        <div class="flex items-center gap-2 text-sm">
-                            <i class="fas fa-phone text-kpn-green"></i>
-                            <a href="tel:{{ profile_user.phone }}" class="text-gray-700 dark:text-gray-300 hover:text-kpn-green transition">
-                                {{ profile_user.phone }}
-                            </a>
-                        </div>
-                        {% endif %}
+                    <div class="flex justify-center">
+                        <a href="tel:{{ leader_call_tel }}" aria-label="Call this leader" title="Call this leader" class="w-12 h-12 rounded-full bg-kpn-green flex items-center justify-center text-white text-lg shadow-md hover:opacity-90 hover:shadow-lg transition">
+                            <i class="fas fa-phone"></i>
+                        </a>
                     </div>
                 </div>
                 {% endif %}

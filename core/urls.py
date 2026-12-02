@@ -8,6 +8,8 @@ from .health import readiness
 
 urlpatterns = [
     path('health/ready/', readiness, name='readiness'),
+    path('robots.txt', views.robots_txt, name='robots_txt'),
+    path('sitemap.xml', views.sitemap_xml, name='sitemap'),
     path('service-worker.js', service_worker, name='service_worker'),
     path('', views.home, name='home'),
     path('about/', views.about, name='about'),
@@ -38,6 +40,9 @@ urlpatterns = [
     path('download-app/', views.download_app, name='download_app'),
     path('download-app/apk/', views.download_app_apk, name='download_app_apk'),
     path('code-of-conduct/', views.code_of_conduct, name='code_of_conduct'),
+    path('methodology/', views.methodology, name='methodology'),
+    path('corrections/', views.corrections, name='corrections'),
+    path('privacy/', views.privacy_policy, name='privacy_policy'),
     path('submit-report/', views.submit_report, name='submit_report'),
     path('review-report/<int:report_id>/', views.review_report, name='review_report'),
     path('network-rankings/', views.network_rankings, name='network_rankings'),

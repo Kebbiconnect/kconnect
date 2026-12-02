@@ -138,8 +138,10 @@ class Priority4HeroAndChromeTests(Priority4Fixture):
             'Kanta Museum, Argungu, Kebbi State — Photo: Türkiye Today',
             content)
         self.assertNotIn('kpn-hero-credit', content)
-        # Brief §G purpose wording, verbatim.
-        self.assertIn('searchable institutional memory', content)
+        # §32 D-04 (owner, 1 Dec 2026): the archive purpose wording is
+        # now the D-04 public introduction, replacing the old §G text.
+        self.assertIn("Search KPN's published records.", content)
+        self.assertNotIn('searchable institutional memory', content)
 
     def test_topic_filter_is_offered_with_d13_choices(self):
         response = self.client.get(ARCHIVE_URL)

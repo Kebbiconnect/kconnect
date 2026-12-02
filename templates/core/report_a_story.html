@@ -3,6 +3,13 @@
 {% block title %}Report a Story | Kebbi Progressive Youth Network{% endblock %}
 
 {% block content %}
+{% if not_eligible %}
+<section class="py-12 bg-gray-50 dark:bg-gray-900 min-h-screen"><div class="container mx-auto px-4 max-w-3xl">
+<h1 class="text-3xl font-bold mb-4">Report a Story</h1>
+<p class="text-lg text-gray-600 dark:text-gray-400">{{ eligibility_message }}</p>
+<p class="mt-4"><a href="{% url 'core:community_report' %}" class="kpn-btn kpn-btn-primary">Raise a community concern</a></p>
+</div></section>
+{% else %}
 <section class="py-12 bg-gray-50 dark:bg-gray-900 min-h-screen">
     <div class="container mx-auto px-4 max-w-3xl">
         
@@ -132,4 +139,5 @@
         
     </div>
 </section>
+{% endif %}
 {% endblock %}
