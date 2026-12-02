@@ -43,3 +43,6 @@ class PrivacyAcceptanceRecordingTests(TestCase):
         acceptance = PrivacyPolicyAcceptance.objects.get(user=user)
         self.assertEqual(acceptance.version, '2026-12-02')
         self.assertIsNotNone(acceptance.accepted_at)
+        # §38c (2 Dec 2026): the one acceptance covers both documents,
+        # so the code-of-conduct version in force is recorded too.
+        self.assertEqual(acceptance.code_of_conduct_version, '2026-12-02')

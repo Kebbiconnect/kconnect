@@ -512,15 +512,17 @@
                     </div>
                 </div>
 
-                <!-- Quick Links -->
+                <!-- Quick Links (§38c, owner 2 Dec 2026: two-column
+                     list; the conduct link sits here with the main
+                     navigation and the privacy link moves to the
+                     bottom row below.) -->
                 <div>
                     <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">Quick Links</h4>
-                    <ul class="space-y-2">
+                    <ul class="grid grid-cols-2 gap-x-4 gap-y-2">
                         <li><a href="{% url 'core:about' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">About</a></li>
                         <li><a href="{% url 'core:leadership' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">Leadership</a></li>
                         <li><a href="{% url 'core:support_us' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">Support Us</a></li>
                         <li><a href="{% url 'core:faq' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">FAQ</a></li>
-                        <li><a href="{% url 'core:privacy_policy' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">Privacy Policy</a></li>
                         <li><a href="{% url 'core:gallery' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">Gallery</a></li>
                         <li><a href="{% url 'core:code_of_conduct' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">Code of Conduct</a></li>
                         <li><a href="{% url 'core:methodology' %}" class="text-xs text-gray-400 hover:text-kpn-green transition-colors">Tracker Methodology</a></li>
@@ -565,7 +567,7 @@
             <div class="border-t border-gray-800 mt-8 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-gray-500">
                 <p>&copy; {% now "Y" %} Kebbi Progressive Youth Network. All rights reserved.</p>
                 <div class="flex items-center gap-4">
-                    <a href="{% url 'core:code_of_conduct' %}" class="hover:text-kpn-green transition-colors">Code of Conduct</a>
+                    <a href="{% url 'core:privacy_policy' %}" class="hover:text-kpn-green transition-colors">Privacy Policy</a>
                     <a href="{% url 'core:contact' %}" class="hover:text-kpn-green transition-colors">Contact</a>
                     <button onclick="window.scrollTo({top:0,behavior:'smooth'})"
                             class="kpn-icon-btn w-6 h-6 text-xs bg-gray-800 hover:bg-kpn-green hover:text-white transition-colors"

@@ -322,12 +322,19 @@ class RegisterSerializer(serializers.ModelSerializer):
             # §35 (owner, 2 Dec 2026): record acceptance of the privacy
             # policy version in force at registration (A-03). Both the
             # web form and the app register through this one contract.
+            # §38c: the registration page's single acceptance covers
+            # the Code of Conduct too (the web view refuses the
+            # registration without its checkbox; the app has no
+            # acceptance element, so — as under §35 — acceptance is
+            # recorded server-side), so the conduct version in force
+            # is recorded alongside.
             from django.conf import settings as dj_settings
             from django.utils import timezone as dj_timezone
             from staff.models import PrivacyPolicyAcceptance
             PrivacyPolicyAcceptance.objects.create(
                 user=user,
                 version=dj_settings.KPN_PRIVACY_POLICY_VERSION,
+                code_of_conduct_version=dj_settings.KPN_CODE_OF_CONDUCT_VERSION,
                 accepted_at=dj_timezone.now())
             # Notify the leaders who can decide this application
             # (owner, 27 Nov 2026) once the registration commits. The

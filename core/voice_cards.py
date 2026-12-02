@@ -17,14 +17,30 @@ can never silently render as a blank gap.
 
 ``render_card(post)`` returns a ``django.core.files.base.ContentFile``
 holding the PNG bytes, ready to save into ``post.card_image``.
+
+§38 (2 Dec 2026): fontTools is an introspection helper only — it reads
+font cmaps so a block can fall back to DejaVu when a glyph is missing.
+It is declared in requirements.txt (fonttools==4.69.1), but the import
+is defensive: between the §27 card renderer landing and §38, fontTools
+was present in the development venv (installed for the §30 font
+subsetting work) yet missing from requirements.txt, so on Render every
+path that imported this module — voice publish, voice create and card
+regeneration — died with ModuleNotFoundError while the whole local
+suite passed. If the library is ever unavailable again, ``_covers``
+trusts the bundled fonts (which ship with the code and are verified
+for the scripts KPN publishes in) instead of failing the publish.
 """
 import io
 import os
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
+
+try:
+    from fontTools.ttLib import TTFont
+except ImportError:  # §38: never let a missing helper 500 a publish.
+    TTFont = None
 
 WIDTH, HEIGHT = 1080, 1350
 MARGIN = 92
@@ -46,10 +62,16 @@ _FONT_DIR = os.path.join(settings.BASE_DIR, 'static', 'fonts')
 
 _CMAP_CACHE = {}
 
+# Sentinel for "coverage could not be checked" (fontTools unavailable),
+# distinct from None ("the font file itself could not be read").
+_UNVERIFIED = object()
+
 
 def _cmap(filename):
     """Best cmap for a font file in ``_FONT_DIR`` (cached); None if the
-    file cannot be read."""
+    file cannot be read; ``_UNVERIFIED`` if fontTools is unavailable."""
+    if TTFont is None:
+        return _UNVERIFIED
     if filename not in _CMAP_CACHE:
         try:
             _CMAP_CACHE[filename] = TTFont(
@@ -60,8 +82,16 @@ def _cmap(filename):
 
 
 def _covers(filename, text):
-    """True when the font's cmap has a glyph for every char of ``text``."""
+    """True when the font's cmap has a glyph for every char of ``text``.
+
+    When coverage cannot be checked at all (fontTools unavailable,
+    §38), trust the bundled face: the fonts ship with this code and are
+    verified for Latin, Latin Extended, IPA Extensions, the naira sign
+    and the Hausa hooked letters. An unreadable font file still falls
+    back, exactly as before."""
     cmap = _cmap(filename)
+    if cmap is _UNVERIFIED:
+        return True
     if cmap is None:
         return False
     return all(ord(ch) in cmap for ch in text)

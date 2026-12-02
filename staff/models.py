@@ -675,10 +675,18 @@ class PrivacyPolicyAcceptance(models.Model):
     the web form and the app. Kept as its own table (like
     MemberExportLog) rather than columns on User, so the migration
     rollback tests that exercise historical User schemas are not
-    affected."""
+    affected.
+
+    §38c (owner, 2 Dec 2026): the registration page has ONE acceptance
+    checkbox covering BOTH documents, so the code-of-conduct version
+    in force is recorded alongside (``code_of_conduct_version``).
+    Rows written before §38c carry '' there and stay valid — they
+    record the privacy acceptance that was in force at the time."""
     user = models.OneToOneField(
         User, on_delete=models.CASCADE, related_name='privacy_acceptance')
     version = models.CharField(max_length=20)
+    code_of_conduct_version = models.CharField(
+        max_length=20, blank=True, default='')
     accepted_at = models.DateTimeField()
 
     def __str__(self):

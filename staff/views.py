@@ -76,7 +76,16 @@ def register(request):
             if request.POST.get(key): payload[key]=request.POST[key]
         if request.FILES.get('photo'): payload['photo']=request.FILES['photo']
         serializer=RegisterSerializer(data=payload)
-        if not serializer.is_valid():
+        serializer_valid=serializer.is_valid()
+        # §38c (owner, 2 Dec 2026): the form's single acceptance
+        # checkbox (Code of Conduct + Privacy Policy) is enforced
+        # server-side too, not only by the browser's required flag.
+        # (It is enforced here, not in the serializer: DRF form parsing
+        # cannot tell an absent checkbox from an explicit false, and
+        # the app — which has no acceptance element — registers
+        # through the serializer alone.)
+        terms_accepted=bool(request.POST.get('agree_terms'))
+        if not serializer_valid or not terms_accepted:
             # §32 A-07: redisplay the SAME form with each error beside its
             # field and the user's safe entries kept. Passwords are never
             # put back into the page. Serializer field names are mapped to
@@ -87,6 +96,8 @@ def register(request):
             for field, errors in serializer.errors.items():
                 form_errors.setdefault(field_map.get(field, field), []).extend(
                     str(e) for e in errors)
+            if not terms_accepted:
+                form_errors['agree_terms']=['You must accept the Code of Conduct and the Privacy Policy to register.']
             for error in form_errors.pop('non_field_errors', []):
                 messages.error(request, error)
             safe_values = {k: v for k, v in payload.items()

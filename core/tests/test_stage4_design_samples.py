@@ -110,9 +110,13 @@ class HomeSampleTests(TestCase):
             provider='Sample Provider', status='OPEN')
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'kpn-sample-hero')
-        self.assertContains(response, "img/home-hero.jpg")
-        self.assertNotContains(response, 'kpn-home-hero')
+        # §38d (owner, 2 Dec 2026): the D-03 sample photo hero is
+        # superseded on the Home page by the restored green-blue
+        # gradient header band — no photograph. The sections below
+        # the hero keep the sample layout asserted by this class.
+        self.assertContains(response, 'kpn-home-hero-band')
+        self.assertNotContains(response, 'kpn-sample-hero')
+        self.assertNotContains(response, "img/home-hero.jpg")
         self.assertContains(response, 'Sample Story One')
         self.assertContains(response, 'Sample Opportunity')
         self.assertContains(response, 'One Voice, One Change.')

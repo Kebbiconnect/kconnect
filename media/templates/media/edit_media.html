@@ -46,6 +46,20 @@
                 {% endif %}
             </div>
             
+            {% if can_flag_homepage %}
+            <div class="mb-6">
+                <label class="flex items-start gap-3 text-sm font-medium">
+                    {{ form.show_on_homepage }}
+                    <span>Show on homepage
+                        <span class="block text-sm font-normal text-gray-600 dark:text-gray-400 mt-1">Feature this photo in the homepage slideshow (the five most recent ticked photos are shown).</span>
+                    </span>
+                </label>
+                {% if form.show_on_homepage.errors %}
+                <p class="text-red-500 text-sm mt-1">{{ form.show_on_homepage.errors.0 }}</p>
+                {% endif %}
+            </div>
+            {% endif %}
+            
             <div class="flex gap-3">
                 <button type="submit" class="flex-1 bg-kpn-green text-white py-3 rounded-lg hover:bg-green-600 transition">
                     <i class="fas fa-save mr-2"></i>Save Changes

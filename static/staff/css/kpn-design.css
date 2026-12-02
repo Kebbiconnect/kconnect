@@ -1686,6 +1686,23 @@ a{color:var(--kpn-primary)}
 .kpn-sample-row{display:flex;gap:var(--kpn-space-4);align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--kpn-border);padding-bottom:var(--kpn-space-3)}
 .kpn-sample-row h3{font-size:var(--kpn-fs-20);margin:0 0 var(--kpn-space-1)}
 .kpn-sample-next{font-size:var(--kpn-fs-16);color:var(--kpn-quiet)}
+/* §38d: homepage hero band — the familiar green-blue gradient header
+   (.kpn-page-hero family) with no photograph. The two calls to action
+   invert on the gradient so both stay readable. */
+.kpn-home-hero-band .kpn-home-actions{margin-top:26px}
+.kpn-home-hero-band .kpn-btn-primary{background:#fff;border-color:#fff;color:var(--kpn-action)}
+.kpn-home-hero-band .kpn-btn-primary:hover{background:#eef7f0}
+.kpn-home-hero-band .kpn-btn-outline{background:transparent;border-color:rgba(255,255,255,.75);color:#fff}
+/* §38d: homepage slideshow — the five most recent gallery photos
+   ticked "Show on homepage", crossfading. Captions sit on a dark
+   scrim, readable in light and dark mode alike. */
+.kpn-home-slideshow{position:relative;aspect-ratio:16/9;border:1px solid var(--kpn-line);border-radius:8px;overflow:hidden;background:var(--kpn-surface)}
+.kpn-home-slide{position:absolute;inset:0;margin:0}
+.kpn-home-slide img{display:block;width:100%;height:100%;object-fit:cover}
+.kpn-home-slide figcaption{position:absolute;left:0;right:0;bottom:0;display:grid;gap:2px;padding:30px 20px 14px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+.kpn-home-slide figcaption strong{font-size:16px;line-height:1.35}
+.kpn-home-slide figcaption span{font-size:14px;line-height:1.5;opacity:.92}
+@media(max-width:600px){.kpn-home-slideshow{aspect-ratio:4/3}}
 @media(max-width:700px){.kpn-sample-hero{grid-template-columns:1fr;padding:var(--kpn-space-5) 0}.kpn-sample-hero h1{font-size:var(--kpn-fs-28)}}
 
 /* ── Stage 4 sample: article detail (D-03) ───────────────────── */

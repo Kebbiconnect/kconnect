@@ -27,11 +27,16 @@ class AboutPagePreservedTests(TestCase):
             'Our Vision',
             'Our Mission',
             'The Five Pillars of KPN',
-            'KPN MEDIA',
-            'KPN CIVIC',
-            'KPN COMMUNITY',
-            'KPN OPPORTUNITIES',
-            'KPN ADVOCACY',
+            # §38 (2 Dec 2026): the pillar cards now carry the
+            # Organisational Profile 2026 "What we do" five — Media &
+            # information, Community development, Youth empowerment,
+            # Opportunities, Civic engagement (owner ruling: Youth
+            # empowerment, not Advocacy).
+            'Media &amp; information',
+            'Community development',
+            'Youth empowerment',
+            'Opportunities',
+            'Civic engagement',
             'Our Network Structure',
             'State Executive',
             'Senatorial Zones',

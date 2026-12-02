@@ -22,6 +22,10 @@ class MediaItem(models.Model):
     
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='media_uploads')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING')
+    # §38d: ticked by the Director of Media & Communications to feature
+    # this photo in the homepage slideshow, which shows the five most
+    # recent ticked APPROVED photos. Defaults off.
+    show_on_homepage = models.BooleanField(default=False)
     approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_media')
     
     created_at = models.DateTimeField(auto_now_add=True)

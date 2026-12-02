@@ -30,6 +30,19 @@
                 {% endif %}
             </div>
             
+            {% if can_flag_homepage %}
+            <div class="mb-6">
+                <label class="flex items-start gap-3 text-sm font-medium">
+                    {{ form.show_on_homepage }}
+                    <span>{{ form.show_on_homepage.label }}
+                        {% if form.show_on_homepage.help_text %}
+                        <span class="block text-sm font-normal text-gray-600 dark:text-gray-400 mt-1">{{ form.show_on_homepage.help_text }}</span>
+                        {% endif %}
+                    </span>
+                </label>
+            </div>
+            {% endif %}
+            
             <div class="bg-blue-50 dark:bg-blue-900 border-l-4 border-blue-500 p-4 mb-6">
                 <div class="flex">
                     <div class="flex-shrink-0">

@@ -33,9 +33,17 @@ def publicity_officer_required(view_func):
     return wrapper
 
 
+def _is_media_director(user):
+    """§38d: the gallery approval authority — the only role that may
+    tick "Show on homepage" (the homepage slideshow flag)."""
+    return bool(user.role_definition
+                and user.role_definition.title == 'Director of Media & Communications')
+
+
 @publicity_officer_required
 def create_media(request):
     """Create media posts with multiple file uploads"""
+    can_flag_homepage = _is_media_director(request.user)
     if request.method == 'POST':
         form = MediaUploadForm(request.POST, request.FILES)
         files = request.FILES.getlist('files')
@@ -44,7 +52,11 @@ def create_media(request):
             caption = form.cleaned_data['caption']
             uploaded_count = 0
             
-            is_director = request.user.role_definition and request.user.role_definition.title == 'Director of Media & Communications'
+            is_director = can_flag_homepage
+            # §38d: the homepage tick is honoured only for the Director
+            # (whose uploads are auto-approved); it is ignored for
+            # everyone else even if a crafted POST includes it.
+            flag_homepage = bool(is_director and form.cleaned_data.get('show_on_homepage'))
             
             for file in files:
                 # Determine media type based on file extension
@@ -68,7 +80,9 @@ def create_media(request):
                     file=file,
                     uploaded_by=request.user,
                     status='APPROVED' if is_director else 'PENDING',
-                    approved_by=request.user if is_director else None
+                    approved_by=request.user if is_director else None,
+                    # §38d: only photos can appear in the slideshow.
+                    show_on_homepage=flag_homepage and media_type == 'PHOTO'
                 )
                 uploaded_count += 1
             
@@ -86,7 +100,10 @@ def create_media(request):
     else:
         form = MediaUploadForm()
     
-    return render(request, 'media/create_media.html', {'form': form})
+    return render(request, 'media/create_media.html', {
+        'form': form,
+        'can_flag_homepage': can_flag_homepage,
+    })
 
 
 @publicity_officer_required
@@ -104,19 +121,29 @@ def my_media(request):
 def edit_media(request, pk):
     """Edit a media post"""
     media_item = get_object_or_404(MediaItem, pk=pk, uploaded_by=request.user)
+    # §38d: only the Director of Media & Communications may change the
+    # homepage flag; for everyone else the field is removed from the
+    # form before binding/validation, so their edits leave it untouched
+    # and a crafted POST cannot set it.
+    can_flag_homepage = _is_media_director(request.user)
     
     if request.method == 'POST':
         form = MediaItemEditForm(request.POST, instance=media_item)
+        if not can_flag_homepage:
+            form.fields.pop('show_on_homepage', None)
         if form.is_valid():
             form.save()
             messages.success(request, 'Media item updated successfully!')
             return redirect('media:my_media')
     else:
         form = MediaItemEditForm(instance=media_item)
+        if not can_flag_homepage:
+            form.fields.pop('show_on_homepage', None)
     
     context = {
         'form': form,
         'media_item': media_item,
+        'can_flag_homepage': can_flag_homepage,
     }
     return render(request, 'media/edit_media.html', context)
 

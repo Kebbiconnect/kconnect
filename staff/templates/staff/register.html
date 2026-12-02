@@ -217,27 +217,26 @@
                         {% if form_errors.bio %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.bio|join:" " }}</p>{% endif %}
                 </div>
                 
-                <!-- Terms -->
+                <!-- Terms: ONE acceptance for both documents (§38c,
+                     owner 2 Dec 2026 — replaces the §35 standalone
+                     privacy line under the button). -->
                 <div class="mb-6">
                     <div class="flex items-start">
-                        <input class="mr-3 mt-1 h-4 w-4 text-kpn-green focus:ring-kpn-green" type="checkbox" id="agree_terms" required>
+                        <input class="mr-3 mt-1 h-4 w-4 text-kpn-green focus:ring-kpn-green" type="checkbox" id="agree_terms" name="agree_terms" required>
                         <label for="agree_terms" class="text-sm text-gray-700 dark:text-gray-300">
-                            I agree to the <a href="{% url 'core:code_of_conduct' %}" target="_blank" class="text-kpn-blue hover:underline font-semibold">KPN Code of Conduct</a> 
-                            and understand my responsibilities as a member.
+                            I accept the <a href="{% url 'core:code_of_conduct' %}" target="_blank" class="text-kpn-blue hover:underline font-semibold">Code of Conduct</a>
+                            and the <a href="{% url 'core:privacy_policy' %}" target="_blank" class="text-kpn-green hover:underline font-semibold">Privacy Policy</a>.
                         </label>
                     </div>
+                    {% if form_errors.agree_terms %}<p class="text-sm text-red-700 dark:text-red-300 mt-1" role="alert">{{ form_errors.agree_terms|join:" " }}</p>{% endif %}
                 </div>
-                
+
                 <div class="mt-6">
                     <button type="submit" id="submitBtn" class="kpn-btn kpn-btn-primary w-full kpn-btn-xl">
                         <i class="fas fa-user-plus mr-2"></i> Register with KPN
                     </button>
                 </div>
 
-                <p class="text-center text-sm text-gray-600 dark:text-gray-400 mt-3">
-                    Read how KPN handles your information in our <a href="{% url 'core:privacy_policy' %}" target="_blank" class="text-kpn-green hover:underline font-semibold">Privacy Policy</a>.
-                </p>
-                
                 <div class="text-center mt-4">
                     <p class="text-sm text-gray-600 dark:text-gray-400">
                         Already have an account? <a href="{% url 'staff:login' %}" class="text-kpn-green hover:text-kpn-blue font-semibold">Login here</a>

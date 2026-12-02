@@ -620,6 +620,11 @@ KPN_DISCIPLINE_ENABLED = config('KPN_DISCIPLINE_ENABLED', default=True, cast=boo
 # the "Last updated" date on the privacy policy page.
 KPN_PRIVACY_POLICY_VERSION = config(
     'KPN_PRIVACY_POLICY_VERSION', default='2026-12-02')
+# §38c (owner, 2 Dec 2026): registration has ONE acceptance for both
+# documents — the version of the Code of Conduct in force is recorded
+# alongside the privacy policy version on each new registration.
+KPN_CODE_OF_CONDUCT_VERSION = config(
+    'KPN_CODE_OF_CONDUCT_VERSION', default='2026-12-02')
 KPN_EDITORIAL_ENABLED = config('KPN_EDITORIAL_ENABLED', default=False, cast=bool)
 # Member/community report drafting stays off until the owner approves the privacy policy for it.
 KPN_EDITORIAL_REPORT_DRAFTING_ENABLED = config('KPN_EDITORIAL_REPORT_DRAFTING_ENABLED', default=False, cast=bool)

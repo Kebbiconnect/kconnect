@@ -52,6 +52,10 @@ class RegistrationRedisplayTests(TestCase):
             'role_definition': str(self.role_def.pk),
             'bio': 'Synthetic applicant.',
             'photo': _photo(),
+            # §38c (2 Dec 2026): the form's single combined acceptance
+            # (Code of Conduct + Privacy Policy) is enforced by the
+            # server; a browser that checked the box sends this.
+            'agree_terms': 'on',
         }
         data.update(overrides)
         return data

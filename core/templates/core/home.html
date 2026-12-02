@@ -3,26 +3,26 @@
 {% block title %}Home · Kebbi Progressive Youth Network{% endblock %}
 {% block meta_description %}Kebbi Progressive Youth Network: connecting communities, amplifying civic voices, sharing opportunities, and promoting positive development across Kebbi State.{% endblock %}
 {% block content %}
-{% comment %} Stage 4 sample (D-03): one clear statement beside a mostly uncovered
-   real photo (static/img/home-hero.jpg, already in the project), then
-   current stories, open opportunities and community action. A section
-   with no items hides its list and shows one useful next step. {% endcomment %}
-<div class="kpn-home-container">
-    <section class="kpn-sample-hero">
-        <div>
-            <p class="kpn-eyebrow">Kebbi Progressive Youth Network</p>
-            <h1 class="kpn-headline">One Voice, One Change.</h1>
-            <p class="statement">Connecting communities, amplifying civic voices, sharing opportunities, and promoting positive development across Kebbi State.</p>
-            <div class="kpn-home-actions">
-                <a href="{% url 'staff:register' %}" class="kpn-btn kpn-btn-primary kpn-btn-lg">Join the Network</a>
-                <a href="{% url 'campaigns:newsroom' %}" class="kpn-btn kpn-btn-outline kpn-btn-lg">Explore the Newsroom</a>
-            </div>
+{% comment %} Stage 4 sample (D-03) layout for the sections below the hero.
+   §38d (owner, 2 Dec 2026): the hero returns to the familiar green-blue
+   gradient header band (the .kpn-page-hero family used across the site)
+   with NO photograph — the hero text and buttons are unchanged. Below
+   the stories, a slideshow shows the five most recent gallery photos
+   ticked "Show on homepage"; it renders nothing until the first photo
+   is ticked. A section with no items hides its list and shows one
+   useful next step. {% endcomment %}
+<section class="kpn-page-hero kpn-home-hero-band">
+    <div class="kpn-home-container">
+        <p class="kpn-eyebrow">Kebbi Progressive Youth Network</p>
+        <h1>One Voice, One Change.</h1>
+        <p>Connecting communities, amplifying civic voices, sharing opportunities, and promoting positive development across Kebbi State.</p>
+        <div class="kpn-home-actions">
+            <a href="{% url 'staff:register' %}" class="kpn-btn kpn-btn-primary kpn-btn-lg">Join the Network</a>
+            <a href="{% url 'campaigns:newsroom' %}" class="kpn-btn kpn-btn-outline kpn-btn-lg">Explore the Newsroom</a>
         </div>
-        <figure>
-            <img src="{% static 'img/home-hero.jpg' %}" srcset="{% static 'img/home-hero-mobile.jpg' %} 800w, {% static 'img/home-hero.jpg' %} 1600w" sizes="(max-width: 640px) 100vw, 50vw" alt="">
-        </figure>
-    </section>
-
+    </div>
+</section>
+<div class="kpn-home-container">
     <section class="kpn-sample-section" aria-labelledby="home-stories">
         <div class="kpn-home-section-heading"><h2 id="home-stories" class="kpn-headline-600">Current stories</h2><a href="{% url 'campaigns:newsroom' %}" class="kpn-home-link">View all stories</a></div>
         {% if latest_news %}
@@ -41,6 +41,26 @@
         <p class="kpn-sample-next">No stories published yet. <a href="{% url 'campaigns:newsroom' %}" class="kpn-home-link">Visit the Newsroom</a> for KPN's published reporting.</p>
         {% endif %}
     </section>
+
+    {% if homepage_slides %}
+    <section class="kpn-sample-section" aria-labelledby="home-showcase">
+        <div class="kpn-home-section-heading"><h2 id="home-showcase" class="kpn-headline-600">KPN in pictures</h2><a href="{% url 'core:gallery' %}" class="kpn-home-link">Visit the gallery</a></div>
+        <p class="kpn-sample-next" style="margin-bottom:20px">Documented moments from KPN's work across Kebbi State — community voices, street interviews and documentary stills from the field.</p>
+        <div class="kpn-home-slideshow" x-data="{ active: 0, paused: false, total: {{ homepage_slides|length }} }" x-init="if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setInterval(() => { if (!paused && total > 1) { active = (active + 1) % total } }, 5000) }" @mouseenter="paused = true" @mouseleave="paused = false" @touchstart="paused = true" @touchend="paused = false">
+            {% for slide in homepage_slides %}
+            <figure class="kpn-home-slide" x-show="active === {{ forloop.counter0 }}" x-transition.opacity.duration.700ms{% if not forloop.first %} style="display:none"{% endif %}>
+                <img src="{{ slide.file.url }}" alt="{{ slide.title }}" loading="lazy">
+                {% if slide.title or slide.description %}
+                <figcaption>
+                    {% if slide.title %}<strong>{{ slide.title }}</strong>{% endif %}
+                    {% if slide.description %}<span>{{ slide.description }}</span>{% endif %}
+                </figcaption>
+                {% endif %}
+            </figure>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 
     <section class="kpn-sample-section" aria-labelledby="home-opportunities">
         <div class="kpn-home-section-heading"><h2 id="home-opportunities" class="kpn-headline-600">Open opportunities</h2><a href="{% url 'core:opportunities' %}" class="kpn-home-link">Explore opportunities</a></div>

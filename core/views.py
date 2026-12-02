@@ -27,10 +27,20 @@ def home(request):
     # the template never showed and that carried no source or date on
     # this page. The calculation is removed (figures live, sourced and
     # dated, on the Impact page) rather than displaying undated figures.
+    # §38d: homepage slideshow — the FIVE most recent APPROVED photos
+    # the Director of Media & Communications has ticked "Show on
+    # homepage" in the gallery (owner refinement, 2 Dec 2026: capped
+    # at five, newest first, so the slide never becomes endless).
+    # Empty until the first photo is ticked; the section then renders
+    # nothing at all.
+    homepage_slides = MediaItem.objects.filter(
+        status='APPROVED', media_type='PHOTO', show_on_homepage=True,
+    ).order_by('-created_at', '-id')[:5]
     context = {
         'featured_campaigns': featured_campaigns,
         'latest_news': latest_news,
         'latest_opportunities': latest_opportunities,
+        'homepage_slides': homepage_slides,
     }
     return render(request, 'core/home.html', context)
 
