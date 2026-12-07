@@ -35,7 +35,7 @@ Registered by {% if project.created_by %}{{ project.created_by.get_full_name|def
 
 <div class="kpn-card kpn-card-body">
 <h2 class="intel-panel-title">Change status</h2>
-<p class="intel-panel-sub">“Verified abandoned” and “Completed — verified” require a field inspection or official record on the evidence timeline{% if can_verify_projects %} and a verifier who did not report that evidence{% else %} and the VERIFY_PROJECTS capability, which you do not hold{% endif %}. Qualifying evidence on file: {{ qualifying_evidence|length }}.</p>
+<p class="intel-panel-sub">Qualifying evidence on file: {{ qualifying_evidence|length }}.</p>
 <form method="post" class="editorial-form intel-action-form" action="{% url 'intelligence:project_status' project.pk %}">
 {% csrf_token %}
 {{ status_form.as_p }}
@@ -63,7 +63,6 @@ Registered by {% if project.created_by %}{{ project.created_by.get_full_name|def
 
 <div class="kpn-card kpn-card-body">
 <h2 class="intel-panel-title">Linked promises</h2>
-<p class="intel-panel-sub">Linking a promise never changes that promise’s status. Fulfilment is an editorial assessment recorded on the link, set by a person.</p>
 {% for link in promise_links %}
 <div class="intel-promise">
 <strong><a href="{% url 'story_intelligence:promise_detail_desk' link.promise.pk %}">{{ link.promise.title }}</a></strong>

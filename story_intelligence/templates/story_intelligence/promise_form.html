@@ -5,23 +5,13 @@
   <div class="kpn-page" style="max-width:48rem">
     <section class="kpn-card p-6">
       <p class="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1">KPN Promise Desk</p>
-      <h1 class="kpn-h2 text-gray-900 dark:text-white mb-2">Record a public promise</h1>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
-        Record the promise exactly as it was announced, with the source. Leave the promised
-        completion date blank if the institution did not announce one — never estimate it.
-        The promise starts with status <strong>Announced</strong> and display
-        <strong>Pending review</strong>: it appears on the public tracker only after an
-        editor approves it.
-      </p>
+      <h1 class="kpn-h2 text-gray-900 dark:text-white mb-6">Record a public promise</h1>
       <form method="POST" enctype="multipart/form-data" class="space-y-4">
         {% csrf_token %}
-        {% if form.instance.image %}
-        <div>
-          <p class="text-sm text-gray-500 dark:text-gray-400 mb-2">Current tracker image:</p>
-          <img src="{{ form.instance.image.url }}" alt="{{ form.instance.title }}" class="rounded-lg border border-gray-200 dark:border-gray-700" style="max-width:320px; width:100%; height:auto;">
-        </div>
+        {% if form.non_field_errors %}
+        <div class="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-200 text-sm px-3 py-2">{{ form.non_field_errors }}</div>
         {% endif %}
-        {% include 'story_intelligence/_promise_form_fields.html' %}
+        {% for field in form %}{% include 'story_intelligence/_form_field.html' %}{% endfor %}
 
         <button type="submit" class="px-5 py-2.5 bg-kpn-green text-white rounded-lg font-semibold hover:bg-green-700 transition">Record promise</button>
         <a href="{% url 'story_intelligence:promise_desk' %}" class="ml-3 text-sm text-gray-500 hover:underline">Cancel</a>

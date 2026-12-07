@@ -25,7 +25,6 @@
         {{ status_form.as_p }}
         <button type="submit" class="px-5 py-2.5 bg-kpn-green text-white rounded-lg font-semibold hover:bg-green-700 transition">Change status</button>
       </form>
-      <p class="text-xs text-gray-500 mt-3">“Completed — verified” is refused unless verification evidence is on record (a CONFIRMED claim with evidence on a linked story, or an update carrying an evidence link) and you hold the verify capability. Every change is written into the public timeline and the audit log.</p>
     </section>
 
     <section class="kpn-card p-6">
@@ -48,8 +47,7 @@
     </section>
 
     <section class="kpn-card p-6">
-      <h2 class="kpn-h4 text-gray-900 dark:text-white mb-1">Promise details</h2>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Status is not edited here — use the status form above so every change is recorded in the timeline.</p>
+      <h2 class="kpn-h4 text-gray-900 dark:text-white mb-4">Promise details</h2>
       <form method="POST" enctype="multipart/form-data" action="{% url 'story_intelligence:promise_save' promise.pk %}" class="space-y-4">
         {% csrf_token %}
         {% if promise.image %}
@@ -64,8 +62,7 @@
     </section>
 
     <section class="kpn-card p-6">
-      <h2 class="kpn-h4 text-gray-900 dark:text-white mb-1">Linked projects</h2>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">A linked project does not by itself mean this promise has been fulfilled — fulfilment is an editorial assessment recorded on the link. Manage links from the project register or the edit form above.</p>
+      <h2 class="kpn-h4 text-gray-900 dark:text-white mb-4">Linked projects</h2>
       {% for link in promise_links %}
       <p class="text-sm text-gray-700 dark:text-gray-300 py-1"><a href="{% url 'intelligence:project_detail' link.project.pk %}" class="font-semibold hover:text-kpn-green">{{ link.project.title }}</a> <span class="text-xs text-gray-500">({{ link.project.project_code }} · {{ link.project.get_status_display }} · {{ link.project.get_public_display_display }})</span><br><span class="text-xs text-gray-500">Assessment: {{ link.get_fulfilment_assessment_display }}{% if link.assessment_note %} — {{ link.assessment_note }}{% endif %}</span></p>
       {% empty %}
@@ -74,8 +71,7 @@
     </section>
 
     <section class="kpn-card p-6">
-      <h2 class="kpn-h4 text-gray-900 dark:text-white mb-1">Verification claim</h2>
-      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Optionally link a claim from one of this promise's stories. Only a claim with status <strong>Confirmed</strong> that has evidence attached counts as verification evidence.</p>
+      <h2 class="kpn-h4 text-gray-900 dark:text-white mb-4">Verification claim</h2>
       <form method="POST" action="{% url 'story_intelligence:promise_save_verification_claim' promise.pk %}" class="space-y-4">
         {% csrf_token %}
         {{ claim_form.as_p }}

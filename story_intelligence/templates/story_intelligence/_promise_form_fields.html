@@ -1,70 +1,25 @@
-{# §41: the Promise entry fields, grouped A–E (Part II). Shared by the create page and the desk edit form. #}
+{# The desk edit fields for a promise — flat list, labels only. #}
 {% if form.non_field_errors %}
 <div class="rounded-md border border-red-300 bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-200 text-sm px-3 py-2">{{ form.non_field_errors }}</div>
 {% endif %}
 
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-  <legend class="text-sm font-bold text-gray-900 dark:text-white px-1">A. Promise identity</legend>
-  {% include 'story_intelligence/_form_field.html' with field=form.institution %}
-  {% include 'story_intelligence/_form_field.html' with field=form.title %}
-  {% include 'story_intelligence/_form_field.html' with field=form.description %}
-  {% include 'story_intelligence/_form_field.html' with field=form.original_pledge %}
-  {% include 'story_intelligence/_form_field.html' with field=form.announced_by %}
-  {% include 'story_intelligence/_form_field.html' with field=form.official_position %}
-  {% include 'story_intelligence/_form_field.html' with field=form.announced_on %}
-  {% include 'story_intelligence/_form_field.html' with field=form.sector %}
-  {% include 'story_intelligence/_form_field.html' with field=form.secondary_category %}
-  {% include 'story_intelligence/_form_field.html' with field=form.promise_type %}
-  {% include 'story_intelligence/_form_field.html' with field=form.image %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-  <legend class="text-sm font-bold text-gray-900 dark:text-white px-1">B. Geographical classification</legend>
-  <p class="text-sm text-gray-500 dark:text-gray-400">Never guess a location. Record only what the source supports; tick “location needs review” when the exact place is unknown.</p>
-  {% include 'story_intelligence/_form_field.html' with field=form.zone %}
-  {% include 'story_intelligence/_form_field.html' with field=form.lga %}
-  {% include 'story_intelligence/_form_field.html' with field=form.ward %}
-  {% include 'story_intelligence/_form_field.html' with field=form.community %}
-  {% include 'story_intelligence/_form_field.html' with field=form.geographical_scope %}
-  {% include 'story_intelligence/_form_field.html' with field=form.extra_lgas %}
-  {% include 'story_intelligence/_form_field.html' with field=form.location_needs_review %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-  <legend class="text-sm font-bold text-gray-900 dark:text-white px-1">C. Promise classification</legend>
-  {% include 'story_intelligence/_form_field.html' with field=form.expected_outcome %}
-  {% include 'story_intelligence/_form_field.html' with field=form.expected_timeline %}
-  {% include 'story_intelligence/_form_field.html' with field=form.baseline_problem %}
-  {% include 'story_intelligence/_form_field.html' with field=form.target_population %}
-  {% include 'story_intelligence/_form_field.html' with field=form.deadline %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-  <legend class="text-sm font-bold text-gray-900 dark:text-white px-1">D. Evidence and source documentation</legend>
-  {% include 'story_intelligence/_form_field.html' with field=form.source_type %}
-  {% include 'story_intelligence/_form_field.html' with field=form.source_title %}
-  {% include 'story_intelligence/_form_field.html' with field=form.source_publisher %}
-  {% include 'story_intelligence/_form_field.html' with field=form.source_pub_date %}
-  {% include 'story_intelligence/_form_field.html' with field=form.source_name %}
-  {% include 'story_intelligence/_form_field.html' with field=form.source_url %}
-  {% include 'story_intelligence/_form_field.html' with field=form.supporting_sources %}
-  {% include 'story_intelligence/_form_field.html' with field=form.verification_note %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-  <legend class="text-sm font-bold text-gray-900 dark:text-white px-1">E. Accountability monitoring</legend>
-  {% include 'story_intelligence/_form_field.html' with field=form.editorial_confidence %}
-  {% include 'story_intelligence/_form_field.html' with field=form.reviewer %}
-  {% include 'story_intelligence/_form_field.html' with field=form.public_display %}
-  {% include 'story_intelligence/_form_field.html' with field=form.last_reviewed %}
-  {% include 'story_intelligence/_form_field.html' with field=form.outstanding_issues %}
-  {% include 'story_intelligence/_form_field.html' with field=form.next_verification_action %}
-  {% include 'story_intelligence/_form_field.html' with field=form.next_check_date %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-  <legend class="text-sm font-bold text-gray-900 dark:text-white px-1">Linked records</legend>
-  <p class="text-sm text-gray-500 dark:text-gray-400">Linking a project never changes this promise’s status. Fulfilment is assessed separately by an editor.</p>
-  {% include 'story_intelligence/_form_field.html' with field=form.stories %}
-  {% include 'story_intelligence/_form_field.html' with field=form.linked_projects %}
-</fieldset>
+{% include 'story_intelligence/_form_field.html' with field=form.institution %}
+{% include 'story_intelligence/_form_field.html' with field=form.title %}
+{% include 'story_intelligence/_form_field.html' with field=form.description %}
+{% include 'story_intelligence/_form_field.html' with field=form.announced_by %}
+{% include 'story_intelligence/_form_field.html' with field=form.official_position %}
+{% include 'story_intelligence/_form_field.html' with field=form.announced_on %}
+{% include 'story_intelligence/_form_field.html' with field=form.sector %}
+{% include 'story_intelligence/_form_field.html' with field=form.lga %}
+{% include 'story_intelligence/_form_field.html' with field=form.deadline %}
+{% include 'story_intelligence/_form_field.html' with field=form.source_name %}
+{% include 'story_intelligence/_form_field.html' with field=form.source_url %}
+{% include 'story_intelligence/_form_field.html' with field=form.source_type %}
+{% include 'story_intelligence/_form_field.html' with field=form.source_title %}
+{% include 'story_intelligence/_form_field.html' with field=form.source_publisher %}
+{% include 'story_intelligence/_form_field.html' with field=form.source_pub_date %}
+{% include 'story_intelligence/_form_field.html' with field=form.supporting_sources %}
+{% include 'story_intelligence/_form_field.html' with field=form.verification_note %}
+{% include 'story_intelligence/_form_field.html' with field=form.outstanding_issues %}
+{% include 'story_intelligence/_form_field.html' with field=form.public_display %}
+{% include 'story_intelligence/_form_field.html' with field=form.last_reviewed %}

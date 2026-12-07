@@ -31,7 +31,8 @@ from .map_data import VIEWBOX as MAP_VIEWBOX
 from .forms import (
     AlertRuleForm, ArticleLocationForm, CandidateConfirmForm, CommunityForm,
     DistrictForm, FieldReportForm, GeoAliasForm, IncidentClaimForm,
-    IncidentStatusForm, IntelligenceSourceForm, ProjectEvidenceForm,
+    IncidentStatusForm, IntelligenceSourceForm, ProjectCreateForm,
+    ProjectEvidenceForm,
     ProjectForm, ProjectMilestoneForm, ProjectPromiseLinkForm,
     ProjectStatusForm, RedactForm,
     SecurityIncidentForm,
@@ -820,22 +821,15 @@ def projects(request):
 @login_required
 def project_new(request):
     _require(request.user, 'MANAGE_PROJECTS')
-    form = ProjectForm(request.POST or None)
+    # §43: registration uses the slim ProjectCreateForm.
+    form = ProjectCreateForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
-        data = dict(form.cleaned_data)
-        # §41: M2M fields cannot go through the service constructor.
-        linked = data.pop('linked_promises', None)
-        extra_lgas = data.pop('extra_lgas', None)
         project = project_service.create_project(
-            request.user, **data)
-        if linked is not None:
-            project.linked_promises.set(linked)
-        if extra_lgas is not None:
-            project.extra_lgas.set(extra_lgas)
+            request.user, **dict(form.cleaned_data))
         messages.success(
             request, f'Project registered as {project.project_code}. It is Pending review until an editor approves it.')
         return redirect('intelligence:project_detail', pk=project.pk)
-    return render(request, 'intelligence/project_form.html', {
+    return render(request, 'intelligence/project_create_form.html', {
         'form': form, 'project': None, 'from_unit': None})
 
 
@@ -854,24 +848,18 @@ def project_from_unit(request, kind, pk):
     except project_service.ProjectError as exc:
         messages.error(request, str(exc))
         return _desk_redirect(kind, pk)
-    form = ProjectForm(request.POST or None, initial=initial)
+    # §43: registration from a desk unit uses the same slim
+    # ProjectCreateForm as the register page.
+    form = ProjectCreateForm(request.POST or None, initial=initial)
     if request.method == 'POST' and form.is_valid():
         links = ({'source_cluster': unit} if kind == 'cluster'
                  else {'source_publication': unit})
-        data = dict(form.cleaned_data)
-        # §41: M2M fields cannot go through the service constructor.
-        linked = data.pop('linked_promises', None)
-        extra_lgas = data.pop('extra_lgas', None)
         project = project_service.create_project(
-            request.user, **links, **data)
-        if linked is not None:
-            project.linked_promises.set(linked)
-        if extra_lgas is not None:
-            project.extra_lgas.set(extra_lgas)
+            request.user, **links, **dict(form.cleaned_data))
         messages.success(
             request, f'Project registered as {project.project_code}. It is Pending review until an editor approves it.')
         return redirect('intelligence:project_detail', pk=project.pk)
-    return render(request, 'intelligence/project_form.html', {
+    return render(request, 'intelligence/project_create_form.html', {
         'form': form, 'project': None, 'from_unit': unit,
         'from_kind': kind})
 

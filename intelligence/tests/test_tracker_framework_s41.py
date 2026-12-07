@@ -3,6 +3,12 @@ structure, the 15-status framework vocabulary (legacy codes preserved),
 Pending-review default + public gate, promise<->project linking that
 never auto-fulfils, finance fields, geography never guessed, duplicate
 prevention, and the new staff-API direct-create endpoint.
+
+§43 update: the entry forms were slimmed (ProjectCreateForm for
+registration, a trimmed ProjectForm for desk edits) and tracker entry
+moved off the Editorial Assistant page onto the Director of Media
+dashboard. Tests that pinned the old bloated forms or the old entry
+point were updated in place and marked §43.
 """
 from datetime import date
 from decimal import Decimal
@@ -14,7 +20,9 @@ from editorial.tests.helpers import (
     assistant_media, general_member, make_user, media_director,
 )
 from intelligence import projects as project_service
-from intelligence.forms import ProjectForm, ProjectStatusForm
+from intelligence.forms import (
+    ProjectCreateForm, ProjectForm, ProjectStatusForm,
+)
 from intelligence.models import (
     FRAMEWORK_PROJECT_STATUSES, LEGACY_PROJECT_STATUS_MAP, PROJECT_STATUSES,
     Project,
@@ -83,34 +91,36 @@ class ProjectFixture(TestCase):
 
 
 class ProjectFormFrameworkTests(ProjectFixture):
+    # §43: registration is tested through ProjectCreateForm (the slim
+    # seven-field form); the framework fields stay on the model and
+    # the full §41 payload still validates because the create form
+    # reads the fields it carries and ignores the rest.
     def test_full_framework_form_is_valid(self):
-        form = ProjectForm(project_data(self.jega, self.institution))
+        form = ProjectCreateForm(project_data(self.jega, self.institution))
         self.assertTrue(form.is_valid(), form.errors)
 
     def test_required_fields(self):
         for missing in ('title', 'category'):
             data = project_data(self.jega, self.institution)
             data.pop(missing)
-            self.assertFalse(ProjectForm(data).is_valid(),
+            self.assertFalse(ProjectCreateForm(data).is_valid(),
                              f'{missing} should be required')
 
     def test_duplicate_blocked_same_title_and_location(self):
-        form = ProjectForm(project_data(self.jega, self.institution))
+        form = ProjectCreateForm(project_data(self.jega, self.institution))
         self.assertTrue(form.is_valid(), form.errors)
         project_service.create_project(
-            self.director, **{k: v for k, v in form.cleaned_data.items()
-                              if k not in ('linked_promises', 'extra_lgas')})
-        again = ProjectForm(project_data(self.jega, self.institution))
+            self.director, **dict(form.cleaned_data))
+        again = ProjectCreateForm(project_data(self.jega, self.institution))
         self.assertFalse(again.is_valid())
         self.assertIn('already recorded', str(again.non_field_errors()))
 
     def test_same_title_in_another_lga_is_allowed(self):
-        form = ProjectForm(project_data(self.jega, self.institution))
+        form = ProjectCreateForm(project_data(self.jega, self.institution))
         self.assertTrue(form.is_valid(), form.errors)
         project_service.create_project(
-            self.director, **{k: v for k, v in form.cleaned_data.items()
-                              if k not in ('linked_promises', 'extra_lgas')})
-        other = ProjectForm(project_data(self.argungu, self.institution))
+            self.director, **dict(form.cleaned_data))
+        other = ProjectCreateForm(project_data(self.argungu, self.institution))
         self.assertTrue(other.is_valid(), other.errors)
 
     def test_new_record_defaults_to_pending_review(self):
@@ -212,27 +222,45 @@ class ProjectPublicGateTests(ProjectFixture):
             self.assertContains(response, section)
 
     def test_editorial_index_links_the_project_register(self):
+        # §43: tracker entry moved OFF the Editorial Assistant page to
+        # the Director of Media dashboard — the card and its register
+        # link must no longer appear here.
         self.client.force_login(self.director)
         response = self.client.get(reverse('editorial:index'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Project Tracker')
-        self.assertContains(response, reverse('intelligence:project_new'))
+        # (The base navigation keeps its public "Project Tracker" link;
+        # what §43 removed is the desk card and its register link.)
+        self.assertNotContains(response, 'Manage Project Tracker')
+        self.assertNotContains(response, 'Register a project')
+        self.assertNotContains(response, reverse('intelligence:project_new'))
 
 
 class ProjectStaffApiTests(ProjectFixture):
     def test_direct_create_endpoint(self):
+        # §43: the direct-create endpoint validates through the slim
+        # ProjectCreateForm — the seven register fields only. The
+        # finance/framework fields stay on the model (set via the
+        # desk/admin), they are no longer entry-form fields.
         from rest_framework.test import APIClient
         client = APIClient()
         client.force_authenticate(user=self.director)
         response = client.post(
-            reverse('intel-project-create'),
-            project_data(self.jega, self.institution), format='json')
+            reverse('intel-project-create'), {
+                'title': 'Reconstruction of Jega Township Roads',
+                'summary': 'Rebuild the township roads of Jega.',
+                'category': 'ROAD',
+                'institution': self.institution.pk,
+                'lga': self.jega.pk,
+                'source_url': 'https://example.org/jega-roads',
+                'expected_completion_date': '2027-06-30',
+            }, format='json')
         self.assertEqual(response.status_code, 201, response.data)
         project = Project.objects.get(pk=response.data['id'])
         self.assertEqual(project.public_display, 'PENDING_REVIEW')
-        self.assertEqual(project.approved_budget, Decimal('250000000.00'))
-        self.assertEqual(project.financial_verification_status,
-                         'OFFICIALLY_DOCUMENTED')
+        self.assertEqual(project.status, 'ANNOUNCED')
+        self.assertEqual(project.category, 'ROAD')
+        self.assertEqual(project.source_url, 'https://example.org/jega-roads')
+        self.assertEqual(str(project.expected_completion_date), '2027-06-30')
 
     def test_direct_create_forbidden_without_capability(self):
         from rest_framework.test import APIClient

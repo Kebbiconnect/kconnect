@@ -19,7 +19,7 @@ from leadership.capabilities import capabilities_for
 from .forms import (
     ArticleVerificationForm, ClaimForm, ClaimStatusForm, ConsentForm,
     CorrectionForm, EvidenceForm, InstitutionForm, LinkReportForm,
-    PromiseForm, PromiseStatusForm, PromiseUpdateForm,
+    PromiseCreateForm, PromiseForm, PromiseStatusForm, PromiseUpdateForm,
     PromiseVerificationClaimForm, RedactionForm, StoryProfileForm,
     StoryUpdateForm,
 )
@@ -418,16 +418,15 @@ def add_institution(request):
 
 @story_capability_required('MANAGE_PROMISES')
 def promise_create(request):
+    # §43: the create page uses the slim PromiseCreateForm; linking is
+    # managed later from the project register, never at create time.
     if request.method == 'POST':
-        form = PromiseForm(request.POST, request.FILES)
+        form = PromiseCreateForm(request.POST, request.FILES)
         if form.is_valid():
             promise = form.save(commit=False)
             promise.created_by = request.user
             promise.save()
             form.save_m2m()
-            # §41: the declared linked_projects field is synced here —
-            # linking never changes the promise status.
-            promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
             log_audit(request.user, 'PROMISE_CREATED', 'promise', promise.pk,
                       {'institution_id': promise.institution_id,
                        'status': promise.status})
@@ -435,7 +434,7 @@ def promise_create(request):
             return redirect('story_intelligence:promise_detail_desk', promise_id=promise.pk)
         messages.error(request, 'Please check the promise form.')
     else:
-        form = PromiseForm()
+        form = PromiseCreateForm()
     return render(request, 'story_intelligence/promise_form.html', {'form': form})
 
 
@@ -467,7 +466,9 @@ def promise_save(request, promise_id):
     form = PromiseForm(request.POST, request.FILES, instance=promise)
     if form.is_valid():
         form.save()
-        promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
+        # §43: the edit form no longer carries linked_projects — links
+        # are managed from the project register and are never touched
+        # by a details save.
         log_audit(request.user, 'PROMISE_EDITED', 'promise', promise.pk, {})
         messages.success(request, 'Promise saved.')
     else:

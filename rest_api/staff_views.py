@@ -1801,8 +1801,9 @@ class ProjectCreateView(APIView):
     The staff API previously offered project creation only from a
     verified desk unit, so the app's project form had no endpoint to
     call and posted to the generic management resource, which 404s for
-    'projects'. Same MANAGE_PROJECTS gate and same ProjectForm as the
-    website register page; new records enter as Pending review.
+    'projects'. Same MANAGE_PROJECTS gate and same ProjectCreateForm
+    as the website register page (§43); new records enter as
+    Pending review.
     """
     permission_classes = AUTH
 
@@ -1810,17 +1811,13 @@ class ProjectCreateView(APIView):
     def post(self, request):
         require_cap(request.user, 'MANAGE_PROJECTS')
         from intelligence import projects as project_service
-        from intelligence.forms import ProjectForm
-        form = form_or_400(ProjectForm(request.data))
-        data = dict(form.cleaned_data)
-        linked = data.pop('linked_promises', None)
-        extra_lgas = data.pop('extra_lgas', None)
+        # §43: direct create validates through the slim
+        # ProjectCreateForm — the same seven fields as the website
+        # register page and the app project form.
+        from intelligence.forms import ProjectCreateForm
+        form = form_or_400(ProjectCreateForm(request.data))
         project = service_call(project_service.create_project,
-                               request.user, **data)
-        if linked is not None:
-            project.linked_promises.set(linked)
-        if extra_lgas is not None:
-            project.extra_lgas.set(extra_lgas)
+                               request.user, **dict(form.cleaned_data))
         return Response(project_manage_row(project),
                         status=status.HTTP_201_CREATED)
 
@@ -2083,8 +2080,8 @@ class PromiseDeskDetailView(APIView):
             data[key] = value
         form = form_or_400(PromiseForm(data, request.FILES or None, instance=promise))
         form.save()
-        # §41: the declared linked_projects field is synced here.
-        promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
+        # §43: the trimmed edit form no longer carries linked_projects;
+        # a details PATCH never touches the record's project links.
         log_audit(request.user, 'PROMISE_EDITED', 'promise', promise.pk, {})
         promise.refresh_from_db()
         return Response(promise_desk_row(promise))
@@ -2096,15 +2093,15 @@ class PromiseCreateView(APIView):
     @extend_schema(request=OpenApiTypes.OBJECT, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         require_story_cap(request.user, 'MANAGE_PROMISES')
-        from story_intelligence.forms import PromiseForm
+        # §43: create validates through the slim PromiseCreateForm —
+        # the same nine fields as the website record-a-promise page.
+        from story_intelligence.forms import PromiseCreateForm
         from story_intelligence.services import log_audit
-        form = form_or_400(PromiseForm(request.data, request.FILES or None))
+        form = form_or_400(PromiseCreateForm(request.data, request.FILES or None))
         promise = form.save(commit=False)
         promise.created_by = request.user
         promise.save()
         form.save_m2m()
-        # §41: the declared linked_projects field is synced here.
-        promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
         log_audit(request.user, 'PROMISE_CREATED', 'promise', promise.pk,
                   {'institution_id': promise.institution_id,
                    'status': promise.status})
@@ -2899,7 +2896,7 @@ class ProjectFromUnitView(APIView):
     proposal service (propose_from_unit — VERIFIED / APPROVED /
     PUBLISHED units only), the proposal prefill standing in for the
     web form's initial values under any fields the caller supplies,
-    the same ProjectForm, and the same create_project service call
+    the same ProjectCreateForm (§43), and the same create_project service call
     with the unit stored as the project's provenance link.
     """
     permission_classes = AUTH
@@ -2910,7 +2907,9 @@ class ProjectFromUnitView(APIView):
         if kind not in ('cluster', 'item'):
             raise NotFound('Unknown desk unit.')
         from intelligence import projects as project_service
-        from intelligence.forms import ProjectForm
+        # §43: from-unit registration validates through the same slim
+        # ProjectCreateForm as direct create.
+        from intelligence.forms import ProjectCreateForm
         from intelligence.views import _desk_unit_or_404
         unit = _desk_unit_or_404(kind, pk, request.user)
         initial = service_call(
@@ -2918,20 +2917,12 @@ class ProjectFromUnitView(APIView):
         data = dict(initial)
         for key, value in request.data.items():
             data[key] = value
-        form = form_or_400(ProjectForm(data, initial=initial))
+        form = form_or_400(ProjectCreateForm(data, initial=initial))
         links = ({'source_cluster': unit} if kind == 'cluster'
                  else {'source_publication': unit})
-        cleaned = dict(form.cleaned_data)
-        # §41: M2M fields cannot go through the service constructor.
-        linked = cleaned.pop('linked_promises', None)
-        extra_lgas = cleaned.pop('extra_lgas', None)
         project = service_call(
             project_service.create_project, request.user, **links,
-            **cleaned)
-        if linked is not None:
-            project.linked_promises.set(linked)
-        if extra_lgas is not None:
-            project.extra_lgas.set(extra_lgas)
+            **dict(form.cleaned_data))
         return Response(project_manage_row(project),
                         status=status.HTTP_201_CREATED)
 

@@ -2,6 +2,12 @@
 structure, the 11-status framework vocabulary (legacy codes preserved),
 Pending-review default + public gate, promise<->project linking that
 never auto-fulfils, geography never guessed, and duplicate prevention.
+
+§43 update: the entry forms were slimmed (PromiseCreateForm for
+recording, a trimmed PromiseForm for desk edits) and tracker entry
+moved off the Editorial Assistant page onto the Director of Media
+dashboard. Tests that pinned the old bloated forms or the old entry
+point were updated in place and marked §43.
 """
 from django.test import TestCase
 from django.urls import reverse
@@ -12,7 +18,9 @@ from editorial.tests.helpers import (
 from intelligence import projects as project_service
 from intelligence.models import Project
 from story_intelligence import services
-from story_intelligence.forms import PromiseForm, PromiseStatusForm
+from story_intelligence.forms import (
+    PromiseCreateForm, PromiseForm, PromiseStatusForm,
+)
 from story_intelligence.models import Institution, Promise
 from story_intelligence.services import PromiseError
 
@@ -51,23 +59,25 @@ def promise_data(institution, **overrides):
 
 
 class PromiseFormFrameworkTests(TestCase):
+    # §43: creation is tested through PromiseCreateForm (the slim
+    # nine-field form); the desk edit form keeps the same dedupe rule.
     def setUp(self):
         self.editor = media_director('s41_editor')
         self.institution = make_institution()
 
     def test_full_framework_form_is_valid(self):
-        form = PromiseForm(promise_data(self.institution))
+        form = PromiseCreateForm(promise_data(self.institution))
         self.assertTrue(form.is_valid(), form.errors)
 
     def test_required_fields(self):
         for missing in ('title', 'description', 'announced_on', 'institution'):
             data = promise_data(self.institution)
             data.pop(missing)
-            self.assertFalse(PromiseForm(data).is_valid(),
+            self.assertFalse(PromiseCreateForm(data).is_valid(),
                              f'{missing} should be required')
 
     def test_new_record_defaults_to_pending_review(self):
-        form = PromiseForm(promise_data(self.institution))
+        form = PromiseCreateForm(promise_data(self.institution))
         self.assertTrue(form.is_valid(), form.errors)
         promise = form.save(commit=False)
         promise.created_by = self.editor
@@ -76,22 +86,22 @@ class PromiseFormFrameworkTests(TestCase):
         self.assertEqual(promise.status, 'ANNOUNCED')
 
     def test_duplicate_blocked_same_official_text_and_date(self):
-        form = PromiseForm(promise_data(self.institution))
+        form = PromiseCreateForm(promise_data(self.institution))
         self.assertTrue(form.is_valid(), form.errors)
         form.save()
-        again = PromiseForm(promise_data(self.institution))
+        again = PromiseCreateForm(promise_data(self.institution))
         self.assertFalse(again.is_valid())
         self.assertIn('already recorded', str(again.non_field_errors()))
 
     def test_same_title_on_a_different_date_is_allowed(self):
-        form = PromiseForm(promise_data(self.institution))
+        form = PromiseCreateForm(promise_data(self.institution))
         self.assertTrue(form.is_valid(), form.errors)
         form.save()
         data = promise_data(self.institution, announced_on='2026-10-01')
-        self.assertTrue(PromiseForm(data).is_valid())
+        self.assertTrue(PromiseCreateForm(data).is_valid())
 
     def test_editing_the_same_record_does_not_trip_dedupe(self):
-        form = PromiseForm(promise_data(self.institution))
+        form = PromiseCreateForm(promise_data(self.institution))
         self.assertTrue(form.is_valid(), form.errors)
         promise = form.save()
         edit = PromiseForm(promise_data(self.institution), instance=promise)
@@ -148,12 +158,13 @@ class PromiseGeographyTests(TestCase):
         self.assertFalse(promise.location_needs_review)
 
     def test_statewide_scope_and_unknown_location_flag(self):
-        data = promise_data(make_institution(),
-                            geographical_scope='STATEWIDE',
-                            location_needs_review=True)
-        form = PromiseForm(data)
-        self.assertTrue(form.is_valid(), form.errors)
-        promise = form.save()
+        # §43: geographical_scope / location_needs_review left the
+        # entry forms (they stay on the model); the record still
+        # stores them exactly as set.
+        promise = Promise.objects.create(
+            institution=make_institution(), title='Statewide pledge',
+            description='x', announced_on='2026-09-15',
+            geographical_scope='STATEWIDE', location_needs_review=True)
         self.assertEqual(promise.geographical_scope, 'STATEWIDE')
         self.assertTrue(promise.location_needs_review)
 
@@ -229,11 +240,18 @@ class PromisePublicGateTests(TestCase):
         self.assertContains(response, 'The final 2 km are undone.')
 
     def test_editorial_index_links_the_promise_desk(self):
+        # §43: tracker entry moved OFF the Editorial Assistant page to
+        # the Director of Media dashboard — the card and its create
+        # link must no longer appear here.
         self.client.force_login(self.editor)
         response = self.client.get(reverse('editorial:index'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Promise Tracker')
-        self.assertContains(response, reverse('story_intelligence:promise_create'))
+        # (The base navigation keeps its public "Promise Tracker" link;
+        # what §43 removed is the desk card and its create link.)
+        self.assertNotContains(response, 'Manage Promise Tracker')
+        self.assertNotContains(response, 'Record a promise')
+        self.assertNotContains(
+            response, reverse('story_intelligence:promise_create'))
 
     def test_ordinary_member_sees_no_tracker_cards(self):
         member = general_member('s41_member')

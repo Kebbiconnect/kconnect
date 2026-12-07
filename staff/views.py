@@ -1046,6 +1046,12 @@ def media_director_dashboard(request):
     # Consistency Rounds C+D — community reports by status, aggregated
     # over the same report register this dashboard already lists.
     from core.dashboard_charts import bar_rows, count_by
+    # §43: the Trackers section — tracker entry lives on this
+    # dashboard, behind the same capability gates as the desks.
+    from intelligence.models import Project
+    from leadership.capabilities import capabilities_for
+    from story_intelligence.models import Promise
+    media_caps = capabilities_for(request.user)
     context = {
         'pending_campaigns': pending_campaigns,
         'pending_media': pending_media,
@@ -1057,6 +1063,12 @@ def media_director_dashboard(request):
         'report_status_bars': bar_rows(count_by(
             CommunityReport.objects.all(), 'status',
             CommunityReport.STATUS_CHOICES)),
+        'can_manage_promises': 'MANAGE_PROMISES' in media_caps,
+        'can_manage_projects': 'MANAGE_PROJECTS' in media_caps,
+        'promises_pending_review': Promise.objects.filter(
+            public_display='PENDING_REVIEW').count(),
+        'projects_pending_review': Project.objects.filter(
+            public_display='PENDING_REVIEW').count(),
     }
     
     return render(request, 'staff/dashboards/media_director.html', context)

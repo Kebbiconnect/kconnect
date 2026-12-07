@@ -20,6 +20,7 @@ class Campaign(models.Model):
         ('CULTURE', 'Culture'),
         ('TRADITIONAL', 'Traditional Institutions'),
         ('GOVERNANCE', 'Government & Governance'),
+        ('POLITICS', 'Politics'),
         ('EMERGENCY', 'Emergency'),
         ('CIVIC', 'Civic'),
         ('GENERAL', 'General'),

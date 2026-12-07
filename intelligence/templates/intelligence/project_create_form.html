@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Register Project · KPN Intelligence{% endblock %}
+{% block content %}
+<div class="kpn-page editorial-workspace intel">
+{% include 'intelligence/_intel_styles.html' %}
+
+<header class="intel-hero">
+<p class="intel-eyebrow">Project Intelligence</p>
+<h1 class="kpn-h1">Register a project</h1>
+{% if from_unit %}<p class="intel-hero-sub">Proposed from: {{ from_unit.title }}</p>{% endif %}
+</header>
+
+<div class="kpn-card kpn-card-body">
+<form method="post" class="editorial-form space-y-4">
+{% csrf_token %}
+{% if form.non_field_errors %}
+<div class="rounded-md border border-red-300 bg-red-50 text-red-800 text-sm px-3 py-2">{{ form.non_field_errors }}</div>
+{% endif %}
+
+{% for field in form %}{% include 'story_intelligence/_form_field.html' %}{% endfor %}
+
+<button class="kpn-btn kpn-btn-primary" type="submit">Register project</button>
+</form>
+</div>
+
+<p><a href="{% url 'intelligence:projects' %}">Project register</a></p>
+</div>
+{% endblock %}

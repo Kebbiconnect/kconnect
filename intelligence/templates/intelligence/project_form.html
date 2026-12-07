@@ -1,13 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}{% if project %}Edit Project{% else %}Register Project{% endif %} · KPN Intelligence{% endblock %}
+{% block title %}Edit Project · KPN Intelligence{% endblock %}
 {% block content %}
 <div class="kpn-page editorial-workspace intel">
 {% include 'intelligence/_intel_styles.html' %}
 
 <header class="intel-hero">
 <p class="intel-eyebrow">Project Intelligence</p>
-<h1 class="kpn-h1">{% if project %}Edit {{ project.project_code }}{% else %}Register a project{% endif %}</h1>
-{% if from_unit %}<p class="intel-hero-sub">Proposed from the verified desk unit “{{ from_unit.title }}”. The fields below are prefilled only from that unit’s own records — check and complete them before saving.</p>{% else %}<p class="intel-hero-sub">Fill only what a source documents. Contractor, contract amount and dates stay blank when no source states them — they are never estimated. A new project enters as <strong>Pending review</strong> and appears on the public tracker only after an editor approves it.</p>{% endif %}
+<h1 class="kpn-h1">Edit {{ project.project_code }}</h1>
 </header>
 
 <div class="kpn-card kpn-card-body">
@@ -17,96 +16,12 @@
 <div class="rounded-md border border-red-300 bg-red-50 text-red-800 text-sm px-3 py-2">{{ form.non_field_errors }}</div>
 {% endif %}
 
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">A. Project identity</legend>
-{% include 'story_intelligence/_form_field.html' with field=form.title %}
-{% include 'story_intelligence/_form_field.html' with field=form.summary %}
-{% include 'story_intelligence/_form_field.html' with field=form.description %}
-{% include 'story_intelligence/_form_field.html' with field=form.sector %}
-{% include 'story_intelligence/_form_field.html' with field=form.secondary_category %}
-{% include 'story_intelligence/_form_field.html' with field=form.category %}
-{% include 'story_intelligence/_form_field.html' with field=form.project_type %}
-</fieldset>
+{% for field in form %}{% include 'story_intelligence/_form_field.html' %}{% endfor %}
 
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">B. Institutional responsibility</legend>
-{% include 'story_intelligence/_form_field.html' with field=form.institution %}
-{% include 'story_intelligence/_form_field.html' with field=form.sponsor %}
-{% include 'story_intelligence/_form_field.html' with field=form.funding_source %}
-{% include 'story_intelligence/_form_field.html' with field=form.contractor_name %}
-{% include 'story_intelligence/_form_field.html' with field=form.delivery_partner %}
-{% include 'story_intelligence/_form_field.html' with field=form.beneficiaries %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">C. Project financial information</legend>
-<p class="text-sm text-gray-500 dark:text-gray-400">Never treat a budget allocation as proof that money has been released, a contract award as proof that construction has commenced, or a reported expenditure as proof of physical delivery.</p>
-{% include 'story_intelligence/_form_field.html' with field=form.approved_budget %}
-{% include 'story_intelligence/_form_field.html' with field=form.contract_amount %}
-{% include 'story_intelligence/_form_field.html' with field=form.funding_allocation %}
-{% include 'story_intelligence/_form_field.html' with field=form.funding_released %}
-{% include 'story_intelligence/_form_field.html' with field=form.expenditure_recorded %}
-{% include 'story_intelligence/_form_field.html' with field=form.financial_source %}
-{% include 'story_intelligence/_form_field.html' with field=form.financial_verification_status %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">D. Project timeline</legend>
-<p class="text-sm text-gray-500 dark:text-gray-400">Do not invent project timelines — fill a date only when a source documents it.</p>
-{% include 'story_intelligence/_form_field.html' with field=form.announcement_date %}
-{% include 'story_intelligence/_form_field.html' with field=form.approval_date %}
-{% include 'story_intelligence/_form_field.html' with field=form.award_date %}
-{% include 'story_intelligence/_form_field.html' with field=form.commencement_date %}
-{% include 'story_intelligence/_form_field.html' with field=form.expected_completion_date %}
-{% include 'story_intelligence/_form_field.html' with field=form.actual_completion_date %}
-{% include 'story_intelligence/_form_field.html' with field=form.last_monitoring_date %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">E. Implementation and progress</legend>
-{% include 'story_intelligence/_form_field.html' with field=form.initial_scope %}
-{% include 'story_intelligence/_form_field.html' with field=form.physical_progress %}
-{% include 'story_intelligence/_form_field.html' with field=form.financial_progress %}
-{% include 'story_intelligence/_form_field.html' with field=form.completed_components %}
-{% include 'story_intelligence/_form_field.html' with field=form.outstanding_components %}
-{% include 'story_intelligence/_form_field.html' with field=form.implementation_challenges %}
-{% include 'story_intelligence/_form_field.html' with field=form.quality_observations %}
-{% include 'story_intelligence/_form_field.html' with field=form.beneficiary_feedback %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">F. Evidence and verification</legend>
-{% include 'story_intelligence/_form_field.html' with field=form.source_url %}
-{% include 'story_intelligence/_form_field.html' with field=form.verification_method %}
-{% include 'story_intelligence/_form_field.html' with field=form.verification_limitations %}
-{% include 'story_intelligence/_form_field.html' with field=form.reviewer %}
-{% include 'story_intelligence/_form_field.html' with field=form.last_verification_date %}
-{% include 'story_intelligence/_form_field.html' with field=form.public_display %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">Geography</legend>
-<p class="text-sm text-gray-500 dark:text-gray-400">Never guess a location. Record only confirmed places; tick “location needs review” when the exact place is unknown.</p>
-{% include 'story_intelligence/_form_field.html' with field=form.lga %}
-{% include 'story_intelligence/_form_field.html' with field=form.ward %}
-{% include 'story_intelligence/_form_field.html' with field=form.district %}
-{% include 'story_intelligence/_form_field.html' with field=form.community %}
-{% include 'story_intelligence/_form_field.html' with field=form.geographical_scope %}
-{% include 'story_intelligence/_form_field.html' with field=form.extra_lgas %}
-{% include 'story_intelligence/_form_field.html' with field=form.location_needs_review %}
-</fieldset>
-
-<fieldset class="space-y-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
-<legend class="text-sm font-bold px-1">Linked records</legend>
-<p class="text-sm text-gray-500 dark:text-gray-400">Linking a promise never changes that promise’s status. Fulfilment is assessed separately by an editor.</p>
-{% include 'story_intelligence/_form_field.html' with field=form.linked_promises %}
-{% include 'story_intelligence/_form_field.html' with field=form.assigned_officer %}
-</fieldset>
-
-<button class="kpn-btn kpn-btn-primary" type="submit">{% if project %}Save changes{% else %}Register project{% endif %}</button>
+<button class="kpn-btn kpn-btn-primary" type="submit">Save changes</button>
 </form>
 </div>
 
-<p>{% if project %}<a href="{% url 'intelligence:project_detail' project.pk %}">Back to project</a> · {% endif %}<a href="{% url 'intelligence:projects' %}">Project register</a></p>
+<p><a href="{% url 'intelligence:project_detail' project.pk %}">Back to project</a> · <a href="{% url 'intelligence:projects' %}">Project register</a></p>
 </div>
 {% endblock %}
