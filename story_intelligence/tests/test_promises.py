@@ -31,6 +31,8 @@ def make_promise(editor, **kw):
         'announced_by': 'The Governor',
         'announced_on': '2026-09-15',
         'created_by': editor,
+        # §41: fixtures represent records that were already public.
+        'public_display': 'APPROVED',
     }
     defaults.update(kw)
     return Promise.objects.create(**defaults)

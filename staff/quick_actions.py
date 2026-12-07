@@ -73,6 +73,11 @@ def actions_for(user):
     add('newsroom', 'Newsroom', 'newspaper', 'campaigns:newsroom')
     add('calendar', 'Event calendar', 'calendar', 'events:event_calendar')
     add('rankings', 'Network rankings', 'trophy', 'core:network_rankings')
+    # §40: Member Voice Tasks — every verified member gets My Tasks;
+    # the overview follows the tier scope, task creation the Media Director.
+    add('my_tasks', 'My Tasks', 'tasks', 'staff:voice_tasks')
+    add('task_overview', 'Task overview', 'clipboard-check', 'staff:voice_task_overview', user.role in {'WARD','LGA','ZONAL'} or title in {'President','Director of Monitoring & Compliance'})
+    add('create_task', 'Create task', 'bullhorn', 'editorial:task_new', title == 'Director of Media & Communications')
     priority = {
         'President': ['applications','reports','announcements','members'],
         'Director of Media & Communications': ['my_articles','editorial','articles','announcements'],

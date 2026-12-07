@@ -37,6 +37,48 @@
         {% if promise.source_url %}<div><dt>Announcement Source</dt><dd><a href="{{ promise.source_url }}" target="_blank" rel="noopener noreferrer" class="text-kpn-blue hover:underline">{{ promise.source_name|default:"View source" }}</a></dd></div>{% endif %}
       </dl>
 
+      {% if promise.expected_outcome %}
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Expected outcome</h2>
+        <div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{{ promise.expected_outcome|linebreaks }}</div>
+      </div>
+      {% endif %}
+
+      {% if linked_projects %}
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Linked projects</h2>
+        <ul class="space-y-2">
+          {% for project in linked_projects %}
+          <li><a href="{% url 'projects:detail' project.pk %}" class="text-kpn-blue hover:underline font-medium">{{ project.title }}</a>
+          <span class="text-xs text-gray-500">({{ project.project_code }} · {{ project.get_status_display }})</span></li>
+          {% endfor %}
+        </ul>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">A linked project does not by itself mean this promise has been fulfilled — fulfilment is assessed separately by KPN editors.</p>
+      </div>
+      {% endif %}
+
+      {% if promise.outstanding_issues %}
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">What remains outstanding</h2>
+        <div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{{ promise.outstanding_issues|linebreaks }}</div>
+      </div>
+      {% endif %}
+
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Last reviewed</h2>
+        <p class="text-sm text-gray-700 dark:text-gray-300">{% if promise.last_reviewed %}{{ promise.last_reviewed|date:"F j, Y" }}{% else %}Not yet reviewed{% endif %}{% if promise.reviewer %} · Reviewed by {{ promise.reviewer.get_full_name|default:promise.reviewer.username }}{% endif %}</p>
+      </div>
+
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">KPN Editorial Note</h2>
+        {% if promise.verification_note %}
+        <div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{{ promise.verification_note|linebreaks }}</div>
+        {% else %}
+        <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">KPN has recorded this commitment from the source above. What has been delivered has not yet been independently verified by KPN.</p>
+        {% endif %}
+        {% if promise.get_editorial_confidence_display %}<p class="text-sm text-gray-700 dark:text-gray-300 mt-2">Editorial confidence: <strong>{{ promise.get_editorial_confidence_display }}</strong></p>{% endif %}
+        {% if promise.next_verification_action %}<p class="text-sm text-gray-700 dark:text-gray-300 mt-2">What KPN still needs to establish: {{ promise.next_verification_action }}</p>{% endif %}
+      </div>
       {% if stories %}
       <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
         <h2 class="pt-section-title">Related KPN stories</h2>

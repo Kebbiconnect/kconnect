@@ -698,6 +698,126 @@ class Patron(models.Model):
     
     class Meta:
         ordering = ['patron_type', 'order', 'full_name']
-        
+
     def __str__(self):
         return self.full_name
+
+
+class VoiceTask(models.Model):
+    """A Member Voice Task (§40, owner 6 Dec 2026).
+
+    Created only by the Director of Media & Communications, by hand,
+    from a post already published on the KPN Facebook Page. No post
+    ever becomes a task automatically. The actions a task requires are
+    chosen by the creator at creation time: one action by default
+    (Share alone or Comment alone), or two (Share + Comment, or
+    Share + Like). A completed task earns exactly 1 point, whichever
+    actions it carries.
+    """
+    ACTION_SHARE = 'SHARE'
+    ACTION_COMMENT = 'COMMENT'
+    ACTION_LIKE = 'LIKE'
+    ACTION_CHOICES = [
+        (ACTION_SHARE, 'Share'),
+        (ACTION_COMMENT, 'Comment'),
+        (ACTION_LIKE, 'Like'),
+    ]
+    ACTION_KEYS = (ACTION_SHARE, ACTION_COMMENT, ACTION_LIKE)
+
+    title = models.CharField(max_length=300)
+    post_url = models.URLField(max_length=1000,
+                               help_text='Link to the Facebook post this task carries.')
+    actions = models.JSONField(default=list,
+                               help_text='Required actions chosen at creation: '
+                                         'one or two of SHARE, COMMENT, LIKE.')
+    closes_at = models.DateTimeField()
+    created_by = models.ForeignKey(
+        'staff.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='voice_tasks_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        super().clean()
+        from django.core.exceptions import ValidationError
+        actions = self.actions or []
+        if not isinstance(actions, list) or not actions:
+            raise ValidationError({'actions': 'Choose at least one action.'})
+        unknown = [a for a in actions if a not in self.ACTION_KEYS]
+        if unknown:
+            raise ValidationError({'actions': 'Unknown action selected.'})
+        if len(set(actions)) != len(actions):
+            raise ValidationError({'actions': 'Each action can be chosen only once.'})
+        if len(actions) > 2:
+            raise ValidationError({'actions': 'A task carries one action, or two at most.'})
+        self.actions = [a for a in self.ACTION_KEYS if a in actions]
+
+    @property
+    def is_open(self):
+        return timezone.now() < self.closes_at
+
+    def action_labels(self):
+        labels = dict(self.ACTION_CHOICES)
+        return [labels[a] for a in (self.actions or []) if a in labels]
+
+
+class VoiceCompletion(models.Model):
+    """One member's completion of one VoiceTask (§40).
+
+    A completion is recorded when the member taps "I have done it".
+    Leaders may invalidate a completion (spam or copy-paste work):
+    the row is kept, ``is_valid`` is set False, and the point is
+    removed because points are always computed from valid
+    completions only.
+    """
+    task = models.ForeignKey(VoiceTask, on_delete=models.CASCADE,
+                             related_name='completions')
+    user = models.ForeignKey('staff.User', on_delete=models.CASCADE,
+                             related_name='voice_completions')
+    completed_at = models.DateTimeField(auto_now_add=True)
+    is_valid = models.BooleanField(default=True)
+    invalidated_by = models.ForeignKey(
+        'staff.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='voice_completions_invalidated')
+    invalidated_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['completed_at']
+        constraints = [
+            models.UniqueConstraint(fields=['task', 'user'],
+                                    name='unique_voice_completion_per_member'),
+        ]
+
+    def __str__(self):
+        return f'{self.user} — {self.task}'
+
+
+class VoiceTaskReminder(models.Model):
+    """Record that one reminder stage was sent to one member for one
+    task (§40). The reminder command writes one row per (task, member,
+    stage); the unique constraint makes repeat runs idempotent."""
+    STAGE_HALFWAY = 1
+    STAGE_LAST_DAY = 2
+    STAGE_CHOICES = [(STAGE_HALFWAY, 'Halfway'), (STAGE_LAST_DAY, 'Last day')]
+
+    task = models.ForeignKey(VoiceTask, on_delete=models.CASCADE,
+                             related_name='reminders')
+    user = models.ForeignKey('staff.User', on_delete=models.CASCADE,
+                             related_name='voice_task_reminders')
+    stage = models.PositiveSmallIntegerField(choices=STAGE_CHOICES)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sent_at']
+        constraints = [
+            models.UniqueConstraint(fields=['task', 'user', 'stage'],
+                                    name='unique_voice_reminder_per_member_stage'),
+        ]
+
+    def __str__(self):
+        return f'Reminder {self.stage} — {self.user} — {self.task}'

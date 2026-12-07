@@ -184,7 +184,9 @@ class ReporterPrivacyTests(RadarTestBase):
         promise = Promise.objects.create(
             institution=institution, title='Rebuild the bridge',
             description='Rebuild it.', announced_on='2026-09-01',
-            status='IN_PROGRESS', created_by=self.editor)
+            status='IN_PROGRESS', created_by=self.editor,
+            # §41: fixture represents a record that was already public.
+            public_display='APPROVED')
         promise.stories.add(self.article)
         for url in (reverse('promises:list'),
                     reverse('promises:detail', args=[promise.pk])):

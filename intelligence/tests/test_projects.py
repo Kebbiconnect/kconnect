@@ -48,7 +48,11 @@ class ProjectFixture(TestCase):
         fields.setdefault('title', 'Reconstruction of Jega Township Roads')
         fields.setdefault('lga', self.jega)
         fields.setdefault('institution', self.institution)
-        return project_service.create_project(actor or self.director, **fields)
+        project = project_service.create_project(actor or self.director, **fields)
+        # §41: fixtures represent records that were already public.
+        project.public_display = 'APPROVED'
+        project.save(update_fields=['public_display'])
+        return project
 
 
 class ProjectRegistrationTests(ProjectFixture):

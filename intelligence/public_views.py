@@ -18,16 +18,18 @@ from .models import PROJECT_CATEGORIES, PROJECT_STATUSES, Project
 
 
 def _project_stats():
-    base = Project.objects.all()
+    # §41: public statistics count Approved records only; framework
+    # statuses count alongside their legacy equivalents.
+    base = Project.objects.filter(public_display='APPROVED')
     return {
         'total': base.count(),
-        'in_progress': base.filter(status='IN_PROGRESS').count(),
+        'in_progress': base.filter(status__in=['IN_PROGRESS', 'IN_PROGRESS_VERIFIED']).count(),
         'delayed_stalled': base.filter(
             status__in=['DELAYED', 'SUSPENDED']).count(),
         'reported_abandoned': base.filter(
             status='REPORTED_ABANDONED').count(),
         'verified_abandoned': base.filter(
-            status='VERIFIED_ABANDONED').count(),
+            status__in=['VERIFIED_ABANDONED', 'ABANDONED']).count(),
         'completed_verified': base.filter(
             status='COMPLETED_VERIFIED').count(),
     }
@@ -56,7 +58,11 @@ def project_list(request):
             if not model.objects.filter(pk=params[key]).exists():
                 params[key] = ''
 
+    # §41: the public tracker shows Approved records only. New records
+    # enter as Pending review (Part IX) and appear here only after an
+    # editor approves them.
     projects = (Project.objects
+                .filter(public_display='APPROVED')
                 .select_related('institution', 'lga', 'ward', 'district',
                                 'community')
                 .annotate(last_milestone_date=Max('milestones__date')))
@@ -116,7 +122,7 @@ def project_list(request):
 
 def project_detail(request, project_id):
     project = get_object_or_404(
-        Project.objects.select_related('institution', 'lga', 'ward',
+        Project.objects.filter(public_display='APPROVED').select_related('institution', 'lga', 'ward',
                                        'district', 'community'),
         pk=project_id)
     context = {
@@ -126,5 +132,6 @@ def project_detail(request, project_id):
         # private evidence does not reach the template at all.
         'evidence': project.evidence.filter(is_public=True),
         'stories': project.stories.filter(status='PUBLISHED'),
+        'linked_promises': project.linked_promises.filter(public_display='APPROVED'),
     }
     return render(request, 'intelligence/project_detail.html', context)

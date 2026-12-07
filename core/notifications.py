@@ -1,6 +1,32 @@
-"""Shared in-app and Android push notification service."""
+"""Shared in-app and Android push notification service.
+
+§40 (owner, 6 Dec 2026): the notification allow-list is enforced
+here, at the one central door every notification passes through.
+Only the events in ``ALLOWED_EVENTS`` may notify — in-app and push
+alike; anything else is dropped silently (no row, no push). Allowed:
+task available + the two task reminders, member applications for
+responsible roles and their approval/decision, announcements,
+meetings and events created, and the report-flow notifications to
+the receiving officers. Newsroom, Opportunities and Community Voice
+publish notifications are OFF, as is everything else not listed.
+"""
 from core.models import Notification
 from django.db import transaction
+
+ALLOWED_EVENTS = frozenset({
+    'TASK_AVAILABLE',
+    'TASK_REMINDER',
+    'MEMBER_APPLIED',
+    'MEMBER_APPROVED',
+    'ANNOUNCEMENT',
+    'NEW_EVENT',
+    'REPORT_SUBMITTED',
+    'REPORT_REVIEWED',
+})
+
+
+def event_allowed(event):
+    return event in ALLOWED_EVENTS
 
 def _push(notification):
     try:
@@ -17,12 +43,16 @@ def _push(notification):
         logging.getLogger(__name__).exception('Notification push dispatch failed')
 
 def notify(user, notif_type='INFO', title='', message='', link='', event='INFO', target_type='', target_id=None, push=True):
+    if not event_allowed(event):
+        return None
     notification=Notification.objects.create(user=user,notif_type=notif_type,event=event,target_type=target_type,
         target_id=target_id,title=title,message=message,link=link)
     if push:transaction.on_commit(lambda: _push(notification))
     return notification
 
 def notify_many(users, notif_type='INFO', title='', message='', link='', event='INFO', target_type='', target_id=None, push=True):
+    if not event_allowed(event):
+        return []
     notifications=Notification.objects.bulk_create([Notification(user=u,notif_type=notif_type,event=event,
         target_type=target_type,target_id=target_id,title=title,message=message,link=link) for u in users])
     if push:

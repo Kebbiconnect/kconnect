@@ -151,6 +151,41 @@ def ict_admin_console(request):
     return render(request, 'core/ict_admin.html', context)
 
 
+@login_required
+def ict_task_performance(request):
+    """Member Voice Task performance (§40): per-LGA totals, one LGA's
+    members, and member search — all computed by the voice-task
+    service. Same gate as the ICT Admin console."""
+    if not can_access_ict_admin(request.user):
+        messages.error(
+            request, 'You do not have permission to access this page.')
+        return redirect('staff:dashboard')
+    from core.services import voice_tasks as voice_task_service
+    from leadership.models import LGA
+
+    search = request.GET.get('q', '').strip()
+    selected_lga = None
+    member_rows = None
+    member_heading = None
+    lga_param = request.GET.get('lga', '')
+    if lga_param.isdigit():
+        selected_lga = LGA.objects.filter(pk=int(lga_param)).first()
+        if selected_lga is not None:
+            member_rows = voice_task_service.member_performance(
+                lga_id=selected_lga.pk)
+            member_heading = selected_lga.name
+    elif search:
+        member_rows = voice_task_service.member_performance(search=search)
+        member_heading = f'Search: {search}'
+    return render(request, 'core/ict_task_performance.html', {
+        'lga_rows': voice_task_service.lga_performance(),
+        'selected_lga': selected_lga,
+        'member_rows': member_rows,
+        'member_heading': member_heading,
+        'search': search,
+    })
+
+
 def _change_history():
     return (IctAdminChange.objects
             .select_related('previous_holder', 'new_holder', 'changed_by')

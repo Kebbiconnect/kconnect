@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}New task · KPN{% endblock %}
+{% block content %}
+<div class="kpn-page editorial-workspace">
+<a href="{% url 'editorial:task_list' %}">← Member Voice Tasks</a>
+<h1 class="kpn-h1">New task</h1>
+<div class="kpn-card kpn-card-body">
+<form method="post" class="editorial-form">{% csrf_token %}
+{% if form.non_field_errors %}<div class="kpn-notice">{{ form.non_field_errors }}</div>{% endif %}
+<p>{{ form.title.label_tag }} {{ form.title }}{{ form.title.errors }}</p>
+<p>{{ form.post_url.label_tag }} {{ form.post_url }}{{ form.post_url.errors }}</p>
+<p>{{ form.closes_at.label_tag }} {{ form.closes_at }}{{ form.closes_at.errors }}</p>
+<fieldset>
+<legend>Actions</legend>
+<label>{{ form.action_share }} Share</label>
+<label>{{ form.action_comment }} Comment</label>
+<label>{{ form.action_like }} Like</label>
+</fieldset>
+<button class="kpn-btn kpn-btn-primary">Create task</button>
+</form>
+</div>
+</div>
+{% endblock %}

@@ -104,6 +104,8 @@ class PromiseApiTests(SeededCase):
             announced_by='Governor', announced_on=date(2026, 1, 10),
             source_name='State broadcast', deadline=date(2027, 1, 10),
             status='IN_PROGRESS', sector='INFRASTRUCTURE',
+            # §41: fixture represents a record that was already public.
+            public_display='APPROVED',
             lga=self.lga, zone=self.zone)
         self.promise.stories.add(self.story, self.draft)
         PromiseUpdate.objects.create(
@@ -145,7 +147,9 @@ class PromiseApiTests(SeededCase):
         other = Promise.objects.create(
             institution=self.institution, title='School feeding pledge',
             description='Feed pupils.', announced_on=date(2026, 2, 1),
-            status='ANNOUNCED', sector='EDUCATION')
+            status='ANNOUNCED', sector='EDUCATION',
+            # §41: fixture represents a record that was already public.
+            public_display='APPROVED')
         by_sector = self.client.get(API + 'promises/', {'sector': 'EDUCATION'})
         self.assertEqual([r['id'] for r in by_sector.data['results']],
                          [other.pk])
@@ -177,6 +181,8 @@ class ProjectApiTests(SeededCase):
             title='Jega water scheme rehabilitation',
             description='Rehabilitate the water scheme.',
             sector='WATER', category='WATER', institution=self.institution,
+            # §41: fixture represents a record that was already public.
+            public_display='APPROVED',
             lga=self.lga, status='REPORTED_ABANDONED')
         ProjectMilestone.objects.create(
             project=self.project, date=date(2026, 5, 1),
@@ -448,6 +454,8 @@ class LgaNewsApiTests(SeededCase):
         Promise.objects.create(
             institution=self.institution, title='Jega pledge',
             description='A pledge.', announced_on=date(2026, 3, 1),
+            # §41: fixture represents a record that was already public.
+            public_display='APPROVED',
             lga=self.lga)
 
     def test_index_counts(self):

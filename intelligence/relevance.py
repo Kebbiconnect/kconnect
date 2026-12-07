@@ -257,10 +257,13 @@ def process_pending(limit=200, deadline=None):
     processing stops cleanly when it passes so the collection cycle
     keeps its time budget.
 
-    Phase 5: each successfully processed item also passes through the
-    promise-candidate detector, in its own isolation boundary — a
-    detector failure never marks the item failed and never stops the
-    batch (detection is a lead generator, not a gate).
+    §41 follow-up (owner ruling, 6 Dec 2026): Promise Tracker and
+    Project Tracker discovery and entry are 100% manual — the owner
+    and his team find and enter every record themselves. The Phase 5
+    promise-candidate detector therefore NO LONGER runs here: this
+    step creates no PromiseCandidate, Promise or Project records.
+    The ``promise_candidates`` stat is kept (always 0) only because
+    the process_intelligence command prints it.
     """
     stats = {'processed': 0, 'failed': 0, 'clusters': 0,
              'promise_candidates': 0}
@@ -280,12 +283,6 @@ def process_pending(limit=200, deadline=None):
         except Exception:  # one bad item must never stop the batch
             stats['failed'] += 1
             continue
-        try:
-            from . import promise_detection
-            stats['promise_candidates'] += len(
-                promise_detection.detect_for_publication(pub))
-        except Exception:  # detection must never stop processing
-            pass
         try:
             # Phase 6 alert rule: a Confirmed item in a sensitive
             # category alerts the security-desk holders (once per

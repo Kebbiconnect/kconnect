@@ -32,7 +32,8 @@ from .forms import (
     AlertRuleForm, ArticleLocationForm, CandidateConfirmForm, CommunityForm,
     DistrictForm, FieldReportForm, GeoAliasForm, IncidentClaimForm,
     IncidentStatusForm, IntelligenceSourceForm, ProjectEvidenceForm,
-    ProjectForm, ProjectMilestoneForm, ProjectStatusForm, RedactForm,
+    ProjectForm, ProjectMilestoneForm, ProjectPromiseLinkForm,
+    ProjectStatusForm, RedactForm,
     SecurityIncidentForm,
 )
 from .models import (
@@ -821,10 +822,18 @@ def project_new(request):
     _require(request.user, 'MANAGE_PROJECTS')
     form = ProjectForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
+        data = dict(form.cleaned_data)
+        # §41: M2M fields cannot go through the service constructor.
+        linked = data.pop('linked_promises', None)
+        extra_lgas = data.pop('extra_lgas', None)
         project = project_service.create_project(
-            request.user, **form.cleaned_data)
+            request.user, **data)
+        if linked is not None:
+            project.linked_promises.set(linked)
+        if extra_lgas is not None:
+            project.extra_lgas.set(extra_lgas)
         messages.success(
-            request, f'Project registered as {project.project_code}.')
+            request, f'Project registered as {project.project_code}. It is Pending review until an editor approves it.')
         return redirect('intelligence:project_detail', pk=project.pk)
     return render(request, 'intelligence/project_form.html', {
         'form': form, 'project': None, 'from_unit': None})
@@ -849,10 +858,18 @@ def project_from_unit(request, kind, pk):
     if request.method == 'POST' and form.is_valid():
         links = ({'source_cluster': unit} if kind == 'cluster'
                  else {'source_publication': unit})
+        data = dict(form.cleaned_data)
+        # §41: M2M fields cannot go through the service constructor.
+        linked = data.pop('linked_promises', None)
+        extra_lgas = data.pop('extra_lgas', None)
         project = project_service.create_project(
-            request.user, **links, **form.cleaned_data)
+            request.user, **links, **data)
+        if linked is not None:
+            project.linked_promises.set(linked)
+        if extra_lgas is not None:
+            project.extra_lgas.set(extra_lgas)
         messages.success(
-            request, f'Project registered as {project.project_code}.')
+            request, f'Project registered as {project.project_code}. It is Pending review until an editor approves it.')
         return redirect('intelligence:project_detail', pk=project.pk)
     return render(request, 'intelligence/project_form.html', {
         'form': form, 'project': None, 'from_unit': unit,
@@ -871,6 +888,8 @@ def project_detail(request, pk):
         'project': project,
         'milestones': project.milestones.select_related('recorded_by'),
         'evidence': project.evidence.select_related('captured_by'),
+        'promise_links': project.promise_links.select_related('promise', 'assessed_by'),
+        'link_form': ProjectPromiseLinkForm(),
         'status_form': ProjectStatusForm(initial={'status': project.status}),
         'milestone_form': ProjectMilestoneForm(
             initial={'date': timezone.localdate()}),
@@ -878,6 +897,41 @@ def project_detail(request, pk):
         'can_verify_projects': _can(request.user, 'VERIFY_PROJECTS'),
         'qualifying_evidence': project_service.qualifying_evidence(project),
     })
+
+
+@login_required
+@require_POST
+def project_link_promise(request, pk):
+    """§41 Part X: link a promise to this project from the desk, with
+    an editorial fulfilment assessment. Linking never changes the
+    promise's status."""
+    from story_intelligence.models import Promise
+    _require(request.user, 'MANAGE_PROJECTS')
+    project = get_object_or_404(Project, pk=pk)
+    form = ProjectPromiseLinkForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, 'Choose a promise and an assessment.')
+        return redirect('intelligence:project_detail', pk=pk)
+    promise = form.cleaned_data['promise']
+    project_service.link_promise_to_project(
+        project, promise, request.user,
+        assessment=form.cleaned_data['fulfilment_assessment'],
+        note=form.cleaned_data.get('assessment_note', ''))
+    messages.success(request, f'Linked promise “{promise.title}”. Linking does not change the promise’s status.')
+    return redirect('intelligence:project_detail', pk=pk)
+
+
+@login_required
+@require_POST
+def project_unlink_promise(request, pk, promise_id):
+    """§41 Part X: remove a promise link. Removes only the link row."""
+    from story_intelligence.models import Promise
+    _require(request.user, 'MANAGE_PROJECTS')
+    project = get_object_or_404(Project, pk=pk)
+    promise = get_object_or_404(Promise, pk=promise_id)
+    project_service.unlink_promise_from_project(project, promise, request.user)
+    messages.success(request, 'Promise unlinked. Neither record was changed.')
+    return redirect('intelligence:project_detail', pk=pk)
 
 
 @login_required

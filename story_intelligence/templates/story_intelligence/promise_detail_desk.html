@@ -58,9 +58,19 @@
           <img src="{{ promise.image.url }}" alt="{{ promise.title }}" class="rounded-lg border border-gray-200 dark:border-gray-700" style="max-width:320px; width:100%; height:auto;">
         </div>
         {% endif %}
-        {{ form.as_p }}
+        {% include 'story_intelligence/_promise_form_fields.html' %}
         <button type="submit" class="px-5 py-2.5 bg-kpn-green text-white rounded-lg font-semibold hover:bg-green-700 transition">Save details</button>
       </form>
+    </section>
+
+    <section class="kpn-card p-6">
+      <h2 class="kpn-h4 text-gray-900 dark:text-white mb-1">Linked projects</h2>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">A linked project does not by itself mean this promise has been fulfilled — fulfilment is an editorial assessment recorded on the link. Manage links from the project register or the edit form above.</p>
+      {% for link in promise_links %}
+      <p class="text-sm text-gray-700 dark:text-gray-300 py-1"><a href="{% url 'intelligence:project_detail' link.project.pk %}" class="font-semibold hover:text-kpn-green">{{ link.project.title }}</a> <span class="text-xs text-gray-500">({{ link.project.project_code }} · {{ link.project.get_status_display }} · {{ link.project.get_public_display_display }})</span><br><span class="text-xs text-gray-500">Assessment: {{ link.get_fulfilment_assessment_display }}{% if link.assessment_note %} — {{ link.assessment_note }}{% endif %}</span></p>
+      {% empty %}
+      <p class="text-sm text-gray-500">No projects linked yet.</p>
+      {% endfor %}
     </section>
 
     <section class="kpn-card p-6">

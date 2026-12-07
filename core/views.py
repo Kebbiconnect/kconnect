@@ -805,7 +805,11 @@ def _send_report_notification(report, notification_type):
                     notif_type='INFO',
                     title='New Report Submitted',
                     message=f"{report.submitted_by.get_full_name()} submitted a {report.get_report_type_display()}.",
-                    link=f'/review-report/{report.id}/'
+                    link=f'/review-report/{report.id}/',
+                    # §40: explicit report-flow event so the notification
+                    # allow-list keeps the report workflow notifying.
+                    event='REPORT_SUBMITTED',
+                    target_type='report', target_id=report.id
                 )
                 
                 # Email notification
@@ -847,7 +851,10 @@ KPN Management System
                     notif_type=n_type,
                     title=f'Report {status_text}',
                     message=f"Your report '{report.title}' was reviewed by {report.reviewed_by.get_full_name() if report.reviewed_by else 'a supervisor'}.",
-                    link='#'
+                    link='#',
+                    # §40: explicit report-flow event (see above).
+                    event='REPORT_REVIEWED',
+                    target_type='report', target_id=report.id
                 )
                 
                 # Email notification
@@ -1092,7 +1099,7 @@ def community_voice(request):
              for p in posts]
     feed.sort(key=lambda row: row['published_at'], reverse=True)
     crumbs = [
-        ('Civic Engagement & Advocacy', reverse('core:civic')),
+        ('Community', reverse('core:community')),
         ('Community Voice', None),
     ]
     return render(request, 'core/community_voice.html',

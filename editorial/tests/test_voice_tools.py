@@ -62,7 +62,7 @@ class VoiceToolFlowTests(TestCase):
         payload.update(overrides)
         return payload
 
-    def test_create_publishes_post_with_card_and_notifies(self):
+    def test_create_publishes_post_with_card_and_sends_no_notification(self):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(reverse('editorial:voice_new'),
                                         self._create_payload())
@@ -77,8 +77,9 @@ class VoiceToolFlowTests(TestCase):
         self.assertTrue(post.card_image.name.endswith('.png'))
         with post.card_image.open('rb') as handle:
             self.assertEqual(handle.read(8), b'\x89PNG\r\n\x1a\n')
-        # Published content notifies members on every path (§31 Fix 1).
-        self.assertTrue(Notification.objects.filter(
+        # §40: NEW_VOICE is off under the notification allow-list
+        # (supersedes §31 Fix 1) — publishing sends no notification.
+        self.assertFalse(Notification.objects.filter(
             user=self.member, event='NEW_VOICE', target_id=post.pk).exists())
 
     def test_edit_updates_record_and_regenerate_replaces_card(self):

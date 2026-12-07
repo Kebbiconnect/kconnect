@@ -232,7 +232,9 @@ class A11PaginationAndBadFilterTests(TestCase):
 
     def test_project_register_page_two(self):
         for i in range(13):
-            Project.objects.create(title=f'Project {i}', project_code=f'KPN-PRJ-{i:03d}')
+            # §41: public list shows Approved records only.
+            Project.objects.create(title=f'Project {i}', project_code=f'KPN-PRJ-{i:03d}',
+                                   public_display='APPROVED')
         r = self.client.get(reverse('projects:list') + '?page=2')
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Page 2 of 2')

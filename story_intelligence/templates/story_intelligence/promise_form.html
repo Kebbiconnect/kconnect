@@ -9,7 +9,9 @@
       <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">
         Record the promise exactly as it was announced, with the source. Leave the promised
         completion date blank if the institution did not announce one — never estimate it.
-        The promise starts with status <strong>Announced</strong>.
+        The promise starts with status <strong>Announced</strong> and display
+        <strong>Pending review</strong>: it appears on the public tracker only after an
+        editor approves it.
       </p>
       <form method="POST" enctype="multipart/form-data" class="space-y-4">
         {% csrf_token %}
@@ -19,7 +21,8 @@
           <img src="{{ form.instance.image.url }}" alt="{{ form.instance.title }}" class="rounded-lg border border-gray-200 dark:border-gray-700" style="max-width:320px; width:100%; height:auto;">
         </div>
         {% endif %}
-        {{ form.as_p }}
+        {% include 'story_intelligence/_promise_form_fields.html' %}
+
         <button type="submit" class="px-5 py-2.5 bg-kpn-green text-white rounded-lg font-semibold hover:bg-green-700 transition">Record promise</button>
         <a href="{% url 'story_intelligence:promise_desk' %}" class="ml-3 text-sm text-gray-500 hover:underline">Cancel</a>
       </form>

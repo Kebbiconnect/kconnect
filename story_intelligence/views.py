@@ -425,10 +425,13 @@ def promise_create(request):
             promise.created_by = request.user
             promise.save()
             form.save_m2m()
+            # §41: the declared linked_projects field is synced here —
+            # linking never changes the promise status.
+            promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
             log_audit(request.user, 'PROMISE_CREATED', 'promise', promise.pk,
                       {'institution_id': promise.institution_id,
                        'status': promise.status})
-            messages.success(request, 'Promise recorded. It starts as Announced.')
+            messages.success(request, 'Promise recorded as Pending review. It starts as Announced and will appear on the public tracker once an editor approves it.')
             return redirect('story_intelligence:promise_detail_desk', promise_id=promise.pk)
         messages.error(request, 'Please check the promise form.')
     else:
@@ -448,6 +451,7 @@ def promise_detail_desk(request, promise_id):
         'status_form': PromiseStatusForm(initial={'status': promise.status}),
         'claim_form': PromiseVerificationClaimForm(instance=promise, promise=promise),
         'updates': promise.updates.select_related('author'),
+        'promise_links': promise.project_links.select_related('project'),
         'audit_entries': StoryAudit.objects.filter(
             target_type='promise', target_id=promise.pk)[:50],
         'can_verify': 'VERIFY_PROMISES' in capabilities_for(request.user),
@@ -463,6 +467,7 @@ def promise_save(request, promise_id):
     form = PromiseForm(request.POST, request.FILES, instance=promise)
     if form.is_valid():
         form.save()
+        promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
         log_audit(request.user, 'PROMISE_EDITED', 'promise', promise.pk, {})
         messages.success(request, 'Promise saved.')
     else:
@@ -556,16 +561,17 @@ def _promise_stats(today):
     past the institution-announced deadline and not verified complete
     (the two sets overlap, so they are counted as one queryset)."""
     from django.db.models import Q
-    base = Promise.objects.all()
+    # §41: public statistics count Approved records only.
+    base = Promise.objects.filter(public_display='APPROVED')
     delayed = base.filter(
         Q(status='DELAYED')
         | Q(deadline__isnull=False, deadline__lt=today)
-    ).exclude(status='COMPLETED_VERIFIED')
+    ).exclude(status__in=('COMPLETED_VERIFIED', 'FULFILLED_VERIFIED'))
     return {
         'total': base.count(),
-        'in_progress': base.filter(status='IN_PROGRESS').count(),
+        'in_progress': base.filter(status__in=('IN_PROGRESS', 'IMPLEMENTATION_VERIFIED')).count(),
         'delayed': delayed.count(),
-        'completed_verified': base.filter(status='COMPLETED_VERIFIED').count(),
+        'completed_verified': base.filter(status__in=('COMPLETED_VERIFIED', 'FULFILLED_VERIFIED')).count(),
     }
 
 
@@ -602,7 +608,11 @@ def promise_list(request):
             if not model.objects.filter(pk=params[key]).exists():
                 params[key] = ''
 
+    # §41: the public tracker shows Approved records only. New records
+    # enter as Pending review (Part IX) and appear here only after an
+    # editor approves them.
     promises = (Promise.objects
+                .filter(public_display='APPROVED')
                 .select_related('institution', 'lga', 'zone', 'ward')
                 .prefetch_related('stories')
                 .annotate(last_update_date=Max('updates__update_date')))
@@ -672,12 +682,13 @@ def promise_list(request):
 
 def promise_detail(request, promise_id):
     promise = get_object_or_404(
-        Promise.objects.select_related('institution', 'lga', 'zone', 'ward'),
+        Promise.objects.filter(public_display='APPROVED').select_related('institution', 'lga', 'zone', 'ward'),
         pk=promise_id)
     context = {
         'promise': promise,
         'updates': promise.updates.all(),
         'stories': promise.stories.filter(status='PUBLISHED'),
+        'linked_projects': promise.linked_projects.filter(public_display='APPROVED'),
         'delayed_flag': promise.is_delayed(),
         # Provenance (intelligence Phase 5): this promise entered the
         # tracker through the monitoring candidate queue and a human

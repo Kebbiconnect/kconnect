@@ -44,7 +44,8 @@ class QuickActionTests(TestCase):
         self.assertEqual(actions_for(self.general),[])
 
     def test_member_does_not_see_leadership_tools(self):
-        self.assertEqual({a['key'] for a in actions_for(self.general)},{'profile','opportunities','newsroom','calendar','rankings'})
+        # §40: every verified member also gets 'my_tasks' (Member Voice Tasks).
+        self.assertEqual({a['key'] for a in actions_for(self.general)},{'profile','opportunities','newsroom','calendar','rankings','my_tasks'})
 
     def test_media_has_oversight_without_invalid_submit_route(self):
         media=next(u for u in self.users if u.role_definition and u.role_definition.title=='Director of Media & Communications')

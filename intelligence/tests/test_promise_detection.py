@@ -109,22 +109,23 @@ class DetectorTests(DetectionFixture):
             PromiseCandidate.objects.filter(publication=item).count(),
             len(first))
 
-    def test_detector_runs_inside_the_processing_step(self):
+    def test_processing_step_no_longer_detects(self):
+        # §41 follow-up (owner ruling, 6 Dec 2026): tracker discovery
+        # is 100% manual — the processing step (and with it the
+        # intelligence cycle) creates NO candidates, however strong
+        # the commitment language. This replaces the Phase 5 test that
+        # pinned detection inside processing.
         item = make_item(
             self.source, 'Government will construct roads in Jega',
             text=COMMITMENT_TEXT)
         stats = relevance.process_pending()
         item.refresh_from_db()
         self.assertIsNotNone(item.relevance)
-        self.assertGreaterEqual(stats['promise_candidates'], 1)
-        self.assertTrue(
+        self.assertEqual(stats['promise_candidates'], 0)
+        self.assertFalse(
             PromiseCandidate.objects.filter(publication=item).exists())
-        # A second full processing run adds nothing.
         relevance.process_pending()
-        count = PromiseCandidate.objects.filter(publication=item).count()
-        relevance.process_pending()
-        self.assertEqual(
-            PromiseCandidate.objects.filter(publication=item).count(), count)
+        self.assertEqual(PromiseCandidate.objects.count(), 0)
 
 
 class CandidateDecisionTests(DetectionFixture):
@@ -156,6 +157,10 @@ class CandidateDecisionTests(DetectionFixture):
         self.candidate.refresh_from_db()
         self.assertEqual(self.candidate.status, 'CONFIRMED')
         self.assertEqual(self.candidate.promise, promise)
+        # §41: a confirmed promise enters as Pending review; an editor
+        # approves it before it appears on the public tracker.
+        promise.public_display = 'APPROVED'
+        promise.save(update_fields=['public_display'])
         # Public provenance marker is wired.
         response = self.client.get(
             reverse('promises:detail', args=[promise.pk]))

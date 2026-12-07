@@ -166,41 +166,133 @@ class InstitutionForm(forms.ModelForm):
 
 
 class PromiseForm(forms.ModelForm):
+    """§41: the full Part II field structure, grouped A–E in the
+    template. New records enter as Pending review (public_display
+    default) and are public only after editorial approval.
+
+    `linked_projects` is a declared (non-model) field: the M2M lives
+    on intelligence.Project, so the reverse relation cannot be a
+    ModelForm field. Views sync it after save (see
+    views.promise_create / promise_save and the staff API create /
+    PATCH endpoints)."""
+
+    linked_projects = forms.ModelMultipleChoiceField(
+        queryset=None, required=False,
+        widget=forms.SelectMultiple(attrs={'class': _INPUT, 'size': 6}),
+        help_text='Part X: projects linked to this promise. Linking '
+                  'never changes the promise status.')
+
     class Meta:
         model = Promise
-        fields = ['institution', 'title', 'description', 'announced_by',
-                  'announced_on', 'source_name', 'source_url', 'deadline',
-                  'sector', 'image', 'zone', 'lga', 'ward', 'stories',
-                  'next_check_date']
+        fields = [
+            # A. Promise identity
+            'institution', 'title', 'description', 'original_pledge',
+            'announced_by', 'official_position', 'announced_on',
+            'sector', 'secondary_category', 'promise_type', 'image',
+            # B. Geographical classification
+            'zone', 'lga', 'ward', 'community', 'geographical_scope',
+            'extra_lgas', 'location_needs_review',
+            # C. Promise classification
+            'expected_outcome', 'expected_timeline', 'baseline_problem',
+            'target_population', 'deadline',
+            # D. Evidence and source documentation
+            'source_type', 'source_title', 'source_publisher',
+            'source_pub_date', 'source_name', 'source_url',
+            'supporting_sources', 'verification_note',
+            # E. Accountability monitoring
+            'editorial_confidence', 'reviewer', 'public_display',
+            'last_reviewed', 'outstanding_issues',
+            'next_verification_action', 'next_check_date',
+            'stories',
+        ]
         widgets = {
             'institution': forms.Select(attrs={'class': _INPUT}),
             'sector': forms.Select(attrs={'class': _INPUT}),
+            'secondary_category': forms.Select(attrs={'class': _INPUT}),
+            'promise_type': forms.Select(attrs={'class': _INPUT}),
             'image': forms.ClearableFileInput(attrs={'class': _INPUT}),
             'title': forms.TextInput(attrs={'class': _INPUT}),
             'description': forms.Textarea(attrs={'class': _INPUT, 'rows': 4}),
+            'original_pledge': forms.Textarea(attrs={'class': _INPUT, 'rows': 3}),
             'announced_by': forms.TextInput(attrs={'class': _INPUT}),
+            'official_position': forms.TextInput(attrs={'class': _INPUT}),
             'announced_on': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
+            'expected_outcome': forms.Textarea(attrs={'class': _INPUT, 'rows': 3}),
+            'expected_timeline': forms.TextInput(attrs={'class': _INPUT}),
+            'baseline_problem': forms.Textarea(attrs={'class': _INPUT, 'rows': 3}),
+            'target_population': forms.Textarea(attrs={'class': _INPUT, 'rows': 2}),
+            'source_type': forms.Select(attrs={'class': _INPUT}),
+            'source_title': forms.TextInput(attrs={'class': _INPUT}),
+            'source_publisher': forms.TextInput(attrs={'class': _INPUT}),
+            'source_pub_date': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
             'source_name': forms.TextInput(attrs={'class': _INPUT}),
             'source_url': forms.URLInput(attrs={'class': _INPUT}),
+            'supporting_sources': forms.Textarea(attrs={'class': _INPUT, 'rows': 3}),
+            'verification_note': forms.Textarea(attrs={'class': _INPUT, 'rows': 3}),
+            'editorial_confidence': forms.Select(attrs={'class': _INPUT}),
+            'reviewer': forms.Select(attrs={'class': _INPUT}),
+            'public_display': forms.Select(attrs={'class': _INPUT}),
+            'last_reviewed': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
+            'outstanding_issues': forms.Textarea(attrs={'class': _INPUT, 'rows': 3}),
+            'next_verification_action': forms.Textarea(attrs={'class': _INPUT, 'rows': 2}),
             'deadline': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
             'zone': forms.Select(attrs={'class': _INPUT}),
             'lga': forms.Select(attrs={'class': _INPUT}),
             'ward': forms.Select(attrs={'class': _INPUT}),
+            'community': forms.Select(attrs={'class': _INPUT}),
+            'geographical_scope': forms.Select(attrs={'class': _INPUT}),
+            'extra_lgas': forms.SelectMultiple(attrs={'class': _INPUT, 'size': 6}),
             'stories': forms.SelectMultiple(attrs={'class': _INPUT, 'size': 6}),
+            'linked_projects': forms.SelectMultiple(attrs={'class': _INPUT, 'size': 6}),
             'next_check_date': forms.DateInput(attrs={'class': _INPUT, 'type': 'date'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from intelligence.models import Project
+        self.fields['linked_projects'].queryset = Project.objects.all().order_by('title')
+        if self.instance and self.instance.pk:
+            self.fields['linked_projects'].initial = list(
+                self.instance.linked_projects.values_list('pk', flat=True))
         self.fields['stories'].required = False
         self.fields['stories'].queryset = Campaign.objects.filter(status='PUBLISHED')
-        for name in ('zone', 'lga', 'ward', 'deadline', 'next_check_date',
+        self.fields['linked_projects'].required = False
+        # public_display carries the model default (PENDING_REVIEW); the
+        # form must not force the editor to pick it on every save.
+        self.fields['public_display'].required = False
+        for name in ('zone', 'lga', 'ward', 'community', 'deadline', 'next_check_date',
                      'announced_by', 'source_name', 'source_url'):
             self.fields[name].required = False
 
+    def clean(self):
+        """§41 / Part XII duplicate prevention: same official (institution)
+        + same commitment text (title) + same announcement date is one
+        promise, not two. Editing the same record never trips it."""
+        cleaned = super().clean()
+        # An empty public_display means "not chosen" — the model default
+        # (PENDING_REVIEW) applies. Never let a save store a blank value.
+        if not cleaned.get('public_display'):
+            cleaned['public_display'] = 'PENDING_REVIEW'
+        institution = cleaned.get('institution')
+        title = (cleaned.get('title') or '').strip()
+        announced_on = cleaned.get('announced_on')
+        if institution and title and announced_on:
+            clash = Promise.objects.filter(
+                institution=institution, title__iexact=title,
+                announced_on=announced_on)
+            if self.instance and self.instance.pk:
+                clash = clash.exclude(pk=self.instance.pk)
+            if clash.exists():
+                raise forms.ValidationError(
+                    'This promise is already recorded for this institution '
+                    'on this date. Open the existing record and update it '
+                    'instead of creating a duplicate.')
+        return cleaned
+
 
 class PromiseStatusForm(forms.Form):
-    status = forms.ChoiceField(choices=Promise.STATUS_CHOICES,
+    # §41: only the framework (Part III) vocabulary for new changes.
+    status = forms.ChoiceField(choices=Promise.FRAMEWORK_STATUS_CHOICES,
                                widget=forms.Select(attrs={'class': _INPUT}))
     note = forms.CharField(required=False, max_length=2000,
                            widget=forms.TextInput(attrs={'class': _INPUT}))
@@ -209,7 +301,7 @@ class PromiseStatusForm(forms.Form):
 class PromiseUpdateForm(forms.ModelForm):
     new_status = forms.ChoiceField(
         required=False,
-        choices=[('', 'No status change')] + list(Promise.STATUS_CHOICES),
+        choices=[('', 'No status change')] + list(Promise.FRAMEWORK_STATUS_CHOICES),
         widget=forms.Select(attrs={'class': _INPUT}),
         help_text='Optionally move the promise to a new status with this update.')
 

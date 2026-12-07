@@ -120,9 +120,9 @@ class ClusterExclusionAdmin(admin.ModelAdmin):
 
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
-    list_display = ('project_code', 'title', 'status', 'category', 'lga',
-                    'institution', 'updated_at')
-    list_filter = ('status', 'category', 'sector', 'lga')
+    list_display = ('project_code', 'title', 'status', 'public_display',
+                    'category', 'lga', 'institution', 'updated_at')
+    list_filter = ('status', 'public_display', 'category', 'sector', 'lga')
     search_fields = ('title', 'project_code', 'contractor_name')
     readonly_fields = ('project_code', 'created_at', 'updated_at')
 

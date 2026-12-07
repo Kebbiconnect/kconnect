@@ -120,7 +120,10 @@ class ApproverNotificationTests(Section26Base):
 
 
 class PublishNotificationTests(Section26Base):
-    def test_publish_campaign_notifies_members_once(self):
+    def test_publish_campaign_sends_no_notification(self):
+        # §40: NEW_ARTICLE is off under the notification allow-list in
+        # core/notifications.py — publishing (and republishing) an
+        # article creates no member notification.
         member = User.objects.create_user(
             username='s26_member', password='S26-Local-Password-1!', email='m@example.invalid',
             phone='s26-member', role='GENERAL', status='VERIFIED', zone=self.z, lga=self.l, ward=self.w)
@@ -131,9 +134,8 @@ class PublishNotificationTests(Section26Base):
         with self.captureOnCommitCallbacks(execute=True):
             publish_campaign(article, author)
         self.assertEqual(
-            Notification.objects.filter(user=member, event='NEW_ARTICLE', target_id=article.id).count(), 1)
-        # Republishing an already-live article does not notify again.
+            Notification.objects.filter(user=member, event='NEW_ARTICLE', target_id=article.id).count(), 0)
         with self.captureOnCommitCallbacks(execute=True):
             publish_campaign(article, author)
         self.assertEqual(
-            Notification.objects.filter(user=member, event='NEW_ARTICLE', target_id=article.id).count(), 1)
+            Notification.objects.filter(user=member, event='NEW_ARTICLE', target_id=article.id).count(), 0)

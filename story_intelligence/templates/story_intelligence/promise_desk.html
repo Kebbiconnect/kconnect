@@ -42,6 +42,10 @@
           {% elif promise.status == 'DELAYED' or promise.status == 'DISPUTED' %}bg-red-100 text-red-800
           {% elif promise.status == 'DOCUMENTED' %}bg-yellow-100 text-yellow-800
           {% else %}bg-gray-200 text-gray-700{% endif %}">{{ promise.get_status_display }}</span>
+        <span class="text-xs font-semibold px-3 py-1 rounded-full
+          {% if promise.public_display == 'APPROVED' %}bg-green-100 text-green-800
+          {% elif promise.public_display == 'RESTRICTED' %}bg-red-100 text-red-800
+          {% else %}bg-amber-100 text-amber-800{% endif %}">{{ promise.get_public_display_display }}</span>
       </div>
       {% empty %}
       <p class="text-sm text-gray-500">No promises recorded yet.</p>

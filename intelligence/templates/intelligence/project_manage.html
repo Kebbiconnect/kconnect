@@ -27,7 +27,7 @@
 {% if project.source_url %}Original announcement: <a href="{{ project.source_url }}" target="_blank" rel="noopener">{{ project.source_url }}</a><br>{% endif %}
 {% if project.source_cluster %}Proposed from desk cluster: <a href="{% url 'intelligence:desk_cluster' project.source_cluster.pk %}">{{ project.source_cluster.title }}</a><br>{% endif %}
 {% if project.source_publication %}Proposed from desk report: <a href="{% url 'intelligence:desk_item' project.source_publication.pk %}">{{ project.source_publication.title }}</a><br>{% endif %}
-Registered by {{ project.created_by.get_full_name|default:project.created_by.username|default:'—' }} · {{ project.created_at|date:'j M Y, H:i' }}
+Registered by {% if project.created_by %}{{ project.created_by.get_full_name|default:project.created_by.username }}{% else %}—{% endif %} · {{ project.created_at|date:'j M Y, H:i' }}
 </p>
 <p><a class="kpn-btn" href="{% url 'intelligence:project_edit' project.pk %}">Edit project details</a>
 <a class="kpn-btn" href="{% url 'projects:detail' project.pk %}">View public page</a></p>
@@ -58,6 +58,26 @@ Registered by {{ project.created_by.get_full_name|default:project.created_by.use
 {% csrf_token %}
 {{ milestone_form.as_p }}
 <button class="kpn-btn" type="submit">Add timeline entry</button>
+</form>
+</div>
+
+<div class="kpn-card kpn-card-body">
+<h2 class="intel-panel-title">Linked promises</h2>
+<p class="intel-panel-sub">Linking a promise never changes that promise’s status. Fulfilment is an editorial assessment recorded on the link, set by a person.</p>
+{% for link in promise_links %}
+<div class="intel-promise">
+<strong><a href="{% url 'story_intelligence:promise_detail_desk' link.promise.pk %}">{{ link.promise.title }}</a></strong>
+<small>{{ link.promise.public_code }} · {{ link.promise.get_status_display }} · {{ link.promise.get_public_display_display }}</small>
+<small>Assessment: {{ link.get_fulfilment_assessment_display }}{% if link.assessment_note %} — {{ link.assessment_note }}{% endif %}{% if link.assessed_by %} · Assessed by {{ link.assessed_by.get_full_name|default:link.assessed_by.username }}{% endif %}</small>
+<form method="post" action="{% url 'intelligence:project_unlink_promise' project.pk link.promise.pk %}" style="margin-top:.4rem">{% csrf_token %}<button class="kpn-btn kpn-btn-outline" type="submit">Unlink</button></form>
+</div>
+{% empty %}
+<p>No promises linked yet.</p>
+{% endfor %}
+<form method="post" class="editorial-form intel-action-form" action="{% url 'intelligence:project_link_promise' project.pk %}">
+{% csrf_token %}
+{{ link_form.as_p }}
+<button class="kpn-btn" type="submit">Link promise</button>
 </form>
 </div>
 

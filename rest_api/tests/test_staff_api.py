@@ -578,15 +578,17 @@ class StoryDeskApiTests(StaffApiCase):
             API + f'story-intelligence/promises/{promise_id}/updates/',
             {'update_date': '2026-11-20', 'title': 'Work started',
              'body': 'Foundation laid.', 'evidence_title': '',
-             'evidence_url': '', 'new_status': 'IN_PROGRESS'},
+             # §41: IN_PROGRESS is a legacy code; the framework
+             # equivalent is IMPLEMENTATION_VERIFIED.
+             'evidence_url': '', 'new_status': 'IMPLEMENTATION_VERIFIED'},
             format='json')
         self.assertEqual(updated.status_code, 201, updated.content)
-        self.assertEqual(updated.data['promise_status'], 'IN_PROGRESS')
+        self.assertEqual(updated.data['promise_status'], 'IMPLEMENTATION_VERIFIED')
         desk = client.get(API + 'story-intelligence/promises/desk/')
         self.assertEqual(desk.data['count'], 1)
         detail = client.get(
             API + f'story-intelligence/promises/{promise_id}/desk/')
-        self.assertEqual(detail.data['status'], 'IN_PROGRESS')
+        self.assertEqual(detail.data['status'], 'IMPLEMENTATION_VERIFIED')
 
     def test_story_desk_claim_status_and_radar(self):
         article = Campaign.objects.create(

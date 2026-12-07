@@ -237,6 +237,8 @@ class PromiseSerializer(serializers.ModelSerializer):
     status_label = serializers.SerializerMethodField()
     sector_label = serializers.CharField(source='get_sector_display',
                                          read_only=True)
+    secondary_category_label = serializers.CharField(
+        source='get_secondary_category_display', read_only=True)
     institution_name = serializers.CharField(source='institution.name',
                                              read_only=True)
     institution_kind = serializers.CharField(source='institution.kind',
@@ -247,26 +249,69 @@ class PromiseSerializer(serializers.ModelSerializer):
                                      read_only=True)
     ward_name = serializers.CharField(source='ward.name', allow_null=True,
                                       read_only=True)
+    community_name = serializers.CharField(source='community.name',
+                                           allow_null=True, read_only=True)
+    geographical_scope_label = serializers.CharField(
+        source='get_geographical_scope_display', read_only=True)
+    extra_lga_names = serializers.SerializerMethodField()
+    source_type_label = serializers.CharField(
+        source='get_source_type_display', read_only=True)
+    promise_type_label = serializers.CharField(
+        source='get_promise_type_display', read_only=True)
+    editorial_confidence_label = serializers.CharField(
+        source='get_editorial_confidence_display', read_only=True)
+    reviewer_name = serializers.SerializerMethodField()
     location_label = serializers.SerializerMethodField()
     is_delayed = serializers.SerializerMethodField()
     image = serializers.SerializerMethodField()
     stories = serializers.SerializerMethodField()
+    linked_projects = serializers.SerializerMethodField()
 
     class Meta:
         model = Promise
         fields = ['id', 'public_code', 'title', 'description', 'institution',
                   'institution_name', 'institution_kind', 'announced_by',
-                  'announced_on', 'source_name', 'source_url', 'deadline',
-                  'status', 'status_label', 'sector', 'sector_label', 'image',
+                  'official_position', 'announced_on', 'source_name',
+                  'source_url', 'deadline', 'status', 'status_label',
+                  'sector', 'sector_label', 'secondary_category',
+                  'secondary_category_label', 'promise_type',
+                  'promise_type_label', 'original_pledge',
+                  'expected_outcome', 'expected_timeline',
+                  'baseline_problem', 'target_population', 'image',
                   'zone', 'zone_name', 'lga', 'lga_name', 'ward', 'ward_name',
-                  'location_label', 'is_delayed', 'stories',
-                  'created_at', 'updated_at']
+                  'community', 'community_name', 'geographical_scope',
+                  'geographical_scope_label', 'extra_lgas', 'extra_lga_names',
+                  'location_label', 'location_needs_review', 'source_type', 'source_type_label',
+                  'source_title', 'source_publisher', 'source_pub_date',
+                  'supporting_sources', 'verification_note',
+                  'editorial_confidence', 'editorial_confidence_label',
+                  'reviewer', 'reviewer_name', 'public_display',
+                  'last_reviewed', 'outstanding_issues',
+                  'next_verification_action', 'stories', 'linked_projects',
+                  'is_delayed', 'created_at', 'updated_at']
 
     def get_status_label(self, obj) -> str:
         return obj.status_label()
 
     def get_location_label(self, obj) -> str:
         return obj.location_label()
+
+    def get_extra_lga_names(self, obj) -> list:
+        return [lga.name for lga in obj.extra_lgas.all()]
+
+    def get_reviewer_name(self, obj) -> str:
+        if not obj.reviewer_id:
+            return ''
+        return obj.reviewer.get_full_name() or obj.reviewer.username
+
+    def get_linked_projects(self, obj) -> list:
+        # Public surface: only Approved linked projects are named.
+        # The staff desk appends the full list separately.
+        linked = obj.linked_projects.filter(public_display='APPROVED')
+        return [{'id': p.pk, 'project_code': p.project_code,
+                 'title': p.title, 'status': p.status,
+                 'status_label': p.get_status_display()}
+                for p in linked]
 
     def get_is_delayed(self, obj) -> bool:
         return obj.is_delayed()
@@ -325,7 +370,9 @@ class PromiseListView(generics.ListAPIView):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
+        # §41: the public API lists Approved records only.
         queryset = (Promise.objects
+                    .filter(public_display='APPROVED')
                     .select_related('institution', 'zone', 'lga', 'ward')
                     .prefetch_related('stories'))
         params = self.request.query_params
@@ -358,7 +405,9 @@ class PromiseDetailView(generics.RetrieveAPIView):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
+        # §41: the public API shows Approved records only.
         return (Promise.objects
+                .filter(public_display='APPROVED')
                 .select_related('institution', 'zone', 'lga', 'ward')
                 .prefetch_related('stories', 'updates'))
 
@@ -396,7 +445,11 @@ class ProjectSerializer(serializers.ModelSerializer):
                                          read_only=True)
     category_label = serializers.CharField(source='get_category_display',
                                            read_only=True)
+    project_type_label = serializers.CharField(
+        source='get_project_type_display', read_only=True)
     sector_label = serializers.SerializerMethodField()
+    secondary_category_label = serializers.CharField(
+        source='get_secondary_category_display', read_only=True)
     institution_name = serializers.CharField(source='institution.name',
                                              allow_null=True, read_only=True)
     lga_name = serializers.CharField(source='lga.name', allow_null=True,
@@ -407,9 +460,18 @@ class ProjectSerializer(serializers.ModelSerializer):
                                           allow_null=True, read_only=True)
     community_name = serializers.CharField(source='community.name',
                                            allow_null=True, read_only=True)
+    geographical_scope_label = serializers.CharField(
+        source='get_geographical_scope_display', read_only=True)
+    extra_lga_names = serializers.SerializerMethodField()
+    financial_verification_status_label = serializers.CharField(
+        source='get_financial_verification_status_display', read_only=True)
+    verification_method_label = serializers.CharField(
+        source='get_verification_method_display', read_only=True)
+    reviewer_name = serializers.SerializerMethodField()
     location_label = serializers.SerializerMethodField()
     contract_amount_display = serializers.CharField(read_only=True)
     stories = serializers.SerializerMethodField()
+    linked_promises = serializers.SerializerMethodField()
 
     class Meta:
         model = Project
@@ -417,17 +479,52 @@ class ProjectSerializer(serializers.ModelSerializer):
         # internal and never serialised. Documented-fact fields render
         # only when a source states them (blank/null otherwise).
         fields = ['id', 'project_code', 'title', 'description', 'sector',
-                  'sector_label', 'category', 'category_label', 'institution',
-                  'institution_name', 'lga', 'lga_name', 'ward', 'ward_name',
+                  'sector_label', 'secondary_category',
+                  'secondary_category_label', 'category', 'category_label',
+                  'project_type', 'project_type_label', 'summary',
+                  'institution', 'institution_name', 'sponsor',
+                  'funding_source', 'delivery_partner', 'beneficiaries',
+                  'lga', 'lga_name', 'ward', 'ward_name',
                   'district', 'district_name', 'community', 'community_name',
+                  'geographical_scope', 'geographical_scope_label',
+                  'extra_lgas', 'extra_lga_names', 'location_needs_review',
                   'location_label', 'contractor_name', 'contract_amount',
-                  'contract_amount_display', 'award_date',
-                  'commencement_date', 'expected_completion_date', 'status',
-                  'status_label', 'source_url', 'stories',
+                  'contract_amount_display', 'approved_budget',
+                  'funding_allocation', 'funding_released',
+                  'expenditure_recorded', 'financial_source',
+                  'financial_verification_status',
+                  'financial_verification_status_label',
+                  'announcement_date', 'approval_date', 'award_date',
+                  'commencement_date', 'expected_completion_date',
+                  'actual_completion_date', 'last_monitoring_date',
+                  'initial_scope', 'physical_progress', 'financial_progress',
+                  'completed_components', 'outstanding_components',
+                  'implementation_challenges', 'quality_observations',
+                  'beneficiary_feedback', 'verification_method',
+                  'verification_method_label', 'verification_limitations',
+                  'reviewer', 'reviewer_name', 'last_verification_date',
+                  'public_display', 'status', 'status_label', 'source_url',
+                  'stories', 'linked_promises',
                   'created_at', 'updated_at']
 
     def get_sector_label(self, obj) -> str:
         return obj.get_sector_display()
+
+    def get_extra_lga_names(self, obj) -> list:
+        return [lga.name for lga in obj.extra_lgas.all()]
+
+    def get_reviewer_name(self, obj) -> str:
+        if not obj.reviewer_id:
+            return ''
+        return obj.reviewer.get_full_name() or obj.reviewer.username
+
+    def get_linked_promises(self, obj) -> list:
+        # Public surface: only Approved linked promises are named.
+        linked = obj.linked_promises.filter(public_display='APPROVED')
+        return [{'id': p.pk, 'public_code': p.public_code,
+                 'title': p.title, 'status': p.status,
+                 'status_label': p.get_status_display()}
+                for p in linked]
 
     def get_location_label(self, obj) -> str:
         return obj.location_label()
@@ -471,7 +568,9 @@ class ProjectListView(generics.ListAPIView):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
+        # §41: the public API lists Approved records only.
         queryset = (Project.objects
+                    .filter(public_display='APPROVED')
                     .select_related('institution', 'lga', 'ward', 'district',
                                     'community')
                     .prefetch_related('stories'))
@@ -506,7 +605,9 @@ class ProjectDetailView(generics.RetrieveAPIView):
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
+        # §41: the public API shows Approved records only.
         return (Project.objects
+                .filter(public_display='APPROVED')
                 .select_related('institution', 'lga', 'ward', 'district',
                                 'community')
                 .prefetch_related('stories', 'milestones', 'evidence'))

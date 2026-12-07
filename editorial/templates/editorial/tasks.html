@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Member Voice Tasks · KPN{% endblock %}
+{% block content %}
+<div class="kpn-page editorial-workspace">
+<a href="{% url 'editorial:index' %}">← Editorial Assistant</a>
+<h1 class="kpn-h1">Member Voice Tasks</h1>
+<p class="editorial-muted">Every task created from a KPN Facebook Page post, newest first.</p>
+<p><a class="kpn-btn kpn-btn-primary" href="{% url 'editorial:task_new' %}">New task</a></p>
+<div class="editorial-grid">{% for task in page %}<div class="kpn-card kpn-card-body editorial-tile"><span class="editorial-muted">{% if task.is_open %}Open{% else %}Closed{% endif %} · Closes {{ task.closes_at|date:'j M Y, H:i' }}</span><h2 class="kpn-h3">{{ task.title }}</h2><p>{{ task.action_labels|join:', ' }}</p><p>{{ task.valid_completions }} completion{{ task.valid_completions|pluralize }}</p></div>{% empty %}<div class="kpn-card kpn-card-body">No tasks yet. Create the first one with the button above.</div>{% endfor %}</div>
+<nav class="editorial-filters" aria-label="Task pages">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}<span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}</nav>
+</div>
+{% endblock %}

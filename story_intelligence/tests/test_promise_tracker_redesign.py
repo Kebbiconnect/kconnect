@@ -21,6 +21,8 @@ def make_promise(editor, institution, **kw):
         'description': 'What was promised.',
         'announced_on': timezone.localdate() - timedelta(days=5),
         'created_by': editor,
+        # §41: fixtures represent records that were already public.
+        'public_display': 'APPROVED',
     }
     defaults.update(kw)
     return Promise.objects.create(**defaults)

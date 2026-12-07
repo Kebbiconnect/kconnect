@@ -145,10 +145,10 @@ def set_project_status(project, new_status, actor, note=''):
     old = project.status
     if old == new_status:
         return project
-    if old in PROJECT_TERMINAL_STATUSES and new_status != 'DISPUTED':
+    if old in PROJECT_TERMINAL_STATUSES and new_status not in ('DISPUTED', 'UNKNOWN'):
         raise ProjectError(
             f'“{dict(PROJECT_STATUSES)[old]}” is a verified finding. '
-            'It can only be challenged by moving the project to Disputed.')
+            'It can only be challenged by moving the project to Disputed / Status unknown.')
     basis = None
     if new_status in GUARDED_STATUSES:
         basis = _check_verification_guard(project, actor, new_status)
@@ -232,3 +232,49 @@ def propose_from_unit(actor, unit):
         'source_url': (first.original_url or '')[:500] if first else '',
     }
     return initial
+
+
+# ─── §41: promise <-> project linking (framework Part X) ────────────────────
+
+@transaction.atomic
+def link_promise_to_project(project, promise, actor, *, assessment='NOT_ASSESSED',
+                            note=''):
+    """Link a promise to a project (Part X).
+
+    Linking NEVER changes the promise's status — this function touches
+    no status field on either record. Fulfilment is an editorial
+    assessment recorded on the link, set by a person, with a note.
+    """
+    from .models import PromiseProjectLink
+    require_capability(actor, 'MANAGE_PROJECTS')
+    link, created = PromiseProjectLink.objects.get_or_create(
+        project=project, promise=promise,
+        defaults={'fulfilment_assessment': assessment,
+                  'assessment_note': (note or '')[:4000],
+                  'assessed_by': actor,
+                  'assessed_at': timezone.now() if assessment != 'NOT_ASSESSED' else None})
+    if not created and (assessment != 'NOT_ASSESSED' or note):
+        link.fulfilment_assessment = assessment
+        link.assessment_note = (note or '')[:4000]
+        link.assessed_by = actor
+        link.assessed_at = timezone.now()
+        link.save(update_fields=['fulfilment_assessment', 'assessment_note',
+                                 'assessed_by', 'assessed_at'])
+    _audit(actor, 'PROJECT_PROMISE_LINKED', project,
+           {'promise_id': promise.pk,
+            'fulfilment_assessment': link.fulfilment_assessment})
+    return link, created
+
+
+@transaction.atomic
+def unlink_promise_from_project(project, promise, actor):
+    """Remove a promise <-> project link. Removes only the link row;
+    neither record nor any status is touched."""
+    from .models import PromiseProjectLink
+    require_capability(actor, 'MANAGE_PROJECTS')
+    deleted, _ = PromiseProjectLink.objects.filter(
+        project=project, promise=promise).delete()
+    if deleted:
+        _audit(actor, 'PROJECT_PROMISE_UNLINKED', project,
+               {'promise_id': promise.pk})
+    return deleted

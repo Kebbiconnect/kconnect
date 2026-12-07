@@ -54,3 +54,15 @@ jobs:
           python manage.py check
           python manage.py migrate --check
           python manage.py run_intelligence --trigger SCHEDULED
+      # Member Voice Task reminders (§40 follow-up, owner 6 Dec 2026)
+      # ride this workflow's existing 30-minute tick: same job, same
+      # secrets, same enabling variable — no separate schedule. The
+      # command is idempotent (sends are recorded per task/member/
+      # stage), so the 30-minute cadence can never double-send: each
+      # open task reminds non-completers once at its halfway point
+      # and once in its last day.
+      - name: Send due Member Voice Task reminders
+        shell: bash
+        run: |
+          set -euo pipefail
+          python manage.py send_voice_task_reminders

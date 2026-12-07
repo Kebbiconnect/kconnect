@@ -5,6 +5,7 @@ from .auth import KpnTokenObtainPairSerializer,LoginIPThrottle,LoginUsernameThro
 from rest_framework_simplejwt.views import TokenObtainPairView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from . import views
+from . import voice_task_views
 from . import public_content
 from . import dashboard_views
 from . import workflow_views
@@ -83,6 +84,15 @@ urlpatterns = [
     path('members/pending/', views.PendingMemberListView.as_view(), name='member-pending'),
     path('members/<int:pk>/', views.MemberDetailView.as_view(), name='member-detail'),
     path('members/<int:pk>/decision/', views.MemberDecisionView.as_view(), name='member-decision'),
+    path('voice-tasks/', voice_task_views.VoiceTaskListCreateView.as_view(), name='voice-task-list'),
+    path('voice-tasks/engagers/', voice_task_views.VoiceTaskEngagersView.as_view(), name='voice-task-engagers'),
+    path('voice-tasks/my-summary/', voice_task_views.VoiceTaskMySummaryView.as_view(), name='voice-task-my-summary'),
+    path('voice-tasks/overview/', voice_task_views.VoiceTaskOverviewView.as_view(), name='voice-task-overview'),
+    path('voice-tasks/performance/lgas/', voice_task_views.VoiceTaskPerformanceLgasView.as_view(), name='voice-task-performance-lgas'),
+    path('voice-tasks/performance/members/', voice_task_views.VoiceTaskPerformanceMembersView.as_view(), name='voice-task-performance-members'),
+    path('voice-tasks/<int:pk>/', voice_task_views.VoiceTaskDetailView.as_view(), name='voice-task-detail'),
+    path('voice-tasks/<int:pk>/complete/', voice_task_views.VoiceTaskCompleteView.as_view(), name='voice-task-complete'),
+    path('voice-tasks/<int:pk>/invalidate/', voice_task_views.VoiceTaskInvalidateView.as_view(), name='voice-task-invalidate'),
     path('reports/', views.ReportListCreateView.as_view(), name='report-list'),
     path('reports/recipient/', views.ReportRecipientView.as_view(), name='report-recipient'),
     path('reports/<int:pk>/', views.ReportDetailView.as_view(), name='report-detail'),
@@ -222,7 +232,10 @@ urlpatterns = [
     path('intelligence/security/<str:ref>/', staff_views.SecurityUnitDetailView.as_view(), name='intel-security-unit'),
     path('intelligence/security/<str:ref>/transition/', staff_views.SecurityTransitionView.as_view(), name='intel-security-transition'),
     path('intelligence/projects/from-<str:kind>/<int:pk>/', staff_views.ProjectFromUnitView.as_view(), name='intel-project-from-unit'),
+    path('intelligence/projects/', staff_views.ProjectCreateView.as_view(), name='intel-project-create'),
     path('intelligence/projects/<int:pk>/', staff_views.ProjectManageDetailView.as_view(), name='intel-project-manage'),
+    path('intelligence/projects/<int:pk>/promises/', staff_views.ProjectPromiseLinkView.as_view(), name='intel-project-promise-link'),
+    path('intelligence/projects/<int:pk>/promises/<int:promise_id>/', staff_views.ProjectPromiseLinkView.as_view(), name='intel-project-promise-unlink'),
     path('intelligence/projects/<int:pk>/status/', staff_views.ProjectStatusView.as_view(), name='intel-project-status'),
     path('intelligence/projects/<int:pk>/milestone/', staff_views.ProjectMilestoneView.as_view(), name='intel-project-milestone'),
     path('intelligence/projects/<int:pk>/evidence/', staff_views.ProjectEvidenceListCreateView.as_view(), name='intel-project-evidence'),

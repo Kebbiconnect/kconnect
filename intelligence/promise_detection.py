@@ -1,5 +1,17 @@
 """Promise-candidate detection (Phase 5 — Doc 03 §2.7, blueprint Part H).
 
+§41 FOLLOW-UP — MANUAL-ONLY RULING (owner, 6 Dec 2026): Promise
+Tracker and Project Tracker discovery and entry are 100% manual;
+the owner and his team find and fill every entry themselves. This
+detector is therefore NOT called by any automated path any more:
+the calls in ``relevance.process_pending`` (the intelligence
+cycle), the ``process_intelligence`` backfill and
+``field_reports._post_process`` were all removed. The functions
+remain only so the human-gated candidate desk can still decide
+candidates already on file, and for the detector's own unit tests.
+Do not re-wire detection into any cycle, command or signal without
+the owner reversing this ruling.
+
 A rules-based detector over processed raw publications. It flags
 sentences that carry commitment language into the PromiseCandidate
 queue — it never creates a Promise and never touches the public
@@ -188,8 +200,9 @@ def detect_for_publication(pub, institution_names=None):
 
 def detect_pending(limit=200):
     """Run detection over processed items that have no candidates yet
-    considered — used by the processing step; per-item isolation is
-    the caller's job (see relevance.process_pending)."""
+    considered. §41 follow-up: NO automated caller remains (owner's
+    manual-only ruling, 6 Dec 2026) — kept for the detector's unit
+    tests and a possible future owner-approved manual run only."""
     stats = {'candidates': 0, 'items': 0}
     from story_intelligence.models import Institution
     institution_names = list(

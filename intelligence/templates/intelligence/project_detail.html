@@ -34,6 +34,75 @@
         {% if project.source_url %}<div><dt>Original Announcement</dt><dd><a href="{{ project.source_url }}" target="_blank" rel="noopener noreferrer" class="text-kpn-blue hover:underline">View source</a></dd></div>{% endif %}
       </dl>
 
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Funding status</h2>
+        <dl class="pt-info-grid">
+          {% if project.approved_budget is not None %}<div><dt>Approved budget (as documented)</dt><dd>₦{{ project.approved_budget|floatformat:2 }}</dd></div>{% endif %}
+          {% if project.funding_allocation is not None %}<div><dt>Funding allocated (as documented)</dt><dd>₦{{ project.funding_allocation|floatformat:2 }}</dd></div>{% endif %}
+          {% if project.funding_released is not None %}<div><dt>Funding released (as documented)</dt><dd>₦{{ project.funding_released|floatformat:2 }}</dd></div>{% endif %}
+          {% if project.expenditure_recorded is not None %}<div><dt>Expenditure recorded (as documented)</dt><dd>₦{{ project.expenditure_recorded|floatformat:2 }}</dd></div>{% endif %}
+          {% if project.financial_source %}<div><dt>Financial source</dt><dd>{{ project.financial_source }}</dd></div>{% endif %}
+          {% if project.get_financial_verification_status_display %}<div><dt>Financial verification</dt><dd>{{ project.get_financial_verification_status_display }}</dd></div>{% endif %}
+        </dl>
+        {% if project.approved_budget is None and project.funding_allocation is None and project.funding_released is None and project.expenditure_recorded is None %}
+        <p class="text-sm text-gray-500">No financial figures have been publicly documented for this project.</p>
+        {% endif %}
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">A budget allocation is not proof that money was released; a contract award is not proof that construction has commenced.</p>
+      </div>
+
+      {% if project.physical_progress or project.financial_progress or project.initial_scope %}
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Implementation progress</h2>
+        {% if project.initial_scope %}<p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed"><strong>Intended scope:</strong> {{ project.initial_scope }}</p>{% endif %}
+        {% if project.physical_progress %}<div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed mt-2">{{ project.physical_progress|linebreaks }}</div>{% endif %}
+        {% if project.financial_progress %}<div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed mt-2">{{ project.financial_progress|linebreaks }}</div>{% endif %}
+      </div>
+      {% endif %}
+
+      {% if project.completed_components or project.outstanding_components %}
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Outstanding work</h2>
+        {% if project.completed_components %}<p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed"><strong>Completed:</strong> {{ project.completed_components }}</p>{% endif %}
+        {% if project.outstanding_components %}<div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed mt-2">{{ project.outstanding_components|linebreaks }}</div>{% endif %}
+      </div>
+      {% endif %}
+
+      {% if project.beneficiary_feedback or project.beneficiaries %}
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Beneficiary impact</h2>
+        {% if project.beneficiaries %}<p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed"><strong>Beneficiaries:</strong> {{ project.beneficiaries }}</p>{% endif %}
+        {% if project.beneficiary_feedback %}<div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed mt-2">{{ project.beneficiary_feedback|linebreaks }}</div>{% endif %}
+      </div>
+      {% endif %}
+
+      {% if linked_promises %}
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Linked promises</h2>
+        <ul class="space-y-2">
+          {% for promise in linked_promises %}
+          <li><a href="{% url 'promises:detail' promise.pk %}" class="text-kpn-blue hover:underline font-medium">{{ promise.title }}</a>
+          <span class="text-xs text-gray-500">({{ promise.public_code }} · {{ promise.get_status_display }})</span></li>
+          {% endfor %}
+        </ul>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">This project’s existence does not by itself mean a linked promise has been fulfilled — fulfilment is assessed separately by KPN editors.</p>
+      </div>
+      {% endif %}
+
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">Last verified</h2>
+        <p class="text-sm text-gray-700 dark:text-gray-300">{% if project.last_verification_date %}{{ project.last_verification_date|date:"F j, Y" }}{% else %}Not yet verified{% endif %}{% if project.reviewer %} · Reviewed by {{ project.reviewer.get_full_name|default:project.reviewer.username }}{% endif %}{% if project.verification_method %} · Method: {{ project.get_verification_method_display }}{% endif %}</p>
+      </div>
+
+      <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
+        <h2 class="pt-section-title">KPN Editorial Note</h2>
+        {% if project.verification_limitations %}
+        <div class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{{ project.verification_limitations|linebreaks }}</div>
+        {% else %}
+        <p class="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">KPN has recorded this project from the source above. Its current stage is shown as documented; completion and operation are assessed separately, and only on evidence.</p>
+        {% endif %}
+        {% if project.implementation_challenges %}<p class="text-sm text-gray-700 dark:text-gray-300 mt-2"><strong>Challenges recorded:</strong> {{ project.implementation_challenges }}</p>{% endif %}
+        {% if project.quality_observations %}<p class="text-sm text-gray-700 dark:text-gray-300 mt-2"><strong>Quality observations:</strong> {{ project.quality_observations }}</p>{% endif %}
+      </div>
       {% if stories %}
       <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-5">
         <h2 class="pt-section-title">Related KPN stories</h2>

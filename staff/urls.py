@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, voice_task_views
 
 app_name = 'staff'
 
@@ -180,4 +180,11 @@ urlpatterns = [
     path('patrons/create/', views.create_patron, name='create_patron'),
     path('patrons/<int:pk>/edit/', views.edit_patron, name='edit_patron'),
     path('patrons/<int:pk>/delete/', views.delete_patron, name='delete_patron'),
+
+    # Member Voice Tasks (§40)
+    path('voice-tasks/', voice_task_views.voice_tasks, name='voice_tasks'),
+    path('voice-tasks/<int:pk>/complete/', voice_task_views.voice_task_complete, name='voice_task_complete'),
+    path('voice-tasks/overview/', voice_task_views.voice_task_overview, name='voice_task_overview'),
+    path('voice-tasks/overview/<int:pk>/invalidate/', voice_task_views.voice_task_invalidate, name='voice_task_invalidate'),
+    path('voice-tasks/overview/<int:pk>/report/', voice_task_views.voice_task_report, name='voice_task_report'),
 ]

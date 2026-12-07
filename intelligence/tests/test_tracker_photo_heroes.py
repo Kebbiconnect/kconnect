@@ -25,6 +25,9 @@ class TrackerPhotoHeroTests(TestCase):
         self.project = project_service.create_project(
             self.director, title='Reconstruction of Jega Township Roads',
             lga=self.jega, institution=institution)
+        # §41: fixture represents a record that was already public.
+        self.project.public_display = 'APPROVED'
+        self.project.save(update_fields=['public_display'])
 
     def assert_photo_hero(self, url, image):
         response = self.client.get(url)

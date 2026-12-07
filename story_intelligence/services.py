@@ -389,7 +389,7 @@ def set_promise_status(promise, new_status, actor, note=''):
 
     The change is written as a PromiseUpdate row (status_after set) and
     a StoryAudit entry, so the public timeline and the internal audit
-    always agree. COMPLETED_VERIFIED is refused — with nothing saved —
+    always agree. COMPLETED_VERIFIED / FULFILLED_VERIFIED is refused — with nothing saved —
     unless the actor holds VERIFY_PROMISES and verification evidence
     is on record (see Promise.has_verification_evidence).
     """
@@ -398,7 +398,7 @@ def set_promise_status(promise, new_status, actor, note=''):
     old = promise.status
     if old == new_status:
         return promise
-    if new_status == 'COMPLETED_VERIFIED':
+    if new_status in ('COMPLETED_VERIFIED', 'FULFILLED_VERIFIED'):
         _check_verified_completion(promise, actor)
     promise.status = new_status
     promise.save(update_fields=['status', 'updated_at'])
@@ -425,7 +425,7 @@ def record_promise_update(promise, actor, *, update_date, title, body='',
     if new_status and new_status != promise.status:
         if new_status not in dict(Promise.STATUS_CHOICES):
             raise PromiseError('unknown_promise_status')
-        if new_status == 'COMPLETED_VERIFIED':
+        if new_status in ('COMPLETED_VERIFIED', 'FULFILLED_VERIFIED'):
             _check_verified_completion(
                 promise, actor, incoming_evidence=bool(evidence_url))
         old = promise.status

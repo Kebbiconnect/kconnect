@@ -1,6 +1,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
-from core.models import CommunityVoicePost
+from core.models import CommunityVoicePost, VoiceTask
 from .models import Source
 from .fetch import canonical, hosts_for, FetchError
 
@@ -30,6 +30,59 @@ class VoicePostForm(forms.ModelForm):
         self.fields['lga'].required = False
         self.fields['post_date'].required = False
         self.fields['context'].required = False
+
+class VoiceTaskForm(forms.ModelForm):
+    """Member Voice Task creation form (§40, owner 6 Dec 2026).
+
+    The creator picks the task's actions with three checkboxes —
+    Share is pre-checked — and the view builds the task's ``actions``
+    list from them in canonical order and lets the model's own
+    ``full_clean()`` enforce the one-or-two-actions rule, so the page
+    can never save a task the API would reject."""
+    action_share = forms.BooleanField(required=False, initial=True, label='Share')
+    action_comment = forms.BooleanField(required=False, label='Comment')
+    action_like = forms.BooleanField(required=False, label='Like')
+
+    class Meta:
+        model = VoiceTask
+        fields = ['title', 'post_url', 'closes_at']
+        widgets = {
+            'closes_at': forms.DateTimeInput(
+                attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+        }
+
+    def _post_clean(self):
+        # Populate the instance's actions from the checkboxes BEFORE
+        # the ModelForm's model validation runs, so VoiceTask.clean()
+        # judges the real selection, not the empty default.
+        if hasattr(self, 'cleaned_data'):
+            self.instance.actions = self.selected_actions()
+        super()._post_clean()
+
+    def _update_errors(self, errors):
+        # VoiceTask.clean() keys its errors by 'actions', which is not
+        # a field of this form; Django's default handler raises on
+        # such keys. File each error against its form field when it
+        # has one, otherwise as a non-field error.
+        if hasattr(errors, 'error_dict'):
+            for field, field_errors in errors.error_dict.items():
+                for error in field_errors:
+                    self.add_error(
+                        field if field in self.fields else None, error)
+        else:
+            super()._update_errors(errors)
+
+    def selected_actions(self):
+        """The ticked actions, in the model's canonical order."""
+        picked = []
+        if self.cleaned_data.get('action_share'):
+            picked.append(VoiceTask.ACTION_SHARE)
+        if self.cleaned_data.get('action_comment'):
+            picked.append(VoiceTask.ACTION_COMMENT)
+        if self.cleaned_data.get('action_like'):
+            picked.append(VoiceTask.ACTION_LIKE)
+        return picked
+
 
 class SourceForm(forms.ModelForm):
     class Meta:

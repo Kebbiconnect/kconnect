@@ -157,15 +157,15 @@ def _apply_attestation(pub, lga):
 def _post_process(pub, report):
     """The same downstream steps the collection cycle applies.
 
-    Mirrors ``relevance.process_pending``'s per-item tail: promise
-    detection and the sensitive-category alert, each in its own
-    isolation boundary so neither can fail the submission.
+    Mirrors ``relevance.process_pending``'s per-item tail: the
+    sensitive-category alert, in its own isolation boundary so it can
+    never fail the submission.
+
+    §41 follow-up (owner ruling, 6 Dec 2026): the promise-candidate
+    detection that used to run here was removed — tracker discovery
+    and entry are 100% manual, so a field report never auto-drafts a
+    PromiseCandidate either.
     """
-    try:
-        from . import promise_detection
-        promise_detection.detect_for_publication(pub)
-    except Exception:  # detection must never fail a submission
-        pass
     try:
         if pub.relevance == 'CONFIRMED':
             primary = (pub.category_links.filter(is_primary=True)

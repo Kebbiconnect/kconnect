@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Community Voice - Civic Engagement & Advocacy · KPN{% endblock %}
+{% block title %}Community Voice · Community · KPN{% endblock %}
 
 {% block content %}
 <section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/civic-hero.jpg' %}')">
     <div class="kpn-home-container">
-        <p class="kpn-eyebrow">Civic Engagement &amp; Advocacy</p>
+        <p class="kpn-eyebrow">Community</p>
         <h1>Community Voice</h1>
         <p>Voices from communities across Kebbi State: documented concerns raised by residents and published after review, and residents' own public words shared by KPN editors with a link to the original post. A concern can move from Community Voice to further reporting or, where appropriate, become an advocacy campaign.</p>
     </div>
@@ -14,7 +14,6 @@
 
 <div class="kpn-home-container">
     {% include 'includes/breadcrumbs.html' %}
-    {% include 'core/_civic_subnav.html' with active='voice' %}
 </div>
 
 <section class="py-12 pt-6">
@@ -29,7 +28,7 @@
             {% for entry in feed %}
             {% if entry.type == 'REPORT' %}
             {% with concern=entry.concern %}
-            <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-7">
+            <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-7" x-data="{ open: false }">
                 <div class="kpn-opp-top" style="margin-bottom:12px">
                     <span class="kpn-tag soft">{{ concern.get_category_display }}</span>
                     {% if concern.info_status == 'VERIFIED' %}<span class="kpn-badge kpn-badge-green">{{ concern.get_info_status_display }}</span>
@@ -42,10 +41,13 @@
                     <i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i>{% if concern.ward %}{{ concern.ward.name }} Ward, {% endif %}{{ concern.lga.name }} LGA{% if concern.location_details %} · {{ concern.location_details }}{% endif %}
                     <span class="mx-1">·</span><i class="far fa-calendar-alt mr-1" aria-hidden="true"></i>{{ concern.incident_date|date:"j F Y" }}
                 </p>
-                <p class="text-gray-700 dark:text-gray-200">{{ concern.what_happened }}</p>
-                {% if concern.why_is_it_important %}
-                <p class="text-gray-600 dark:text-gray-300 mt-3"><b>Why it matters:</b> {{ concern.why_is_it_important }}</p>
-                {% endif %}
+                <p><button type="button" @click="open = !open" class="kpn-home-link"><span x-text="open ? 'Close' : 'Read'">Read</span></button></p>
+                <div x-show="open" x-cloak>
+                    <p class="text-gray-700 dark:text-gray-200">{{ concern.what_happened }}</p>
+                    {% if concern.why_is_it_important %}
+                    <p class="text-gray-600 dark:text-gray-300 mt-3"><b>Why it matters:</b> {{ concern.why_is_it_important }}</p>
+                    {% endif %}
+                </div>
                 {% if concern.escalated_campaign %}
                 <p class="mt-4"><a href="{% url 'core:advocacy_detail' concern.escalated_campaign.pk %}" class="kpn-home-link">This concern became an advocacy campaign: {{ concern.escalated_campaign.title }} <i class="fas fa-arrow-right" aria-hidden="true"></i></a></p>
                 {% endif %}
@@ -53,21 +55,24 @@
             {% endwith %}
             {% else %}
             {% with post=entry.post %}
-            <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-7">
+            <article class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-7" x-data="{ open: false }">
+                {% if post.card_image %}<img loading="lazy" src="{{ post.card_image.url }}" alt="Community Voice card: {{ post.title }}" class="rounded-lg mb-4" style="max-width:460px;width:100%;border-radius:14px;box-shadow:0 12px 32px rgba(11,53,32,.22)">{% endif %}
+                <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-2">{{ post.title }}</h2>
                 <div class="kpn-opp-top" style="margin-bottom:12px">
                     <span class="kpn-tag soft">{{ post.get_category_display }}</span>
                     <span class="kpn-badge kpn-badge-green">{{ post.format_label }}</span>
                     {% if post.is_summary %}<span class="kpn-badge kpn-badge-yellow">Summary</span>{% endif %}
                 </div>
-                <h2 class="text-lg font-bold text-gray-900 dark:text-white mb-2">{{ post.title }}</h2>
-                {% if post.card_image %}<img loading="lazy" src="{{ post.card_image.url }}" alt="Community Voice card: {{ post.title }}" class="rounded-lg mb-4" style="max-width:460px;width:100%;border-radius:14px;box-shadow:0 12px 32px rgba(11,53,32,.22)">{% endif %}
-                <p class="text-gray-700 dark:text-gray-200" style="font-family:Georgia,'Times New Roman',serif;font-size:1.22rem;line-height:1.65;border-left:4px solid #d99a16;padding-left:18px">&ldquo;{{ post.body }}&rdquo;</p>
-                {% if post.context %}<p class="text-gray-600 dark:text-gray-300 mt-3">{{ post.context }}</p>{% endif %}
                 <p class="text-sm font-semibold text-gray-500 dark:text-gray-400 mt-4">
-                    {{ post.attribution }} · {{ post.format_label }}{% if post.platform %} · {{ post.get_platform_display }}{% endif %}{% if post.post_date %} · {{ post.post_date|date:"j F Y" }}{% endif %}
+                    {{ post.attribution }}{% if post.platform %} · {{ post.get_platform_display }}{% endif %}{% if post.post_date %} · {{ post.post_date|date:"j F Y" }}{% endif %}
                 </p>
-                {% if post.lga %}<p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i>{% if post.ward %}{{ post.ward.name }} Ward, {% endif %}{{ post.lga.name }} LGA</p>{% endif %}
-                {% if post.source_url %}<p class="mt-3"><a href="{{ post.source_url }}" rel="noopener noreferrer" target="_blank" class="kpn-home-link">View Original Post <i class="fas fa-external-link-alt" aria-hidden="true"></i></a></p>{% endif %}
+                {% if post.source_url %}<p class="mt-3"><a href="{{ post.source_url }}" rel="noopener" target="_blank" class="kpn-btn kpn-btn-primary">View real post</a></p>{% endif %}
+                <p class="mt-3"><button type="button" @click="open = !open" class="kpn-home-link"><span x-text="open ? 'Close' : 'Read'">Read</span></button></p>
+                <div x-show="open" x-cloak>
+                    <p class="text-gray-700 dark:text-gray-200" style="font-family:Georgia,'Times New Roman',serif;font-size:1.22rem;line-height:1.65;border-left:4px solid #d99a16;padding-left:18px">&ldquo;{{ post.body }}&rdquo;</p>
+                    {% if post.context %}<p class="text-gray-600 dark:text-gray-300 mt-3">{{ post.context }}</p>{% endif %}
+                    {% if post.lga %}<p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><i class="fas fa-map-marker-alt mr-1" aria-hidden="true"></i>{% if post.ward %}{{ post.ward.name }} Ward, {% endif %}{{ post.lga.name }} LGA</p>{% endif %}
+                </div>
             </article>
             {% endwith %}
             {% endif %}

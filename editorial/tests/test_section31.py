@@ -9,6 +9,14 @@ hold the reviewing capability (Director of Media, President).
 Fix 5 — a successful publish lands the item in APPLIED (reviewed &
 published); a failed publish leaves it in the review queue; the 0006
 backfill moves already-published items out of WAITING/HANDED_OFF.
+
+§40 UPDATE (owner, 6 Dec 2026): the notification allow-list in
+core/notifications.py supersedes Fix 1 and Fix 2 — NEW_ARTICLE,
+NEW_VOICE, NEW_OPPORTUNITY and COMMUNITY_REPORT_SUBMITTED are no
+longer allowed events, so publishes and pending reports now send NO
+notification. The publish/state behaviour (Fix 5) is unchanged and
+still tested here; the notification assertions below now assert that
+no notification is created.
 """
 import importlib
 
@@ -50,7 +58,9 @@ class PublishNotificationTests(TestCase):
         self.director = media_director('s31_director')
         self.member = general_member('s31_member')
 
-    def test_voice_desk_publish_notifies_all_members(self):
+    def test_voice_desk_publish_sends_no_notification(self):
+        # §40: NEW_VOICE is off under the notification allow-list; the
+        # publish itself and the APPLIED state are unchanged.
         from leadership.models import LGA, Zone
         zone = Zone.objects.create(name='Kebbi Central')
         LGA.objects.create(name='Birnin Kebbi', zone=zone)
@@ -60,23 +70,23 @@ class PublishNotificationTests(TestCase):
             result = act(self.director, item.pk, 'handoff', item.version,
                          confirmed=True)
         self.assertEqual(result.state, 'APPLIED')
-        note = Notification.objects.get(user=self.member, event='NEW_VOICE')
-        self.assertEqual(note.target_type, 'voice')
-        post = CommunityVoicePost.objects.get(status='PUBLISHED')
-        self.assertEqual(note.target_id, post.pk)
+        self.assertTrue(
+            CommunityVoicePost.objects.filter(status='PUBLISHED').exists())
+        self.assertFalse(Notification.objects.filter(
+            user=self.member, event='NEW_VOICE').exists())
 
-    def test_desk_opportunity_handoff_notifies_all_members(self):
+    def test_desk_opportunity_handoff_sends_no_notification(self):
+        # §40: NEW_OPPORTUNITY is off under the allow-list.
         item = opp_review_item()
         with self.captureOnCommitCallbacks(execute=True):
             result = act(self.director, item.pk, 'handoff', item.version,
                          confirmed=True)
         self.assertEqual(result.state, 'APPLIED')
         self.assertTrue(Opportunity.objects.filter(title='Desk Opp').exists())
-        note = Notification.objects.get(user=self.member,
-                                        event='NEW_OPPORTUNITY')
-        self.assertEqual(note.target_type, 'opportunity')
+        self.assertFalse(Notification.objects.filter(
+            user=self.member, event='NEW_OPPORTUNITY').exists())
 
-    def test_brain_news_publish_notifies_and_applies(self):
+    def test_brain_news_publish_applies_and_sends_no_notification(self):
         item = Item.objects.create(
             key='s31-news', kind='NEWS', title='Brain story', state='REVIEW',
             source_url='https://example.com/story',
@@ -90,7 +100,8 @@ class PublishNotificationTests(TestCase):
         self.assertEqual(item.state, 'APPLIED')
         article = Campaign.objects.get(title='Brain story')
         self.assertEqual(article.status, 'PUBLISHED')
-        self.assertTrue(Notification.objects.filter(
+        # §40: NEW_ARTICLE is off under the allow-list.
+        self.assertFalse(Notification.objects.filter(
             user=self.member, event='NEW_ARTICLE',
             target_id=article.pk).exists())
 
@@ -121,15 +132,17 @@ class CommunityReportReviewNotificationTests(TestCase):
             location_details='Birnin Kebbi',
             what_happened='A school needs books', status=status)
 
-    def test_pending_report_notifies_reviewers_only(self):
+    def test_pending_report_sends_no_notification(self):
+        # §40: COMMUNITY_REPORT_SUBMITTED is not on the notification
+        # allow-list, so a pending report notifies nobody in-app (the
+        # report itself is still created and waits in the review queue).
         with self.captureOnCommitCallbacks(execute=True):
             report = self._report()
-        for reviewer in (self.director, self.president):
-            self.assertTrue(Notification.objects.filter(
-                user=reviewer, event='COMMUNITY_REPORT_SUBMITTED',
-                target_id=report.pk).exists())
-        self.assertFalse(Notification.objects.filter(
-            user=self.member, event='COMMUNITY_REPORT_SUBMITTED').exists())
+        self.assertTrue(CommunityReport.objects.filter(
+            pk=report.pk, status='PENDING').exists())
+        for user in (self.director, self.president, self.member):
+            self.assertFalse(Notification.objects.filter(
+                user=user, event='COMMUNITY_REPORT_SUBMITTED').exists())
 
     def test_non_pending_report_does_not_notify(self):
         with self.captureOnCommitCallbacks(execute=True):

@@ -25,6 +25,7 @@ djangorestframework==3.18.1
 djangorestframework_simplejwt==5.5.1
 drf-spectacular==0.30.0
 firebase-admin==6.8.0
+fonttools==4.69.1
 google-api-core==2.42.0
 google-api-python-client==2.201.0
 google-auth==2.62.0

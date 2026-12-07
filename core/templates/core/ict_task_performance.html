@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}Member Voice Tasks · ICT Admin · KPN{% endblock %}
+
+{% block content %}
+<div class="kpn-page">
+    <header class="kpn-workspace-header">
+        <div>
+            <p class="kpn-eyebrow">ICT Administration</p>
+            <h1><i class="fas fa-tasks" aria-hidden="true"></i> Member Voice Tasks</h1>
+            <p class="kpn-workspace-meta">Task performance by LGA and member.</p>
+        </div>
+    </header>
+
+    <h2 class="kpn-section-label mt-6">Performance by LGA</h2>
+    <div class="kpn-card kpn-card-body">
+        <table class="kpn-table">
+            <thead><tr><th>LGA</th><th>Zone</th><th>Members</th><th>Tasks given</th><th>Completed</th><th>Not done</th><th>%</th></tr></thead>
+            <tbody>
+            {% for row in lga_rows %}<tr>
+                <td><a href="?lga={{ row.lga.pk }}">{{ row.lga.name }}</a></td>
+                <td>{{ row.zone.name|default:'' }}</td>
+                <td>{{ row.members }}</td>
+                <td>{{ row.given }}</td>
+                <td>{{ row.completed }}</td>
+                <td>{{ row.not_done }}</td>
+                <td>{{ row.percent }}%</td>
+            </tr>{% empty %}<tr><td colspan="7">No LGAs yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="kpn-section-label mt-6">Member Search</h2>
+    <form method="get" class="grid md:grid-cols-3 gap-3 mb-6">
+        <input class="kpn-input" type="search" name="q" value="{{ search }}" placeholder="Search members">
+        <button class="kpn-btn kpn-btn-primary">Search</button>
+    </form>
+
+    {% if member_rows is not None %}
+    <h2 class="kpn-section-label mt-6">{{ member_heading }}</h2>
+    <div class="kpn-card kpn-card-body">
+        <table class="kpn-table">
+            <thead><tr><th>Name</th><th>Role</th><th>Ward</th><th>Done</th><th>Missed</th><th>Points</th></tr></thead>
+            <tbody>
+            {% for row in member_rows %}<tr>
+                <td>{{ row.user.get_full_name|default:row.user.username }}{% if row.is_executive %} (State Executive){% endif %}</td>
+                <td>{{ row.user.role_definition.canonical_title|default:row.user.get_role_display }}</td>
+                <td>{{ row.user.ward.name|default:'' }}</td>
+                <td>{{ row.done }}</td>
+                <td>{{ row.missed }}</td>
+                <td>{% if row.points is None %}—{% else %}{{ row.points }}{% endif %}</td>
+            </tr>{% empty %}<tr><td colspan="6">No members found.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

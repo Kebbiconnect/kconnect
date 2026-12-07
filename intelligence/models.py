@@ -704,6 +704,10 @@ class ClusterExclusion(models.Model):
 # The blueprint Part G status vocabulary, verbatim. REPORTED_ABANDONED
 # is a claim made by a source; VERIFIED_ABANDONED is a finding made by
 # KPN after a verification step — the two are never interchangeable.
+# §41 framework (Part V) statuses added additively below; the twelve
+# legacy codes stay valid so no stored record is rewritten. Mapping
+# old -> framework is in the §41 report. Forms and status endpoints
+# offer only FRAMEWORK_PROJECT_STATUSES for new changes.
 PROJECT_STATUSES = [
     ('ANNOUNCED', 'Announced'),
     ('AWARDED_DOCUMENTED', 'Awarded — documented'),
@@ -716,8 +720,48 @@ PROJECT_STATUSES = [
     ('COMPLETED_VERIFIED', 'Completed — verified'),
     ('SUSPENDED', 'Suspended'),
     ('DISPUTED', 'Disputed'),
-    ('UNKNOWN', 'Unknown'),
+    ('UNKNOWN', 'Status unknown'),
+    ('PROPOSED', 'Proposed'),
+    ('APPROVED', 'Approved'),
+    ('BUDGETED', 'Budgeted'),
+    ('CONTRACT_AWARDED', 'Contract awarded'),
+    ('FUNDED', 'Funded'),
+    ('IN_PROGRESS_VERIFIED', 'In progress — verified'),
+    ('COMPLETED_VERIFICATION_PENDING', 'Completed — verification pending'),
+    ('OPERATIONAL', 'Operational'),
+    ('ABANDONED', 'Abandoned'),
+    ('CANCELLED', 'Cancelled'),
 ]
+
+# Framework (Part V) status vocabulary only — the choices the status
+# forms and endpoints offer for new changes.
+FRAMEWORK_PROJECT_STATUSES = [
+    ('PROPOSED', 'Proposed'),
+    ('ANNOUNCED', 'Announced'),
+    ('APPROVED', 'Approved'),
+    ('BUDGETED', 'Budgeted'),
+    ('CONTRACT_AWARDED', 'Contract awarded'),
+    ('FUNDED', 'Funded'),
+    ('IN_PROGRESS_VERIFIED', 'In progress — verified'),
+    ('SUSPENDED', 'Suspended'),
+    ('DELAYED', 'Delayed'),
+    ('COMPLETED_VERIFICATION_PENDING', 'Completed — verification pending'),
+    ('COMPLETED_VERIFIED', 'Completed — verified'),
+    ('OPERATIONAL', 'Operational'),
+    ('ABANDONED', 'Abandoned'),
+    ('CANCELLED', 'Cancelled'),
+    ('UNKNOWN', 'Status unknown'),
+]
+
+# Legacy code -> framework equivalent (report §A.3). Used by the desk
+# to suggest the move; never applied silently by a migration.
+LEGACY_PROJECT_STATUS_MAP = {
+    'AWARDED_DOCUMENTED': 'CONTRACT_AWARDED',
+    'IN_PROGRESS': 'IN_PROGRESS_VERIFIED',
+    'VERIFIED_ABANDONED': 'ABANDONED',
+    'COMPLETED_AWAITING': 'COMPLETED_VERIFICATION_PENDING',
+    'DISPUTED': 'UNKNOWN',
+}
 
 # Statuses that close a project's story; the desk refuses status
 # changes out of them except back to DISPUTED (a completion finding
@@ -841,8 +885,172 @@ class Project(models.Model):
         help_text='The completion date the responsible authority '
                   'announced. Leave blank if none was announced.')
     status = models.CharField(
-        max_length=24, choices=PROJECT_STATUSES, default='ANNOUNCED',
+        max_length=40, choices=PROJECT_STATUSES, default='ANNOUNCED',
         db_index=True)
+    # ── §41 framework fields (Part IV) — all additive, all optional. ──
+    # A. Project identity (continued): the framework's 9 project types.
+    project_type = models.CharField(
+        max_length=30, blank=True, default='',
+        choices=[
+            ('NEW_CONSTRUCTION', 'New construction'),
+            ('REHABILITATION', 'Rehabilitation'),
+            ('EXPANSION', 'Expansion'),
+            ('EQUIPMENT_SUPPLY', 'Equipment supply'),
+            ('SERVICE_PROGRAMME', 'Service delivery programme'),
+            ('INFRA_MAINTENANCE', 'Infrastructure maintenance'),
+            ('POLICY_INTERVENTION', 'Public policy intervention'),
+            ('DIGITAL_TRANSFORMATION', 'Digital transformation'),
+            ('COMMUNITY_INITIATIVE', 'Community development initiative'),
+        ],
+        help_text='Part IV A: the kind of project this is.')
+    summary = models.TextField(
+        blank=True,
+        help_text='Part IV A: short explanation of what is being delivered.')
+    secondary_category = models.CharField(
+        max_length=25, blank=True, default='',
+        choices=[
+            ('GOVERNANCE_ADMIN', 'Governance and Public Administration'),
+            ('ROADS_TRANSPORT', 'Roads and Transportation'),
+            ('ELECTRICITY_ENERGY', 'Electricity and Energy'),
+            ('WATER_SANITATION', 'Water and Sanitation'),
+            ('HEALTHCARE', 'Healthcare'),
+            ('EDUCATION_CAT', 'Education'),
+            ('AGRICULTURE_FOOD', 'Agriculture and Food Security'),
+            ('SECURITY_SAFETY', 'Security and Public Safety'),
+            ('YOUTH_EMPOWERMENT', 'Youth Empowerment'),
+            ('EMPLOYMENT_ECONOMIC', 'Employment and Economic Development'),
+            ('DIGITAL_ECONOMY', 'Digital Economy and Technology'),
+            ('COMMUNITY_DEV', 'Community Development'),
+            ('ENVIRONMENT_CLIMATE', 'Environment and Climate'),
+            ('HOUSING_URBAN', 'Housing and Urban Development'),
+            ('SOCIAL_PROTECTION', 'Social Protection'),
+            ('PUBLIC_SERVICE', 'Public Service Delivery'),
+        ],
+        help_text='Part VII §10: optional secondary editorial category (same 16-category framework list as the Promise Tracker).')
+    # B. Institutional responsibility (continued)
+    sponsor = models.CharField(
+        max_length=200, blank=True,
+        help_text='Part IV B: institution or official responsible for initiating the project, where established.')
+    funding_source = models.CharField(
+        max_length=200, blank=True,
+        help_text='Part IV B: state government, federal government, local government, donor, public-private partnership, or other documented source.')
+    delivery_partner = models.CharField(
+        max_length=200, blank=True,
+        help_text='Part IV B: only if documented.')
+    beneficiaries = models.TextField(
+        blank=True,
+        help_text='Part IV B: only where supported by official records or credible evidence.')
+    # C. Project financial information
+    approved_budget = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True,
+        help_text='Part IV C: amount and financial year, only when documented. Never estimated.')
+    funding_allocation = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True,
+        help_text='Part IV C: amount confirmed as allocated.')
+    funding_released = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True,
+        help_text='Part IV C: amount confirmed as released. A budget allocation is never proof money was released.')
+    expenditure_recorded = models.DecimalField(
+        max_digits=16, decimal_places=2, null=True, blank=True,
+        help_text='Part IV C: amount documented as spent. A reported expenditure is never proof of physical delivery.')
+    financial_source = models.CharField(
+        max_length=200, blank=True,
+        help_text='Part IV C: budget, contract award, public financial record, official statement, or other credible documentation.')
+    financial_verification_status = models.CharField(
+        max_length=30, blank=True, default='',
+        choices=[
+            ('OFFICIALLY_DOCUMENTED', 'Officially documented'),
+            ('INDEPENDENTLY_CORROBORATED', 'Independently corroborated'),
+            ('REPORTED_UNVERIFIED', 'Reported but unverified'),
+            ('NOT_ESTABLISHED', 'Not publicly established'),
+        ],
+        help_text='Part IV C: how the financial figures stand.')
+    # D. Project timeline (continued)
+    announcement_date = models.DateField(
+        null=True, blank=True, help_text='Part IV D: when the project was publicly announced.')
+    approval_date = models.DateField(
+        null=True, blank=True, help_text='Part IV D: when formal approval was documented.')
+    actual_completion_date = models.DateField(
+        null=True, blank=True, help_text='Part IV D: date completion was established.')
+    last_monitoring_date = models.DateField(
+        null=True, blank=True, help_text='Part IV D: most recent review.')
+    # E. Implementation and progress
+    initial_scope = models.TextField(
+        blank=True,
+        help_text='Part IV E: what the project was intended to deliver.')
+    physical_progress = models.TextField(
+        blank=True,
+        help_text='Part IV E: measurable progress supported by evidence.')
+    financial_progress = models.TextField(
+        blank=True,
+        help_text='Part IV E: financial information supported by documentation.')
+    completed_components = models.TextField(
+        blank=True,
+        help_text='Part IV E: elements established as completed.')
+    outstanding_components = models.TextField(
+        blank=True,
+        help_text='Part IV E / Part VI §8: elements remaining (Outstanding Work).')
+    implementation_challenges = models.TextField(
+        blank=True,
+        help_text='Part IV E: documented obstacles or delays.')
+    quality_observations = models.TextField(
+        blank=True,
+        help_text='Part IV E: credible evidence concerning the quality or usability of delivered work.')
+    beneficiary_feedback = models.TextField(
+        blank=True,
+        help_text='Part IV E: community observations, with appropriate safeguards and corroboration.')
+    # F. Evidence and verification (continued)
+    verification_method = models.CharField(
+        max_length=30, blank=True, default='',
+        choices=[
+            ('DOCUMENT_REVIEW', 'Document review'),
+            ('SITE_VISIT', 'Site visit'),
+            ('OFFICIAL_CONFIRMATION', 'Official confirmation'),
+            ('INDEPENDENT_CORROBORATION', 'Independent corroboration'),
+            ('OTHER_METHOD', 'Other documented method'),
+        ],
+        help_text='Part IV F: how KPN verified this project.')
+    verification_limitations = models.TextField(
+        blank=True,
+        help_text='Part IV F / Part VIII §12: what KPN could not establish.')
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='projects_reviewed',
+        help_text='Part IV F: editorial staff member responsible.')
+    last_verification_date = models.DateField(
+        null=True, blank=True,
+        help_text='Part IV F: date of latest evidence review.')
+    public_display = models.CharField(
+        max_length=15, default='PENDING_REVIEW',
+        choices=[
+            ('APPROVED', 'Approved'),
+            ('PENDING_REVIEW', 'Pending review'),
+            ('RESTRICTED', 'Restricted'),
+        ],
+        help_text='Part IX: Approved / Pending review / Restricted. New records are Pending review and are not public until an editor approves them.')
+    # Geography (Part VII §9): scope, multi-LGA, unknown-location flag.
+    geographical_scope = models.CharField(
+        max_length=12, blank=True, default='',
+        choices=[
+            ('COMMUNITY', 'Community'),
+            ('WARD', 'Ward'),
+            ('LGA', 'Local government area'),
+            ('ZONE', 'Senatorial zone'),
+            ('STATEWIDE', 'Statewide'),
+        ],
+        help_text='Part VII §9: Community / Ward / LGA / Senatorial Zone / Statewide. Blank until established.')
+    extra_lgas = models.ManyToManyField(
+        'leadership.LGA', blank=True, related_name='projects_extra',
+        help_text='Part VII §9: additional confirmed LGAs where a project spans several LGAs.')
+    location_needs_review = models.BooleanField(
+        default=False,
+        help_text='Part VII §9: tick when the exact location is unknown — the known scope is recorded and the missing details are flagged for review, never invented.')
+    # Part X: promise <-> project linking (many-to-many through the
+    # assessment link below). Linking NEVER changes a promise status.
+    linked_promises = models.ManyToManyField(
+        'story_intelligence.Promise', blank=True,
+        through='PromiseProjectLink', related_name='linked_projects',
+        help_text='Part X: promises this project relates to. Linking does not fulfil a promise — fulfilment is an editorial assessment on the link.')
     assigned_officer = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name='+')
@@ -898,10 +1106,59 @@ class Project(models.Model):
                 parts.append(obj.name)
         if self.lga is not None:
             parts.append(f'{self.lga.name} LGA')
+        for lga in self.extra_lgas.all():
+            label = f'{lga.name} LGA'
+            if label not in parts:
+                parts.append(label)
         return ', '.join(parts)
 
     def __str__(self):
         return f'{self.project_code}: {self.title}'
+
+
+class PromiseProjectLink(models.Model):
+    """One promise <-> project link (framework Part X).
+
+    Linking NEVER changes a promise's status: fulfilment is a human
+    editorial assessment recorded here, by a person, with a note.
+    A link is created only by a MANAGE_PROJECTS / MANAGE_PROMISES
+    holder through the link service; nothing in the codebase sets a
+    promise status from a link.
+    """
+    FULFILMENT_CHOICES = [
+        ('NOT_ASSESSED', 'Not assessed'),
+        ('ADDRESSES', 'Addresses the commitment'),
+        ('PARTIALLY_FULFILS', 'Partially fulfils the commitment'),
+        ('FULFILS', 'Fulfils the commitment'),
+        ('DOES_NOT_ADDRESS', 'Does not address the commitment'),
+    ]
+    promise = models.ForeignKey(
+        'story_intelligence.Promise', on_delete=models.CASCADE,
+        related_name='project_links')
+    project = models.ForeignKey(
+        Project, on_delete=models.CASCADE, related_name='promise_links')
+    fulfilment_assessment = models.CharField(
+        max_length=20, choices=FULFILMENT_CHOICES, default='NOT_ASSESSED',
+        help_text='Part X: an editor\'s assessment of whether this project fulfils the linked promise. Set by a person only.')
+    assessment_note = models.TextField(
+        blank=True,
+        help_text='Part X: why the assessment was made — which evidence was considered.')
+    assessed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='promise_project_assessments')
+    assessed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['promise', 'project'],
+                name='intel_promise_project_link_unique'),
+        ]
+
+    def __str__(self):
+        return f'Promise {self.promise_id} <-> {self.project.project_code} ({self.fulfilment_assessment})'
 
 
 class ProjectMilestone(models.Model):
@@ -918,7 +1175,7 @@ class ProjectMilestone(models.Model):
     title = models.CharField(max_length=250)
     body = models.TextField(blank=True)
     status_after = models.CharField(
-        max_length=24, choices=PROJECT_STATUSES, blank=True,
+        max_length=40, choices=PROJECT_STATUSES, blank=True,
         help_text='The project status after this entry (blank = unchanged).')
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,

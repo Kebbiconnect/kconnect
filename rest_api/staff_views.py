@@ -1777,7 +1777,97 @@ class ProjectManageDetailView(APIView):
         data['qualifying_evidence_ids'] = [
             e.pk for e in project_service.qualifying_evidence(project)]
         data['can_verify_projects'] = cap(request.user, 'VERIFY_PROJECTS')
+        # §41 Part X: linked promises with the editorial assessment.
+        # Linking never changes a promise's status.
+        data['linked_promises_detail'] = [{
+            'id': link.promise_id,
+            'public_code': link.promise.public_code,
+            'title': link.promise.title,
+            'status': link.promise.status,
+            'status_label': link.promise.get_status_display(),
+            'public_display': link.promise.public_display,
+            'fulfilment_assessment': link.fulfilment_assessment,
+            'fulfilment_assessment_label': link.get_fulfilment_assessment_display(),
+            'assessment_note': link.assessment_note,
+            'assessed_by': user_row(link.assessed_by) if link.assessed_by_id else None,
+            'assessed_at': link.assessed_at,
+        } for link in project.promise_links.select_related('promise', 'assessed_by')]
         return Response(data)
+
+
+class ProjectCreateView(APIView):
+    """§41: direct project registration (screen 129 in the app).
+
+    The staff API previously offered project creation only from a
+    verified desk unit, so the app's project form had no endpoint to
+    call and posted to the generic management resource, which 404s for
+    'projects'. Same MANAGE_PROJECTS gate and same ProjectForm as the
+    website register page; new records enter as Pending review.
+    """
+    permission_classes = AUTH
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={201: OpenApiTypes.OBJECT})
+    def post(self, request):
+        require_cap(request.user, 'MANAGE_PROJECTS')
+        from intelligence import projects as project_service
+        from intelligence.forms import ProjectForm
+        form = form_or_400(ProjectForm(request.data))
+        data = dict(form.cleaned_data)
+        linked = data.pop('linked_promises', None)
+        extra_lgas = data.pop('extra_lgas', None)
+        project = service_call(project_service.create_project,
+                               request.user, **data)
+        if linked is not None:
+            project.linked_promises.set(linked)
+        if extra_lgas is not None:
+            project.extra_lgas.set(extra_lgas)
+        return Response(project_manage_row(project),
+                        status=status.HTTP_201_CREATED)
+
+
+class ProjectPromiseLinkView(APIView):
+    """§41 Part X: link / unlink a promise to a project, and record
+    the editorial fulfilment assessment on the link.
+
+    Linking NEVER changes the promise's status. MANAGE_PROJECTS gate,
+    same as every other project write."""
+    permission_classes = AUTH
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={201: OpenApiTypes.OBJECT})
+    def post(self, request, pk):
+        require_cap(request.user, 'MANAGE_PROJECTS')
+        from intelligence import projects as project_service
+        from intelligence.models import Project, PromiseProjectLink
+        from story_intelligence.models import Promise
+        project = get_object_or_404(Project, pk=pk)
+        promise = get_object_or_404(Promise, pk=request.data.get('promise_id'))
+        assessment = request.data.get('fulfilment_assessment', 'NOT_ASSESSED')
+        if assessment not in dict(PromiseProjectLink.FULFILMENT_CHOICES):
+            raise ValidationError({'fulfilment_assessment': 'Unknown assessment.'})
+        link, created = service_call(
+            project_service.link_promise_to_project, project, promise,
+            request.user, assessment=assessment,
+            note=request.data.get('assessment_note', ''))
+        return Response({
+            'promise_id': link.promise_id, 'project_id': link.project_id,
+            'fulfilment_assessment': link.fulfilment_assessment,
+            'fulfilment_assessment_label': link.get_fulfilment_assessment_display(),
+            'assessment_note': link.assessment_note,
+            'created': created,
+        }, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def delete(self, request, pk, promise_id):
+        require_cap(request.user, 'MANAGE_PROJECTS')
+        from intelligence import projects as project_service
+        from intelligence.models import Project
+        from story_intelligence.models import Promise
+        project = get_object_or_404(Project, pk=pk)
+        promise = get_object_or_404(Promise, pk=promise_id)
+        deleted = service_call(
+            project_service.unlink_promise_from_project,
+            project, promise, request.user)
+        return Response({'deleted': bool(deleted)})
 
 
 class ProjectStatusView(APIView):
@@ -1927,6 +2017,18 @@ class PromiseDeskDetailView(APIView):
         data = promise_desk_row(promise)
         data['can_verify'] = story_cap(request.user, 'VERIFY_PROMISES')
         data['has_verification_evidence'] = promise.has_verification_evidence()
+        # §41 Part X: the staff desk sees every linked project,
+        # including Pending review ones (the public serializer shows
+        # Approved links only).
+        data['linked_projects_all'] = [{
+            'id': link.project_id, 'project_code': link.project.project_code,
+            'title': link.project.title, 'status': link.project.status,
+            'status_label': link.project.get_status_display(),
+            'public_display': link.project.public_display,
+            'fulfilment_assessment': link.fulfilment_assessment,
+            'fulfilment_assessment_label': link.get_fulfilment_assessment_display(),
+            'assessment_note': link.assessment_note,
+        } for link in promise.project_links.select_related('project')]
         data['audit_entries'] = [{
             'id': e.pk, 'action': e.action,
             'actor': user_row(e.actor) if e.actor_id else None,
@@ -1947,19 +2049,42 @@ class PromiseDeskDetailView(APIView):
         data = {
             'institution': promise.institution_id, 'title': promise.title,
             'description': promise.description,
+            'original_pledge': promise.original_pledge,
             'announced_by': promise.announced_by,
+            'official_position': promise.official_position,
             'announced_on': promise.announced_on,
+            'sector': promise.sector,
+            'secondary_category': promise.secondary_category,
+            'promise_type': promise.promise_type,
+            'source_type': promise.source_type,
+            'source_title': promise.source_title,
+            'source_publisher': promise.source_publisher,
+            'source_pub_date': promise.source_pub_date,
             'source_name': promise.source_name, 'source_url': promise.source_url,
-            'deadline': promise.deadline, 'sector': promise.sector,
-            'zone': promise.zone_id, 'lga': promise.lga_id,
-            'ward': promise.ward_id,
+            'supporting_sources': promise.supporting_sources,
+            'verification_note': promise.verification_note,
+            'editorial_confidence': promise.editorial_confidence,
+            'reviewer': promise.reviewer_id,
+            'public_display': promise.public_display,
+            'last_reviewed': promise.last_reviewed,
+            'outstanding_issues': promise.outstanding_issues,
+            'next_verification_action': promise.next_verification_action,
+            'deadline': promise.deadline, 'zone': promise.zone_id,
+            'lga': promise.lga_id,
+            'ward': promise.ward_id, 'community': promise.community_id,
+            'geographical_scope': promise.geographical_scope,
+            'extra_lgas': list(promise.extra_lgas.values_list('pk', flat=True)),
+            'location_needs_review': promise.location_needs_review,
             'stories': list(promise.stories.values_list('pk', flat=True)),
+            'linked_projects': list(promise.linked_projects.values_list('pk', flat=True)),
             'next_check_date': promise.next_check_date,
         }
         for key, value in request.data.items():
             data[key] = value
         form = form_or_400(PromiseForm(data, request.FILES or None, instance=promise))
         form.save()
+        # §41: the declared linked_projects field is synced here.
+        promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
         log_audit(request.user, 'PROMISE_EDITED', 'promise', promise.pk, {})
         promise.refresh_from_db()
         return Response(promise_desk_row(promise))
@@ -1978,6 +2103,8 @@ class PromiseCreateView(APIView):
         promise.created_by = request.user
         promise.save()
         form.save_m2m()
+        # §41: the declared linked_projects field is synced here.
+        promise.linked_projects.set(form.cleaned_data.get('linked_projects') or [])
         log_audit(request.user, 'PROMISE_CREATED', 'promise', promise.pk,
                   {'institution_id': promise.institution_id,
                    'status': promise.status})
@@ -2794,9 +2921,17 @@ class ProjectFromUnitView(APIView):
         form = form_or_400(ProjectForm(data, initial=initial))
         links = ({'source_cluster': unit} if kind == 'cluster'
                  else {'source_publication': unit})
+        cleaned = dict(form.cleaned_data)
+        # §41: M2M fields cannot go through the service constructor.
+        linked = cleaned.pop('linked_promises', None)
+        extra_lgas = cleaned.pop('extra_lgas', None)
         project = service_call(
             project_service.create_project, request.user, **links,
-            **form.cleaned_data)
+            **cleaned)
+        if linked is not None:
+            project.linked_promises.set(linked)
+        if extra_lgas is not None:
+            project.extra_lgas.set(extra_lgas)
         return Response(project_manage_row(project),
                         status=status.HTTP_201_CREATED)
 

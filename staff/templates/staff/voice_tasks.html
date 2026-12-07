@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}My Tasks · KPN{% endblock %}
+{% block content %}
+<div class="kpn-page">
+<h1 class="kpn-h1">My Tasks</h1>
+{% for row in rows %}
+{% with task=row.task %}
+<div class="kpn-card kpn-card-body" style="margin-bottom:16px">
+<h2 class="kpn-h3">{{ task.title }}</h2>
+<p class="text-sm text-gray-500">Closes {{ task.closes_at|date:'j M Y, H:i' }}</p>
+{% if row.state == 'completed' %}
+<p><span class="kpn-badge kpn-badge-green">Completed</span></p>
+{% elif row.state == 'invalidated' or row.state == 'closed' %}
+<p><span class="kpn-badge kpn-badge-yellow">Not completed</span></p>
+{% else %}
+<p>
+{% if 'SHARE' in task.actions %}<a class="kpn-btn kpn-btn-primary" href="https://www.facebook.com/sharer/sharer.php?u={{ task.post_url|urlencode }}" target="_blank" rel="noopener noreferrer">Share</a>{% endif %}
+{% if 'COMMENT' in task.actions %}<a class="kpn-btn kpn-btn-primary" href="{{ task.post_url }}" target="_blank" rel="noopener noreferrer">Comment</a>{% endif %}
+{% if 'LIKE' in task.actions %}<a class="kpn-btn kpn-btn-primary" href="{{ task.post_url }}" target="_blank" rel="noopener noreferrer">Like</a>{% endif %}
+</p>
+<form method="post" action="{% url 'staff:voice_task_complete' task.pk %}">{% csrf_token %}<button class="kpn-btn kpn-btn-outline">I have done it</button></form>
+{% endif %}
+</div>
+{% endwith %}
+{% empty %}
+<div class="kpn-card kpn-card-body">No tasks yet.</div>
+{% endfor %}
+<div class="kpn-card kpn-card-body" style="margin-bottom:16px">
+<p><strong>My points:</strong> {{ points }}</p>
+<p><strong>My rank:</strong> {% if rank %}{{ rank }}{% else %}—{% endif %}</p>
+</div>
+<h2 class="kpn-h2">Highest Engagers</h2>
+<div class="kpn-card kpn-card-body">
+<table class="kpn-table">
+<thead><tr><th>Rank</th><th>Name</th><th>Points</th></tr></thead>
+<tbody>
+{% for row in engagers %}<tr><td>{{ row.rank }}</td><td>{{ row.user.get_full_name|default:row.user.username }}</td><td>{{ row.points }}</td></tr>{% empty %}<tr><td colspan="3">No engagers yet.</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endblock %}

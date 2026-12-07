@@ -23,10 +23,7 @@ class Command(BaseCommand):
             'Processed {processed}, failed {failed}, '
             'clusters touched {clusters}, '
             'promise candidates {promise_candidates}.'.format(**stats))
-        # Backfill: items processed before the Phase 5 detector
-        # existed get their commitment scan too (idempotent).
-        from intelligence.promise_detection import detect_pending
-        backfill = detect_pending(limit=max(1, options['limit']))
-        self.stdout.write(
-            'Promise detection backfill: {items} items scanned, '
-            '{candidates} candidates on file.'.format(**backfill))
+        # §41 follow-up (owner ruling, 6 Dec 2026): tracker discovery
+        # is 100% manual. The Phase 5 promise-detection backfill that
+        # used to run here was removed — this command creates no
+        # PromiseCandidate, Promise or Project records.

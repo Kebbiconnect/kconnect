@@ -8,7 +8,14 @@ from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.db.models import Count
 from .access import active, editor, manager, items_for
-from .forms import DraftForm, SourceForm, VoicePostForm
+from leadership.capabilities import capabilities_for
+
+
+def _cap(user, capability):
+    """§41: does this user hold an existing tracker capability?"""
+    return bool(user is not None and user.is_authenticated
+                and (user.is_superuser or capability in capabilities_for(user)))
+from .forms import DraftForm, SourceForm, VoicePostForm, VoiceTaskForm
 from .models import Audit, Control, Item, Job, LinkCheck, Source
 from .services import act, save_review, source_current
 
@@ -47,7 +54,10 @@ def index(request):
     control,_=Control.objects.get_or_create(pk=1)
     jobs=Job.objects.filter(item__in=items_for(request.user)).exclude(state='DONE').select_related('item')[:20]
     if manager(request.user):jobs=Job.objects.exclude(state='DONE').select_related('item','source')[:30]
-    return render(request,'editorial/index.html',{'page':page,'kinds':Item.KIND,'states':Item.STATE,'kind':kind,'state':state,'control':control,'feature_enabled':settings.KPN_EDITORIAL_ENABLED,'can_manage':manager(request.user),'can_edit':editor(request.user),'jobs':jobs,'brain_waiting':Item.objects.filter(state='WAITING').count(),'brain_queued':Job.objects.filter(kind='GENERATE',state='QUEUED').count(),'sources':Source.objects.all() if manager(request.user) else [],'links':LinkCheck.objects.select_related('opportunity').order_by('-day','pk')[:20] if editor(request.user) else [],'chart_state_bars':chart_state_bars,'chart_day_bars':chart_day_bars})
+    return render(request,'editorial/index.html',{'page':page,'kinds':Item.KIND,'states':Item.STATE,'kind':kind,'state':state,'control':control,'feature_enabled':settings.KPN_EDITORIAL_ENABLED,'can_manage':manager(request.user),'can_edit':editor(request.user),'jobs':jobs,'brain_waiting':Item.objects.filter(state='WAITING').count(),'brain_queued':Job.objects.filter(kind='GENERATE',state='QUEUED').count(),'sources':Source.objects.all() if manager(request.user) else [],'links':LinkCheck.objects.select_related('opportunity').order_by('-day','pk')[:20] if editor(request.user) else [],'chart_state_bars':chart_state_bars,'chart_day_bars':chart_day_bars,
+    # §41: tracker entry points (existing capabilities only — no new role powers).
+    'can_manage_promises': _cap(request.user, 'MANAGE_PROMISES'),
+    'can_manage_projects': _cap(request.user, 'MANAGE_PROJECTS')})
 
 @login_required
 def detail(request,pk):
@@ -164,6 +174,46 @@ def voice_regenerate(request,pk):
     Audit.objects.create(actor=request.user,action='VOICE_CARD_REGENERATED',detail={'voice_id':post.pk})
     messages.success(request,'Quote card regenerated from the current quote and attribution.')
     return redirect('editorial:voice_edit',pk=post.pk)
+
+# ─── Member Voice Tasks (§40, owner 6 Dec 2026) ───────────────────────
+# Tasks are created by hand, by the Director of Media & Communications
+# only (manager() gate), from a post already published on the KPN
+# Facebook Page. Creating a task notifies every verified member via
+# the voice-task service; the member pages live in the staff app.
+
+@login_required
+def task_list(request):
+    if not manager(request.user):raise PermissionDenied
+    from django.db.models import Q
+    from core.models import VoiceTask
+    tasks=(VoiceTask.objects
+           .annotate(valid_completions=Count('completions',filter=Q(completions__is_valid=True)))
+           .order_by('-created_at'))
+    page=Paginator(tasks,25).get_page(request.GET.get('page'))
+    return render(request,'editorial/tasks.html',{'page':page})
+
+@login_required
+def task_new(request):
+    if not manager(request.user):raise PermissionDenied
+    from core.services import voice_tasks as voice_task_service
+    form=VoiceTaskForm(request.POST or None)
+    if request.method=='POST' and form.is_valid():
+        task=form.save(commit=False)
+        task.actions=form.selected_actions()
+        task.created_by=request.user
+        try:
+            task.full_clean()
+        except ValidationError as exc:
+            for field,texts in exc.message_dict.items():
+                for text in texts:
+                    form.add_error(field if field in form.fields else None,text)
+        else:
+            task.save()
+            voice_task_service.notify_task_created(task)
+            Audit.objects.create(actor=request.user,action='VOICE_TASK_CREATED',detail={'task_id':task.pk})
+            messages.success(request,'Task created. Members have been notified.')
+            return redirect('editorial:task_list')
+    return render(request,'editorial/task_form.html',{'form':form})
 
 @login_required
 @require_POST

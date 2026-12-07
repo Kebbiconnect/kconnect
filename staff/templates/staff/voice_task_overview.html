@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}Task Overview · KPN{% endblock %}
+{% block content %}
+<div class="kpn-page">
+<h1 class="kpn-h1">Task Overview</h1>
+<form method="get" class="grid md:grid-cols-3 gap-3 mb-6">
+<label>Task
+<select name="task" class="kpn-input">
+{% for task in tasks %}<option value="{{ task.pk }}" {% if selected and task.pk == selected.pk %}selected{% endif %}>{{ task.title }}</option>{% endfor %}
+</select></label>
+<button class="kpn-btn kpn-btn-primary">View</button>
+</form>
+{% if selected %}
+<div class="kpn-card kpn-card-body">
+<table class="kpn-table">
+<thead><tr><th>Name</th><th>Role</th><th>LGA</th><th>Ward</th><th>Status</th><th></th></tr></thead>
+<tbody>
+{% for row in rows %}<tr>
+<td>{{ row.member.get_full_name|default:row.member.username }}{% if row.is_executive %} (State Executive){% endif %}</td>
+<td>{{ row.title|default:'' }}</td>
+<td>{{ row.member.lga.name|default:'' }}</td>
+<td>{{ row.member.ward.name|default:'' }}</td>
+<td>{{ row.state }}</td>
+<td>{% if row.can_manage %}<form method="post" action="{% url 'staff:voice_task_invalidate' row.completion.pk %}">{% csrf_token %}<button class="kpn-btn kpn-btn-outline">{% if row.completion.is_valid %}Invalidate{% else %}Restore{% endif %}</button></form>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="6">No members in your area.</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+{% if show_report %}
+<form method="post" action="{% url 'staff:voice_task_report' selected.pk %}" style="margin-top:16px">{% csrf_token %}<button class="kpn-btn kpn-btn-primary">Send task report</button></form>
+{% endif %}
+{% else %}
+<div class="kpn-card kpn-card-body">No tasks yet.</div>
+{% endif %}
+</div>
+{% endblock %}

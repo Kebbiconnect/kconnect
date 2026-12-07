@@ -5,8 +5,13 @@ subjects, barred subjects (self / website administrator / President),
 same-tier-or-upward guidance, decider rules (incl. President-proposed,
 Vice-President-subject on hold), no self-decision, warnings decided like
 everything else, rejection kept with reason/maker/time, one decision
-only, member status applied only on approval, subject notification,
-the visibility matrix, legal-advice bars, and the feature flag.
+only, member status applied only on approval, the visibility matrix,
+legal-advice bars, and the feature flag.
+
+§40 UPDATE (owner, 6 Dec 2026): DISCIPLINE_DECIDED is not on the
+notification allow-list in core/notifications.py, so a decision no
+longer sends the subject an in-app notification; the decision record
+(reason, maker, time) is unchanged and is what the tests below assert.
 """
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
@@ -241,7 +246,7 @@ class ApiProposalTests(DisciplineFixtures):
 
 
 class DecisionRuleTests(DisciplineFixtures):
-    def test_president_approval_applies_suspension_and_notifies(self):
+    def test_president_approval_applies_suspension_and_sends_no_notification(self):
         case = self.propose(self.lga_lead, self.ward_lead)
         decided = svc().decide_case(self.president, case, 'approve', 'Proven.')
         self.assertEqual(decided.status, 'APPROVED')
@@ -252,9 +257,11 @@ class DecisionRuleTests(DisciplineFixtures):
         self.assertEqual(decided.decision_reason, 'Proven.')
         self.ward_lead.refresh_from_db()
         self.assertEqual(self.ward_lead.status, 'SUSPENDED')
-        note = Notification.objects.filter(user=self.ward_lead).last()
-        self.assertIsNotNone(note)
-        self.assertIn('Proven.', note.message)
+        # §40: DISCIPLINE_DECIDED is not on the notification allow-list,
+        # so the decision is recorded (with its reason, above) but the
+        # subject receives no in-app notification.
+        self.assertFalse(
+            Notification.objects.filter(user=self.ward_lead).exists())
 
     def test_rejection_keeps_record_reason_maker_time_and_member(self):
         case = self.propose(self.lga_lead, self.ward_lead)
@@ -267,7 +274,8 @@ class DecisionRuleTests(DisciplineFixtures):
         self.assertTrue(DisciplinaryAction.objects.filter(pk=case.pk).exists())
         self.ward_lead.refresh_from_db()
         self.assertEqual(self.ward_lead.status, 'VERIFIED')
-        self.assertTrue(Notification.objects.filter(user=self.ward_lead).exists())
+        # §40: no DISCIPLINE_DECIDED notification under the allow-list.
+        self.assertFalse(Notification.objects.filter(user=self.ward_lead).exists())
 
     def test_api_rejection_keeps_record(self):
         case = self.propose(self.lga_lead, self.ward_lead)

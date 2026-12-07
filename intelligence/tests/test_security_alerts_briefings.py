@@ -329,15 +329,18 @@ class AlertEngineTests(SecurityFixture):
         # Audit Director. The Assistant (no VERIFY_PROJECTS) is not one.
         self.assertEqual(recipients, {'sec_director', 'alert_auditor'})
         self.assertTrue(all(d.status == 'SENT' for d in deliveries))
+        # §40: INTEL_* events are not on the notification allow-list,
+        # so the dashboard delivery records above are still created but
+        # no in-app Notification row is.
         self.assertEqual(Notification.objects.filter(
-            user=auditor, event='INTEL_PROJECT_VERIFIED_ABANDONED').count(), 1)
+            user=auditor, event='INTEL_PROJECT_VERIFIED_ABANDONED').count(), 0)
         # Re-firing the same event delivers nothing again.
         again = self.fire_once()
         self.assertEqual(again.pk, alert.pk)
         self.assertEqual(Alert.objects.count(), 1)
         self.assertEqual(deliveries.count(), 2)
         self.assertEqual(Notification.objects.filter(
-            user=auditor, event='INTEL_PROJECT_VERIFIED_ABANDONED').count(), 1)
+            user=auditor, event='INTEL_PROJECT_VERIFIED_ABANDONED').count(), 0)
 
     def test_disabled_rule_records_but_delivers_nothing(self):
         self.configure('PROJECT_VERIFIED_ABANDONED', enabled=False,

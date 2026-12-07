@@ -515,6 +515,105 @@ class Promise(models.Model):
         ('COMPLETED_VERIFIED', 'Completed — verified'),
         ('DELAYED', 'Delayed'),
         ('DISPUTED', 'Disputed'),
+        # §41 framework (Part III) statuses, added additively. The six
+        # legacy codes above stay valid so no stored record is rewritten;
+        # forms and status endpoints offer only FRAMEWORK_STATUS_CHOICES
+        # for new changes. Mapping old -> framework is in the §41 report.
+        ('AWAITING_IMPLEMENTATION_EVIDENCE', 'Awaiting implementation evidence'),
+        ('ACTION_REPORTED', 'Action reported'),
+        ('IMPLEMENTATION_VERIFIED', 'Implementation verified'),
+        ('PARTIALLY_DELIVERED', 'Partially delivered'),
+        ('REVISED', 'Revised'),
+        ('FULFILLED_VERIFICATION_PENDING', 'Fulfilled — verification pending'),
+        ('FULFILLED_VERIFIED', 'Fulfilled — verified'),
+        ('DISCONTINUED_WITHDRAWN', 'Discontinued / withdrawn'),
+        ('UNCLEAR_UNDER_REVIEW', 'Unclear / under review'),
+    ]
+    # Framework (Part III) status vocabulary only — the choices the
+    # status forms and endpoints offer for new changes.
+    FRAMEWORK_STATUS_CHOICES = [
+        ('ANNOUNCED', 'Announced'),
+        ('AWAITING_IMPLEMENTATION_EVIDENCE', 'Awaiting implementation evidence'),
+        ('ACTION_REPORTED', 'Action reported'),
+        ('IMPLEMENTATION_VERIFIED', 'Implementation verified'),
+        ('PARTIALLY_DELIVERED', 'Partially delivered'),
+        ('DELAYED', 'Delayed'),
+        ('REVISED', 'Revised'),
+        ('FULFILLED_VERIFICATION_PENDING', 'Fulfilled — verification pending'),
+        ('FULFILLED_VERIFIED', 'Fulfilled — verified'),
+        ('DISCONTINUED_WITHDRAWN', 'Discontinued / withdrawn'),
+        ('UNCLEAR_UNDER_REVIEW', 'Unclear / under review'),
+    ]
+    # Legacy code -> framework equivalent (report §A.3). Used by the
+    # desk to suggest the move; never applied silently by a migration.
+    LEGACY_STATUS_MAP = {
+        'DOCUMENTED': 'AWAITING_IMPLEMENTATION_EVIDENCE',
+        'IN_PROGRESS': 'IMPLEMENTATION_VERIFIED',
+        'COMPLETED_VERIFIED': 'FULFILLED_VERIFIED',
+        'DISPUTED': 'UNCLEAR_UNDER_REVIEW',
+    }
+    # Part VII §10 editorial categories (16) — primary sector stays
+    # SECTOR_CHOICES; this is the optional secondary category.
+    FRAMEWORK_CATEGORY_CHOICES = [
+        ('GOVERNANCE_ADMIN', 'Governance and Public Administration'),
+        ('ROADS_TRANSPORT', 'Roads and Transportation'),
+        ('ELECTRICITY_ENERGY', 'Electricity and Energy'),
+        ('WATER_SANITATION', 'Water and Sanitation'),
+        ('HEALTHCARE', 'Healthcare'),
+        ('EDUCATION_CAT', 'Education'),
+        ('AGRICULTURE_FOOD', 'Agriculture and Food Security'),
+        ('SECURITY_SAFETY', 'Security and Public Safety'),
+        ('YOUTH_EMPOWERMENT', 'Youth Empowerment'),
+        ('EMPLOYMENT_ECONOMIC', 'Employment and Economic Development'),
+        ('DIGITAL_ECONOMY', 'Digital Economy and Technology'),
+        ('COMMUNITY_DEV', 'Community Development'),
+        ('ENVIRONMENT_CLIMATE', 'Environment and Climate'),
+        ('HOUSING_URBAN', 'Housing and Urban Development'),
+        ('SOCIAL_PROTECTION', 'Social Protection'),
+        ('PUBLIC_SERVICE', 'Public Service Delivery'),
+    ]
+    # Part II C promise types.
+    PROMISE_TYPE_CHOICES = [
+        ('NEW', 'New commitment'),
+        ('REAFFIRMED', 'Reaffirmed commitment'),
+        ('REVISED', 'Revised commitment'),
+        ('CONTINUING', 'Continuing commitment'),
+        ('EMERGENCY', 'Emergency intervention pledge'),
+        ('POLICY', 'Policy commitment'),
+        ('SERVICE_DELIVERY', 'Service delivery commitment'),
+    ]
+    # Part II D source types.
+    SOURCE_TYPE_CHOICES = [
+        ('OFFICIAL_DOCUMENT', 'Official government document'),
+        ('RECORDED_SPEECH', 'Recorded speech'),
+        ('PRESS_STATEMENT', 'Press statement'),
+        ('NEWS_REPORT', 'Credible news report'),
+        ('LEGISLATIVE_RECORD', 'Legislative record'),
+        ('BUDGET_DOCUMENT', 'Public budget document'),
+        ('COMMUNITY_TESTIMONY', 'Community testimony'),
+        ('FIELD_OBSERVATION', 'Field observation'),
+        ('OTHER_EVIDENCE', 'Other documented evidence'),
+    ]
+    # Part II E editorial confidence.
+    CONFIDENCE_CHOICES = [
+        ('HIGH', 'High'),
+        ('MODERATE', 'Moderate'),
+        ('LOW', 'Low'),
+    ]
+    # Part II E public display. New records default to PENDING_REVIEW:
+    # nothing is public until an editor approves it (Part IX steps 7-8).
+    DISPLAY_CHOICES = [
+        ('APPROVED', 'Approved'),
+        ('PENDING_REVIEW', 'Pending review'),
+        ('RESTRICTED', 'Restricted'),
+    ]
+    # Part II B geographical scope. Blank = not classified yet; never guessed.
+    SCOPE_CHOICES = [
+        ('COMMUNITY', 'Community'),
+        ('WARD', 'Ward'),
+        ('LGA', 'Local government area'),
+        ('ZONE', 'Senatorial zone'),
+        ('STATEWIDE', 'Statewide'),
     ]
     # Plain-language reader labels for the public tracker.
     STATUS_LABELS = {
@@ -524,6 +623,15 @@ class Promise(models.Model):
         'COMPLETED_VERIFIED': 'Completed — KPN has verified this with evidence',
         'DELAYED': 'Delayed — the promised date has passed or work is behind schedule',
         'DISPUTED': 'Disputed — sources disagree about this promise',
+        'AWAITING_IMPLEMENTATION_EVIDENCE': 'Awaiting implementation evidence — documented, but KPN has not established whether implementation has commenced',
+        'ACTION_REPORTED': 'Action reported — action has been reported, not yet independently established',
+        'IMPLEMENTATION_VERIFIED': 'Implementation verified — KPN has credible evidence implementation has commenced',
+        'PARTIALLY_DELIVERED': 'Partially delivered — a measurable portion has been delivered, the full outcome remains outstanding',
+        'REVISED': 'Revised — the responsible institution has formally changed the scope, timeline or delivery terms',
+        'FULFILLED_VERIFICATION_PENDING': 'Fulfilled — verification pending — the institution claims fulfilment, KPN has not independently verified it',
+        'FULFILLED_VERIFIED': 'Fulfilled — verified — credible evidence establishes the commitment was delivered as promised',
+        'DISCONTINUED_WITHDRAWN': 'Discontinued / withdrawn — the responsible institution has formally withdrawn the commitment',
+        'UNCLEAR_UNDER_REVIEW': 'Unclear / under review — available evidence is insufficient to establish the current status',
     }
     # Sector vocabulary for the public tracker (Promise Tracker redesign,
     # 2026-11-23). Deliberately aligned with campaigns.Campaign
@@ -573,11 +681,90 @@ class Promise(models.Model):
         null=True, blank=True,
         help_text='The date the institution promised completion by. '
                   'Leave blank if no date was announced.')
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='ANNOUNCED')
+    status = models.CharField(max_length=40, choices=STATUS_CHOICES, default='ANNOUNCED')
     sector = models.CharField(
         max_length=20, choices=SECTOR_CHOICES, blank=True, default='',
         help_text='Thematic sector for the public tracker. Leave blank '
                   'until the promise can be classified honestly.')
+    # ── §41 framework fields (Part II) — all additive, all optional. ──
+    # A. Promise identity (continued)
+    promise_type = models.CharField(
+        max_length=20, choices=PROMISE_TYPE_CHOICES, blank=True, default='',
+        help_text='Part II C: the kind of commitment this is.')
+    original_pledge = models.TextField(
+        blank=True,
+        help_text='Part II A: the exact wording of the pledge where available.')
+    official_position = models.CharField(
+        max_length=200, blank=True,
+        help_text='Part II A: the responsible official\'s position, e.g. Governor, Commissioner, Chairman.')
+    expected_outcome = models.TextField(
+        blank=True,
+        help_text='Part II C: what citizens should reasonably expect to be delivered.')
+    expected_timeline = models.CharField(
+        max_length=300, blank=True,
+        help_text='Part II C: the timeline only when explicitly announced or documented. Never invented.')
+    baseline_problem = models.TextField(
+        blank=True,
+        help_text='Part II C: the public issue the promise seeks to address.')
+    target_population = models.TextField(
+        blank=True,
+        help_text='Part II C: beneficiaries or communities, when supported by evidence.')
+    secondary_category = models.CharField(
+        max_length=25, choices=FRAMEWORK_CATEGORY_CHOICES, blank=True, default='',
+        help_text='Part VII §10: optional secondary editorial category.')
+    # B. Geography (continued)
+    community = models.ForeignKey(
+        'intelligence.Community', on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='promises',
+        help_text='Part II B: only when confirmed. Never invented.')
+    geographical_scope = models.CharField(
+        max_length=12, choices=SCOPE_CHOICES, blank=True, default='',
+        help_text='Part II B: Community / Ward / LGA / Senatorial Zone / Statewide. Blank until established.')
+    extra_lgas = models.ManyToManyField(
+        'leadership.LGA', blank=True, related_name='promises_extra',
+        help_text='Part VII §9: additional confirmed LGAs where a promise spans several LGAs.')
+    location_needs_review = models.BooleanField(
+        default=False,
+        help_text='Part VII §9: tick when the exact location is unknown — the known scope is recorded and the missing details are flagged for review, never invented.')
+    # D. Evidence and source documentation (continued)
+    source_title = models.CharField(
+        max_length=300, blank=True,
+        help_text='Part II D: full title of the report or document.')
+    source_publisher = models.CharField(
+        max_length=200, blank=True,
+        help_text='Part II D: government institution, newspaper, broadcaster or other publisher.')
+    source_pub_date = models.DateField(
+        null=True, blank=True,
+        help_text='Part II D: date the source was published.')
+    source_type = models.CharField(
+        max_length=20, choices=SOURCE_TYPE_CHOICES, blank=True, default='',
+        help_text='Part II D / Part VIII §11: the reliability class of the primary source.')
+    supporting_sources = models.TextField(
+        blank=True,
+        help_text='Part II D: additional independent records, one per line (title and URL).')
+    verification_note = models.TextField(
+        blank=True,
+        help_text='Part II D: what has been established and what remains uncertain.')
+    # E. Accountability monitoring
+    editorial_confidence = models.CharField(
+        max_length=10, choices=CONFIDENCE_CHOICES, blank=True, default='',
+        help_text='Part II E: High / Moderate / Low.')
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='promises_reviewed',
+        help_text='Part II E: responsible editorial staff member.')
+    public_display = models.CharField(
+        max_length=15, choices=DISPLAY_CHOICES, default='PENDING_REVIEW',
+        help_text='Part II E / Part IX: Approved / Pending review / Restricted. New records are Pending review and are not public until an editor approves them.')
+    last_reviewed = models.DateField(
+        null=True, blank=True,
+        help_text='Part II E: date of latest editorial review.')
+    outstanding_issues = models.TextField(
+        blank=True,
+        help_text='Part II E / Part VI §7: what remains undelivered or unclear.')
+    next_verification_action = models.TextField(
+        blank=True,
+        help_text='Part II E: what KPN needs to establish next.')
     image = models.ImageField(
         upload_to='promises/', blank=True, null=True,
         help_text='Optional image shown for this promise on the public '
@@ -655,7 +842,10 @@ class Promise(models.Model):
         return bool(self.deadline and self.deadline < today)
 
     def location_label(self):
-        parts = [obj.name for obj in (self.ward, self.lga, self.zone) if obj]
+        parts = [obj.name for obj in (self.community, self.ward, self.lga, self.zone) if obj]
+        for lga in self.extra_lgas.all():
+            if lga.name not in parts:
+                parts.append(lga.name)
         return ', '.join(parts)
 
     def has_verification_evidence(self):
@@ -687,7 +877,7 @@ class PromiseUpdate(models.Model):
     title = models.CharField(max_length=250)
     body = models.TextField(blank=True)
     status_after = models.CharField(
-        max_length=20, choices=Promise.STATUS_CHOICES, blank=True,
+        max_length=40, choices=Promise.STATUS_CHOICES, blank=True,
         help_text='The promise status after this update (blank = unchanged).')
     evidence_title = models.CharField(max_length=200, blank=True)
     evidence_url = models.URLField(max_length=500, blank=True)

@@ -25,6 +25,8 @@ class PromisePhotoHeroTests(TestCase):
             title='Rebuild the Argungu township road',
             description='What was promised.',
             announced_on=timezone.localdate() - timedelta(days=5),
+            # §41: fixture represents a record that was already public.
+            public_display='APPROVED',
             created_by=cls.editor)
 
     def test_list_hero_is_a_photo_hero(self):
