@@ -256,27 +256,30 @@ class SignalGateTests(TestCase):
                                     'text': 'Evidence text.', 'draft': draft}),
                                 content_type='application/json', **AUTH)
 
-    def test_security_signal_waits_for_desk(self):
+    def test_security_signal_auto_publishes(self):
+        # Owner decision, 8 Dec 2026: the signal desk gate is removed —
+        # a SECURITY_RESILIENCE signal auto-publishes like any other.
         response = self._post_signal(
             signal_draft(signal_category='SECURITY_RESILIENCE'),
             'https://example.com/sig-security')
         self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertTrue(response.json()['published'])
         item = Item.objects.get(pk=response.json()['item_id'])
-        self.assertEqual(item.state, 'REVIEW')
-        self.assertFalse(Campaign.objects.exists())
-        # The desk can still publish it.
-        act(self.director, item.pk, 'handoff', item.version, confirmed=True)
+        self.assertNotEqual(item.state, 'REVIEW')
         self.assertTrue(Campaign.objects.filter(
             story_profile__kind='SIGNAL').exists())
 
-    def test_established_signal_waits_for_desk(self):
+    def test_established_signal_auto_publishes(self):
+        # Owner decision, 8 Dec 2026: ESTABLISHED confidence no longer
+        # holds a signal in the desk either.
         response = self._post_signal(
             signal_draft(signal_confidence='ESTABLISHED'),
             'https://example.com/sig-established')
         self.assertEqual(response.status_code, 201, response.content[:400])
+        self.assertTrue(response.json()['published'])
         item = Item.objects.get(pk=response.json()['item_id'])
-        self.assertEqual(item.state, 'REVIEW')
-        self.assertFalse(Campaign.objects.exists())
+        self.assertNotEqual(item.state, 'REVIEW')
+        self.assertTrue(Campaign.objects.exists())
 
     def test_ordinary_signal_auto_publishes(self):
         response = self._post_signal(signal_draft(), 'https://example.com/sig-ordinary')

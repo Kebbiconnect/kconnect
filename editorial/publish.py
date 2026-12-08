@@ -587,14 +587,10 @@ def maybe_auto_publish(item):
     # declaration — both wait for an editor at the desk.
     if not auto_publish_enabled() or item.kind not in ('NEWS', 'OPPORTUNITY', 'SIGNAL'):
         return None
-    if item.kind == 'SIGNAL':
-        # Signal gate (29 Nov 2026): security-themed or established-
-        # confidence signals always wait for the desk, however strong
-        # the rest of the submission is.
-        draft = item.draft or {}
-        if (str(draft.get('signal_category', '') or '').strip().upper() == 'SECURITY_RESILIENCE'
-                or str(draft.get('signal_confidence', '') or '').strip().upper() == 'ESTABLISHED'):
-            return None
+    # Signal gate REMOVED (owner decision, 8 Dec 2026): every validated
+    # SIGNAL auto-publishes, including SECURITY_RESILIENCE signals and
+    # ESTABLISHED-confidence signals. Nothing in the signal lane waits
+    # for the desk any more.
     try:
         return publish_brain_item(item)
     except BrainError as exc:
