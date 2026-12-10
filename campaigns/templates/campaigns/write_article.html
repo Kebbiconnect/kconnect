@@ -115,6 +115,21 @@
                         <div class="text-red-500 text-sm mt-1">{{ form.verification_note.errors }}</div>
                     </div>
                 </div>
+
+                <!-- Source (§48): name + link boxes; the article page
+                     shows them as the Source button when a link is set -->
+                <div class="kpn-card p-6 md:p-10 mt-8 space-y-5">
+                    <div>
+                        <label for="{{ form.source_name.id_for_label }}" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ form.source_name.label }}</label>
+                        {{ form.source_name }}
+                        <div class="text-red-500 text-sm mt-1">{{ form.source_name.errors }}</div>
+                    </div>
+                    <div>
+                        <label for="{{ form.source_url.id_for_label }}" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ form.source_url.label }}</label>
+                        {{ form.source_url }}
+                        <div class="text-red-500 text-sm mt-1">{{ form.source_url.errors }}</div>
+                    </div>
+                </div>
             </div>
 
             <!-- Right: Settings Sidebar (25% width on desktop) -->

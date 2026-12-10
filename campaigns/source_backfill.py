@@ -15,13 +15,22 @@ _SOURCE_TAIL_RE = re.compile(r'\n*\s*Source:\s*https?://\S+\s*$')
 
 
 def source_name_for(item):
-    """Best source display name for an editorial Item (or '')."""
+    """Best source display name for an editorial Item (or '').
+
+    §48: the item's own recorded name (original['source_name'] — set
+    by the brain payload, by discovery, or by the owner in the desk
+    Source name box) wins over the monitored Source's name, so an
+    owner correction on the desk is what publishes. Discovery sets
+    both to the same value, so nothing changes until edited."""
     if item is None:
         return ''
+    original = getattr(item, 'original', None) or {}
+    recorded = str(original.get('source_name', '') or '')[:200]
+    if recorded:
+        return recorded
     if getattr(item, 'source_id', None) and getattr(item.source, 'name', ''):
         return item.source.name
-    original = getattr(item, 'original', None) or {}
-    return str(original.get('source_name', '') or '')[:200]
+    return ''
 
 
 def name_from_url(url):

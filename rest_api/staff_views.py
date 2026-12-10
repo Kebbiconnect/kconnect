@@ -2388,6 +2388,7 @@ class StoryRedactView(APIView):
 # ─── B. Editorial brain workspace (screens 195–197) ──────────────────────────
 
 def editorial_item_row(item):
+    from campaigns.source_backfill import source_name_for
     return {
         'id': item.pk, 'key': item.key, 'kind': item.kind,
         'kind_label': item.get_kind_display(),
@@ -2395,7 +2396,10 @@ def editorial_item_row(item):
         'title': item.title,
         'source': ({'id': item.source.pk, 'name': item.source.name}
                    if item.source_id else None),
-        'source_url': item.source_url,
+        # §48: resolved attribution for the app desk Source boxes —
+        # the same values the publish paths will stamp on the article.
+        'source_name': source_name_for(item),
+        'source_url': item.source_url or (item.original or {}).get('source_url', '') or '',
         'article': item.article_id, 'opportunity': item.opportunity_id,
         'report': item.report_id, 'community_report': item.community_report_id,
         'version': item.version,

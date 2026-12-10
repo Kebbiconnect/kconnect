@@ -147,6 +147,28 @@ class ArticleForm(forms.ModelForm):
     verification_note = forms.CharField(
         required=False, label='Verification status', widget=_section_textarea())
 
+    # Source attribution (§48, owner 10 Dec 2026): the form had no
+    # source box, so a form-written article went out with empty
+    # source_name/source_url and no Source button in public view.
+    # The fields already exist on Campaign (v2.4.4) — no migration.
+    source_name = forms.CharField(
+        max_length=200, required=False, label='Source name',
+        widget=forms.TextInput(attrs={
+            'placeholder': 'e.g. Punch Newspapers',
+            'class': 'block w-full rounded-md border border-gray-300 dark:border-gray-600 '
+                     'bg-white dark:bg-gray-700 text-gray-900 dark:text-white '
+                     'px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-kpn-green',
+        }))
+    source_url = forms.URLField(
+        max_length=500, required=False, label='Source link',
+        assume_scheme='https',
+        widget=forms.URLInput(attrs={
+            'placeholder': 'https://...',
+            'class': 'block w-full rounded-md border border-gray-300 dark:border-gray-600 '
+                     'bg-white dark:bg-gray-700 text-gray-900 dark:text-white '
+                     'px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-kpn-green',
+        }))
+
     class Meta:
         model = Campaign
         fields = [
@@ -154,7 +176,7 @@ class ArticleForm(forms.ModelForm):
             'reporter_credit', 'lga', 'ward', 'location',
             'featured_image', 'meta_description', 'content_json',
             'what_happened', 'where_and_when', 'why_it_matters',
-            'verification_note',
+            'verification_note', 'source_name', 'source_url',
         ]
 
     def __init__(self, *args, **kwargs):

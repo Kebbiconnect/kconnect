@@ -106,6 +106,16 @@ class DraftForm(forms.Form):
     # bottom of the desk form, never inside the body.
     END_SECTION_FIELDS=['what_happened','where_and_when','why_it_matters','verification_note']
     END_SECTION_LABELS={'verification_note':'Verification status'}
+    # Source boxes (§48, owner 10 Dec 2026): kinds that publish with
+    # source attribution get Source name + Source link boxes at the
+    # bottom of the desk form, prefilled from the item, so the owner
+    # can put or correct the source before publishing. Saving writes
+    # them to item.source_url / original['source_name'] — exactly
+    # where the publish paths read them (see services.save_review).
+    # REPORT_EDIT/COMMUNITY_EDIT and the internal kinds publish no
+    # article and are unchanged.
+    SOURCE_FIELDS=['source_name','source_url']
+    SOURCE_KINDS={'NEWS','SIGNAL','VOICE','IMPACT','OPPORTUNITY'}
     def __init__(self,*args,item,**kwargs):
         super().__init__(*args,**kwargs)
         names={
@@ -115,6 +125,7 @@ class DraftForm(forms.Form):
             'COMMUNITY_EDIT':['title','what_happened','who_was_involved','why_is_it_important','notes'],
         }.get(item.kind,['title','body','notes'])
         self.end_section_names=list(self.END_SECTION_FIELDS) if item.kind=='NEWS' else []
+        self.source_names=list(self.SOURCE_FIELDS) if item.kind in self.SOURCE_KINDS else []
         for name in names+self.end_section_names:
             initial=item.draft.get(name,item.title if name=='title' else '')
             if name=='category' and item.kind in {'NEWS','OPPORTUNITY'}:
@@ -130,5 +141,16 @@ class DraftForm(forms.Form):
                 self.fields[name]=forms.CharField(required=False,max_length=20000,widget=forms.Textarea(attrs={'rows':4}),initial=initial,**extra)
             else:
                 self.fields[name]=forms.CharField(required=name=='title',max_length=300 if name=='title' else 20000,widget=forms.TextInput if name in {'title','provider','deadline','application_link'} else forms.Textarea(attrs={'rows':6}),initial=initial)
+        if self.source_names:
+            from campaigns.source_backfill import source_name_for
+            original=item.original or {}
+            self.fields['source_name']=forms.CharField(
+                required=False,max_length=200,label='Source name',
+                initial=source_name_for(item))
+            self.fields['source_url']=forms.URLField(
+                required=False,max_length=1000,label='Source link',
+                assume_scheme='https',
+                initial=item.source_url or original.get('source_url','') or '')
         self.fields['version'].initial=item.version
         self.end_section_bound=[self[name] for name in self.end_section_names]
+        self.source_bound=[self[name] for name in self.source_names]

@@ -111,10 +111,41 @@ def save_review(user,item_id,data,version):
     if item.state not in {'WAITING','REVIEW'}:raise ValidationError('This item has already been handed off or closed.')
     if item.version!=version:raise ValidationError('This draft changed. Reload before saving.')
     allowed={'title','body','category','provider','requirements','benefits','application_link','deadline','content','what_happened','who_was_involved','why_is_it_important','notes','lga','signal_category','signal_confidence','signal_observation','signal_horizon','who_is_affected','why_it_matters','what_is_unknown','signal_change_condition','what_to_watch','where_and_when','verification_note'}
+    # Source boxes (§48, owner 10 Dec 2026): source_name/source_url are
+    # item attribution, not draft content — they are popped out of the
+    # draft payload and persisted where the publish paths read them
+    # (item.source_url; original['source_name'] via source_name_for).
+    # Absent keys leave the item's source untouched; present-but-empty
+    # clears it (the owner emptying the box).
+    data=dict(data)
+    source_url=data.pop('source_url',None)
+    source_name=data.pop('source_name',None)
+    if source_url is not None:
+        if not isinstance(source_url,str) or len(source_url)>1000:raise ValidationError('Invalid source link.')
+        source_url=source_url.strip()
+        if source_url:
+            from django.core.validators import URLValidator
+            try:URLValidator(schemes=['http','https'])(source_url)
+            except ValidationError:raise ValidationError('Enter a valid source link (https://...).')
+    if source_name is not None and not isinstance(source_name,str):raise ValidationError('Invalid source name.')
     if any(k not in allowed or not isinstance(v,str) or len(v)>20000 for k,v in data.items()):raise ValidationError('Invalid draft fields.')
     if not data.get('title','').strip() or len(data['title'])>300:raise ValidationError('A title of at most 300 characters is required.')
-    item.draft=data;item.title=data['title'];item.state='REVIEW';item.reviewed_by=user;item.version+=1;item.save()
-    Audit.objects.create(item=item,actor=user,action='DRAFT_EDITED',detail={'version':item.version})
+    item.draft=data;item.title=data['title'];item.state='REVIEW';item.reviewed_by=user;item.version+=1
+    if source_url is not None:item.source_url=source_url
+    if (source_url is not None or source_name is not None) and item.kind not in {'REPORT_EDIT','COMMUNITY_EDIT'}:
+        # Never rewrite a report item's original: its fingerprint is
+        # the source_current guard for apply. For publishing kinds the
+        # original copy is synced too, because publish.py falls back
+        # to original['source_url'] — an owner clearing the box must
+        # not see the old link resurrect at publish.
+        original=dict(item.original or {})
+        if source_url is not None:original['source_url']=source_url
+        if source_name is not None:original['source_name']=source_name.strip()[:200]
+        item.original=original
+    item.save()
+    detail={'version':item.version}
+    if source_url is not None or source_name is not None:detail['source_edited']=True
+    Audit.objects.create(item=item,actor=user,action='DRAFT_EDITED',detail=detail)
     return item
 
 @transaction.atomic
