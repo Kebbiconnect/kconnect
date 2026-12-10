@@ -139,7 +139,12 @@ class AutoPublishApiTests(TestCase):
         article = Campaign.objects.get(slug=response.json()['slug'])
         self.assertTrue(article.featured_image)
 
-    def test_broken_image_url_does_not_block_publishing(self):
+    def test_broken_image_url_holds_story_for_retry(self):
+        # §49 (owner rule 7 Dec 2026, crash report 10 Dec 2026): this
+        # test previously pinned the old publish-imageless-with-warning
+        # behaviour. News must carry a real image, so a supplied image
+        # that cannot be attached now holds the story in REVIEW with a
+        # stable code instead of publishing it imageless.
         payload = {
             'kind': 'NEWS', 'title': 'Kebbi school wins prize',
             'source_url': 'https://example.com/kebbi-school',
@@ -150,10 +155,10 @@ class AutoPublishApiTests(TestCase):
         with mock.patch.object(publish.requests, 'get', side_effect=RuntimeError('boom')):
             response = self._post_candidate(payload)
         self.assertEqual(response.status_code, 201)
-        self.assertTrue(response.json()['published'])
-        self.assertEqual(response.json()['image_warning'], 'image_download_failed')
-        article = Campaign.objects.get(slug=response.json()['slug'])
-        self.assertFalse(article.featured_image)
+        self.assertFalse(response.json()['published'])
+        self.assertEqual(response.json()['publish_error'], 'image_download_failed')
+        self.assertEqual(response.json()['state'], 'REVIEW')
+        self.assertFalse(Campaign.objects.exists())
 
 
 @override_settings(KPN_EDITORIAL_ENABLED=True, KPN_EDITORIAL_BRAIN_TOKEN=TOKEN,

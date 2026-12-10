@@ -19,12 +19,19 @@ Safeguards that remain:
   owner), falling back to a verified editor, then a superuser. Public
   pages never show that person: they show only the reporter credit
   ("KPN Editorial Team").
-- An image problem never blocks the story: the article publishes without
-  the image and the failure is reported back in the result/audit.
+- An image that was supplied but cannot be attached blocks the publish
+  cleanly (owner rule, 7 Dec 2026: news must carry a real image, never
+  go out imageless because an upload died; §49, 10 Dec 2026): the
+  publish raises a stable BrainError code, the whole transaction rolls
+  back, and the item stays in REVIEW with its draft intact for retry.
+  Before §49 a storage failure inside _attach_image escaped unhandled:
+  publish-item returned a 500 and auto-publish-on-submit rolled back
+  the submission itself, losing the story.
 """
 import base64
 import binascii
 import io
+import logging
 import re
 from datetime import date
 from difflib import SequenceMatcher
@@ -41,12 +48,21 @@ from .fetch import FetchError, canonical
 from .models import Audit, Job
 from .services import unique_slug
 
+logger = logging.getLogger(__name__)
+
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 IMAGE_EXTENSIONS = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}
 
 
 def auto_publish_enabled():
     return bool(getattr(settings, 'KPN_EDITORIAL_AUTO_PUBLISH', False))
+
+
+def _original(item):
+    """The item's original-evidence dict, or {} when the stored JSON
+    is not an object (defensive: a malformed original must produce a
+    clean publish outcome, never an AttributeError crash — §49)."""
+    return item.original if isinstance(item.original, dict) else {}
 
 
 def _norm_title(value):
@@ -184,6 +200,11 @@ def _image_bytes(draft):
     """Return (bytes, warning) for the draft's image, or (None, warning)."""
     encoded = (draft.get('image_base64') or '').strip()
     if encoded:
+        # Brains commonly send a data: URI and/or line-wrapped base64;
+        # accept both instead of failing the publish (§49).
+        if encoded[:5].lower() == 'data:' and ',' in encoded:
+            encoded = encoded.split(',', 1)[1]
+        encoded = ''.join(encoded.split())
         try:
             raw = base64.b64decode(encoded, validate=True)
         except (binascii.Error, ValueError):
@@ -219,14 +240,28 @@ def _checked_image(raw):
 def _attach_image(article, draft):
     """Attach the draft image as the article's featured image.
 
-    Returns a warning code ('' when attached or no image was supplied)."""
+    Returns '' when attached or no image was supplied. When an image
+    WAS supplied but cannot be attached — undecodable, download
+    failed, invalid, oversized, or the media storage save itself
+    fails — raises BrainError with a stable code (§49). The publish
+    transaction rolls back, so no imageless article is left live and
+    the item stays in REVIEW for a retry with a fixed image."""
+    supplied = bool((draft.get('image_base64') or '').strip()
+                    or (draft.get('image_url') or '').strip())
     found, warning = _image_bytes(draft)
     if found is None:
-        return warning
+        if supplied:
+            raise BrainError(warning or 'image_attach_failed')
+        return ''
     raw, fmt = found
     from django.core.files.base import ContentFile
     name = f'{article.slug}.{IMAGE_EXTENSIONS[fmt]}'
-    article.featured_image.save(name, ContentFile(raw), save=True)
+    try:
+        article.featured_image.save(name, ContentFile(raw), save=True)
+    except Exception:
+        logger.exception('featured image save failed for article %s',
+                         article.slug)
+        raise BrainError('image_attach_failed')
     return ''
 
 
@@ -240,7 +275,7 @@ def publish_brain_item(item, overrides=None):
         raise BrainError('kind_not_publishable')
     if item.state not in ('REVIEW', 'WAITING'):
         raise BrainError('item_not_publishable_state')
-    if item.original.get('synthetic'):
+    if _original(item).get('synthetic'):
         raise BrainError('synthetic_not_publishable')
     draft = dict(item.draft or {})
     if overrides:
@@ -258,7 +293,7 @@ def publish_brain_item(item, overrides=None):
         item.kind, draft['title'],
         application_link=draft.get('application_link', ''),
         exclude_item_pk=item.pk,
-        source_url=(item.source_url or item.original.get('source_url', '') or ''),
+        source_url=str(item.source_url or _original(item).get('source_url', '') or ''),
         body=draft.get('body', ''))
     if level == 'exact':
         item.state = 'DISMISSED'
@@ -277,7 +312,7 @@ def publish_brain_item(item, overrides=None):
         from campaigns.models import Campaign
         from campaigns.source_backfill import name_from_url, source_name_for
         paragraphs = [p.strip() for p in draft['body'].split('\n') if p.strip()]
-        source_url = (item.source_url or item.original.get('source_url', '') or '')[:500]
+        source_url = str(item.source_url or _original(item).get('source_url', '') or '')[:500]
         source_line = f'Source: {source_url}'.strip()
         # v2.4.4: the source is stored in dedicated fields and rendered
         # as a link BUTTON on the article page — no more dead text line
@@ -345,7 +380,7 @@ def publish_brain_item(item, overrides=None):
         from campaigns.models import Campaign
         from campaigns.source_backfill import name_from_url, source_name_for
         paragraphs = [p.strip() for p in draft['body'].split('\n') if p.strip()]
-        source_url = (item.source_url or item.original.get('source_url', '') or '')[:500]
+        source_url = str(item.source_url or _original(item).get('source_url', '') or '')[:500]
         source_line = f'Source: {source_url}'.strip()
         blocks = [{'type': 'paragraph', 'data': {'text': str(escape(p))}} for p in paragraphs]
         article = Campaign.objects.create(
@@ -433,15 +468,19 @@ def publish_brain_item(item, overrides=None):
             is_summary=is_summary,
             attribution=attribution[:200],
             platform=str(draft.get('platform', '') or '').strip().upper(),
-            source_url=(item.source_url or item.original.get('source_url', '') or ''),
+            source_url=str(item.source_url or _original(item).get('source_url', '') or ''),
             post_date=post_date,
             category=draft.get('category', 'COMMUNITY'),
             lga=resolve_lga(draft.get('lga', '')),
             status='PUBLISHED',
             published_at=timezone.now(),
             reviewed_by=publishing_author())
-        card = render_card(post)
-        post.card_image.save(f'voice-post-{post.pk}.png', card, save=True)
+        try:
+            card = render_card(post)
+            post.card_image.save(f'voice-post-{post.pk}.png', card, save=True)
+        except Exception:
+            logger.exception('voice card save failed for post %s', post.pk)
+            raise BrainError('image_attach_failed')
         result = {'published': True, 'kind': 'VOICE', 'slug': f'voice-post-{post.pk}',
                   'url_path': '/civic/community-voice/',
                   'image_warning': ''}
@@ -466,7 +505,7 @@ def publish_brain_item(item, overrides=None):
         from campaigns.models import Campaign
         from campaigns.source_backfill import name_from_url, source_name_for
         paragraphs = [p.strip() for p in draft['body'].split('\n') if p.strip()]
-        source_url = (item.source_url or item.original.get('source_url', '') or '')[:500]
+        source_url = str(item.source_url or _original(item).get('source_url', '') or '')[:500]
         source_line = f'Source: {source_url}'.strip()
         blocks = [{'type': 'paragraph', 'data': {'text': str(escape(p))}} for p in paragraphs]
         article = Campaign.objects.create(
@@ -540,7 +579,7 @@ def publish_brain_item(item, overrides=None):
         deadline = None
         if draft.get('deadline', '').strip():
             deadline = date.fromisoformat(draft['deadline'].strip())
-        source_url = item.source_url or item.original.get('source_url', '')
+        source_url = str(item.source_url or _original(item).get('source_url', '') or '')
         opportunity = Opportunity.objects.create(
             title=draft['title'], slug=unique_slug(Opportunity, draft['title']),
             category=draft['category'], provider=draft['provider'][:200],
@@ -600,6 +639,18 @@ def maybe_auto_publish(item):
     try:
         return publish_brain_item(item)
     except BrainError as exc:
+        code = exc.code
+    except Exception:
+        # §49: an unexpected publish failure must never crash the
+        # submission or lose the draft. The publish transaction has
+        # rolled back; the item stays in REVIEW and the brain gets a
+        # stable code it can report and retry from.
+        logger.exception('auto-publish crashed for item %s', item.pk)
+        code = 'publish_failed'
+    try:
         Audit.objects.create(item=item, action='CLAUDE_AUTO_PUBLISH_FAILED',
-                             detail={'code': exc.code})
-        return {'published': False, 'publish_error': exc.code}
+                             detail={'code': code})
+    except Exception:
+        logger.exception('auto-publish failure audit failed for item %s',
+                         item.pk)
+    return {'published': False, 'publish_error': code}

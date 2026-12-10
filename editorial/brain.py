@@ -323,7 +323,8 @@ def validate_draft(item, result):
         # a voice item with no source URL cannot be published.
         from core.models import CommunityReport
 
-        if not (item.source_url or item.original.get('source_url')):
+        original = item.original if isinstance(item.original, dict) else {}
+        if not (item.source_url or original.get('source_url')):
             raise BrainError('missing_voice_source')
         anonymous = result.get('anonymous')
         is_anonymous = anonymous is True or str(anonymous or '').strip().lower() == 'true'
@@ -390,8 +391,10 @@ def validate_draft(item, result):
             if parsed < timezone.localdate():
                 raise BrainError('deadline_passed')
         if result.get('application_link'):
-            supplied = {link.get('url') for link in item.original.get('application_links', []) if isinstance(link, dict)}
-            supplied.add(item.original.get('source_url', ''))
+            original = item.original if isinstance(item.original, dict) else {}
+            links = original.get('application_links', [])
+            supplied = {link.get('url') for link in links if isinstance(link, dict)} if isinstance(links, list) else set()
+            supplied.add(original.get('source_url', ''))
             supplied.add(item.source_url or '')
             if result['application_link'] not in supplied:
                 raise BrainError('unsupported_application_link')
@@ -483,6 +486,8 @@ def submit_candidate(payload):
     # link) already matches something live or already tracked.
     from .publish import duplicate_conflict
     draft_in = payload.get('draft') or {}
+    if not isinstance(draft_in, dict):
+        raise BrainError('invalid_draft_object')
     level, _match = duplicate_conflict(
         kind, str(draft_in.get('title') or title),
         application_link=str(draft_in.get('application_link') or ''),

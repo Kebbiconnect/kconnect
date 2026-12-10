@@ -27,6 +27,7 @@ and publish-item refuses. Synthetic items can never publish either way.
 """
 import hmac
 import json
+import logging
 import uuid
 
 from django.conf import settings
@@ -36,6 +37,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .brain import BrainError, submit_candidate, submit_draft, waiting_items
 from .models import Audit, Item, Job
+
+logger = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 1_000_000
 # submit-item / publish-item may carry a base64 featured image for a story.
@@ -103,6 +106,10 @@ def inbox(request):
             results.append({'item_id': entry.get('item_id'), 'status': 'rejected', 'code': 'malformed'})
         except BrainError as exc:
             results.append({'item_id': entry.get('item_id'), 'status': 'rejected', 'code': exc.code})
+        except Exception:
+            # §49: one entry's unexpected failure must not 500 the batch.
+            logger.exception('brain inbox entry crashed')
+            results.append({'item_id': entry.get('item_id'), 'status': 'rejected', 'code': 'submit_failed'})
     accepted = sum(1 for row in results if row['status'] == 'accepted')
     Audit.objects.create(action='BRAIN_INBOX_WRITE',
                          detail={'accepted': accepted, 'rejected': len(results) - accepted})
@@ -130,6 +137,9 @@ def submit_item(request):
         item = submit_candidate(payload)
     except BrainError as exc:
         return JsonResponse({'status': 'rejected', 'code': exc.code}, status=400)
+    except Exception:
+        logger.exception('brain submit-item crashed')
+        return JsonResponse({'status': 'rejected', 'code': 'submit_failed'}, status=500)
     body = {'item_id': item.pk, 'status': 'accepted',
             'state': item.state, 'version': item.version}
     publish_result = getattr(item, '_publish_result', None)
@@ -165,6 +175,12 @@ def publish_item(request):
         result = publish_brain_item(item, overrides=payload.get('draft_overrides') or None)
     except BrainError as exc:
         return JsonResponse({'status': 'rejected', 'code': exc.code}, status=400)
+    except Exception:
+        # §49: a publish crash returns a stable code, never an HTML 500;
+        # the publish transaction rolled back and the item stays in
+        # REVIEW for retry.
+        logger.exception('brain publish-item crashed for item %s', item.pk)
+        return JsonResponse({'status': 'rejected', 'code': 'publish_failed'}, status=500)
     if result.get('duplicate'):
         # Already live: the item was dismissed as a duplicate, nothing to fix.
         return JsonResponse({'item_id': item.pk, 'state': item.state, **result}, status=200)

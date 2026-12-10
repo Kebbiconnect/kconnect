@@ -130,6 +130,12 @@ def save_review(user,item_id,data,version):
     if source_name is not None and not isinstance(source_name,str):raise ValidationError('Invalid source name.')
     if any(k not in allowed or not isinstance(v,str) or len(v)>20000 for k,v in data.items()):raise ValidationError('Invalid draft fields.')
     if not data.get('title','').strip() or len(data['title'])>300:raise ValidationError('A title of at most 300 characters is required.')
+    # §49: the desk form has no image box, so a desk edit must not drop
+    # the brain-supplied featured image from the stored draft — carry
+    # it over unless the save explicitly replaces it.
+    for _img_field in ('image_base64','image_url'):
+        if _img_field not in data and isinstance(item.draft,dict) and item.draft.get(_img_field):
+            data[_img_field]=item.draft[_img_field]
     item.draft=data;item.title=data['title'];item.state='REVIEW';item.reviewed_by=user;item.version+=1
     if source_url is not None:item.source_url=source_url
     if (source_url is not None or source_name is not None) and item.kind not in {'REPORT_EDIT','COMMUNITY_EDIT'}:
@@ -203,6 +209,14 @@ def act(user,item_id,action,version,confirmed=False):
             from .publish import _primary_lga as _primary_lga, _additional_lga_rows as _additional_lga_rows
             item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_primary_lga(d),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name,what_happened=d.get('what_happened',''),where_and_when=d.get('where_and_when',''),why_it_matters=d.get('why_it_matters',''),verification_note=d.get('verification_note',''))
             _additional_lga_rows(item.article,d)
+            # §49: attach the draft's featured image on the desk path too
+            # (it was silently dropped, publishing the story imageless).
+            # A supplied image that cannot attach fails the handoff
+            # cleanly and the item stays in REVIEW for retry.
+            from .brain import BrainError as _BrainError2
+            from .publish import _attach_image as _attach_image
+            try:_attach_image(item.article,d)
+            except _BrainError2 as _exc:raise ValidationError(f'Publishing failed: {_exc.code}')
             if auto:
                 # KPN Media Phase 1: a handoff that publishes immediately
                 # must allocate the permanent Story ID inside this
