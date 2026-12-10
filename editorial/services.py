@@ -110,7 +110,7 @@ def save_review(user,item_id,data,version):
     item=Item.objects.select_for_update().get(pk=item_id)
     if item.state not in {'WAITING','REVIEW'}:raise ValidationError('This item has already been handed off or closed.')
     if item.version!=version:raise ValidationError('This draft changed. Reload before saving.')
-    allowed={'title','body','category','provider','requirements','benefits','application_link','deadline','content','what_happened','who_was_involved','why_is_it_important','notes','lga','signal_category','signal_confidence','signal_observation','signal_horizon','who_is_affected','why_it_matters','what_is_unknown','signal_change_condition','what_to_watch'}
+    allowed={'title','body','category','provider','requirements','benefits','application_link','deadline','content','what_happened','who_was_involved','why_is_it_important','notes','lga','signal_category','signal_confidence','signal_observation','signal_horizon','who_is_affected','why_it_matters','what_is_unknown','signal_change_condition','what_to_watch','where_and_when','verification_note'}
     if any(k not in allowed or not isinstance(v,str) or len(v)>20000 for k,v in data.items()):raise ValidationError('Invalid draft fields.')
     if not data.get('title','').strip() or len(data['title'])>300:raise ValidationError('A title of at most 300 characters is required.')
     item.draft=data;item.title=data['title'];item.state='REVIEW';item.reviewed_by=user;item.version+=1;item.save()
@@ -170,7 +170,7 @@ def act(user,item_id,action,version,confirmed=False):
             published_live=auto
             from .brain import resolve_lga as _resolve_lga
             from .publish import _primary_lga as _primary_lga, _additional_lga_rows as _additional_lga_rows
-            item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_primary_lga(d),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name)
+            item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_primary_lga(d),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name,what_happened=d.get('what_happened',''),where_and_when=d.get('where_and_when',''),why_it_matters=d.get('why_it_matters',''),verification_note=d.get('verification_note',''))
             _additional_lga_rows(item.article,d)
             if auto:
                 # KPN Media Phase 1: a handoff that publishes immediately

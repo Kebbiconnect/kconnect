@@ -2468,6 +2468,29 @@ class EditorialItemDetailView(APIView):
         })
         return Response(data)
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    def post(self, request, pk):
+        """Save the item's private draft (§47: the app editorial desk
+        form — including the NEWS end-section boxes — writes through
+        the SAME save_review service the web desk form uses, so field
+        validation, version checks and audit rows are identical)."""
+        from editorial import access as editorial_access
+        from editorial.services import save_review
+        item = get_object_or_404(editorial_access.items_for(request.user), pk=pk)
+        try:
+            version = int(request.data.get('version', item.version))
+        except (TypeError, ValueError):
+            raise ValidationError({'version': ['A valid draft version is required.']})
+        data = {key: value for key, value in request.data.items()
+                if key != 'version' and isinstance(value, str)}
+        try:
+            save_review(request.user, pk, data, version)
+        except DjangoPermissionDenied:
+            raise PermissionDenied('Your KPN role does not permit this action.')
+        except DjangoValidationError as exc:
+            raise ValidationError({'non_field_errors': exc.messages})
+        return self.get(request, pk)
+
 
 def editorial_source_row(source):
     return {

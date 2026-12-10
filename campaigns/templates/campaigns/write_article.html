@@ -91,6 +91,30 @@
                     <!-- Hidden field where Editor.js JSON is saved -->
                     {{ form.content_json }}
                 </div>
+
+                <!-- Article end sections (§47): four boxes at the bottom -->
+                <div class="kpn-card p-6 md:p-10 mt-8 space-y-5">
+                    <div>
+                        <label for="{{ form.what_happened.id_for_label }}" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ form.what_happened.label }}</label>
+                        {{ form.what_happened }}
+                        <div class="text-red-500 text-sm mt-1">{{ form.what_happened.errors }}</div>
+                    </div>
+                    <div>
+                        <label for="{{ form.where_and_when.id_for_label }}" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ form.where_and_when.label }}</label>
+                        {{ form.where_and_when }}
+                        <div class="text-red-500 text-sm mt-1">{{ form.where_and_when.errors }}</div>
+                    </div>
+                    <div>
+                        <label for="{{ form.why_it_matters.id_for_label }}" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ form.why_it_matters.label }}</label>
+                        {{ form.why_it_matters }}
+                        <div class="text-red-500 text-sm mt-1">{{ form.why_it_matters.errors }}</div>
+                    </div>
+                    <div>
+                        <label for="{{ form.verification_note.id_for_label }}" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ form.verification_note.label }}</label>
+                        {{ form.verification_note }}
+                        <div class="text-red-500 text-sm mt-1">{{ form.verification_note.errors }}</div>
+                    </div>
+                </div>
             </div>
 
             <!-- Right: Settings Sidebar (25% width on desktop) -->

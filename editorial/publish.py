@@ -301,7 +301,13 @@ def publish_brain_item(item, overrides=None):
             reporter_credit='KPN_EDITORIAL',
             source_url=source_url,
             source_name=(source_name_for(item) or name_from_url(source_url)) if source_url else '',
-            meta_description=_excerpt(draft['body']))
+            meta_description=_excerpt(draft['body']),
+            # Article end sections (§47): stored as fields, rendered
+            # in their own boxes below the article — never body text.
+            what_happened=draft.get('what_happened', ''),
+            where_and_when=draft.get('where_and_when', ''),
+            why_it_matters=draft.get('why_it_matters', ''),
+            verification_note=draft.get('verification_note', ''))
         # KPN Media Phase 1: every published article carries a permanent
         # Story ID. Allocation runs inside this publish transaction; if
         # it fails, the whole publish rolls back and the item stays in

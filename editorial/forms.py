@@ -101,6 +101,11 @@ class SourceForm(forms.ModelForm):
 
 class DraftForm(forms.Form):
     version=forms.IntegerField(min_value=1,widget=forms.HiddenInput)
+    # Article end sections (§47, owner 9 Dec 2026): on a NEWS item the
+    # four closing paragraphs are edited in their own boxes at the
+    # bottom of the desk form, never inside the body.
+    END_SECTION_FIELDS=['what_happened','where_and_when','why_it_matters','verification_note']
+    END_SECTION_LABELS={'verification_note':'Verification status'}
     def __init__(self,*args,item,**kwargs):
         super().__init__(*args,**kwargs)
         names={
@@ -109,7 +114,8 @@ class DraftForm(forms.Form):
             'REPORT_EDIT':['title','content','notes'],
             'COMMUNITY_EDIT':['title','what_happened','who_was_involved','why_is_it_important','notes'],
         }.get(item.kind,['title','body','notes'])
-        for name in names:
+        self.end_section_names=list(self.END_SECTION_FIELDS) if item.kind=='NEWS' else []
+        for name in names+self.end_section_names:
             initial=item.draft.get(name,item.title if name=='title' else '')
             if name=='category' and item.kind in {'NEWS','OPPORTUNITY'}:
                 # Category is a dropdown of the REAL backend categories for
@@ -119,6 +125,10 @@ class DraftForm(forms.Form):
                 from core.models import Opportunity
                 choices=(Campaign.CATEGORY_CHOICES if item.kind=='NEWS' else Opportunity.CATEGORY_CHOICES)
                 self.fields[name]=forms.ChoiceField(choices=choices,required=True,initial=initial if initial in dict(choices) else '')
+            elif name in self.end_section_names:
+                extra={'label':self.END_SECTION_LABELS[name]} if name in self.END_SECTION_LABELS else {}
+                self.fields[name]=forms.CharField(required=False,max_length=20000,widget=forms.Textarea(attrs={'rows':4}),initial=initial,**extra)
             else:
                 self.fields[name]=forms.CharField(required=name=='title',max_length=300 if name=='title' else 20000,widget=forms.TextInput if name in {'title','provider','deadline','application_link'} else forms.Textarea(attrs={'rows':6}),initial=initial)
         self.fields['version'].initial=item.version
+        self.end_section_bound=[self[name] for name in self.end_section_names]

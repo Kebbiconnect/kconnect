@@ -112,6 +112,16 @@ class Campaign(models.Model):
         help_text="Block editor content stored as JSON"
     )
 
+    # Article end sections (§47, owner 9 Dec 2026): the four closing
+    # paragraphs of a news story, held as fields — NOT written into the
+    # body — and rendered in their own boxes below the article. The
+    # fourth is a written verification note; it does not replace the
+    # verification_status choice above.
+    what_happened = models.TextField(blank=True)
+    where_and_when = models.TextField(blank=True)
+    why_it_matters = models.TextField(blank=True)
+    verification_note = models.TextField(blank=True, verbose_name='Verification status')
+
     # Workflow
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='campaigns'

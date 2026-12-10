@@ -53,7 +53,11 @@ ALLOWED = {
     # taken from the evidence. It is stored on the article so the story
     # also appears on that LGA's public news page; omit it only when
     # the story is genuinely statewide with no specific LGA.
-    'NEWS': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga', 'lgas'},
+    # 'what_happened', 'where_and_when', 'why_it_matters' and
+    # 'verification_note' (§47, owner 9 Dec 2026): the article's end
+    # sections, submitted as fields — never written into the body.
+    'NEWS': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga', 'lgas',
+             'what_happened', 'where_and_when', 'why_it_matters', 'verification_note'},
     'OPPORTUNITY': {'title', 'body', 'provider', 'category', 'requirements', 'benefits', 'application_link', 'deadline', 'notes'},
     # SIGNAL (27 Nov 2026): a Future Signal analysis for /signals/. The
     # signal_* fields frame it as evidence-led analysis — never as

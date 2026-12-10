@@ -12,6 +12,16 @@ class WardModelChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, obj):
         return obj.name
 
+def _section_textarea():
+    """Textarea widget for an article end-section field (§47)."""
+    return forms.Textarea(attrs={
+        'rows': 3,
+        'class': 'block w-full rounded-md border border-gray-300 dark:border-gray-600 '
+                 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white '
+                 'px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-kpn-green',
+    })
+
+
 class ArticleForm(forms.ModelForm):
     """CMS form for creating/editing KPN Newsroom articles."""
 
@@ -130,12 +140,21 @@ class ArticleForm(forms.ModelForm):
         widget=forms.HiddenInput(attrs={'id': 'content-json-field'})
     )
 
+    # Article end sections (§47): four boxes at the bottom of the form.
+    what_happened = forms.CharField(required=False, widget=_section_textarea())
+    where_and_when = forms.CharField(required=False, widget=_section_textarea())
+    why_it_matters = forms.CharField(required=False, widget=_section_textarea())
+    verification_note = forms.CharField(
+        required=False, label='Verification status', widget=_section_textarea())
+
     class Meta:
         model = Campaign
         fields = [
             'title', 'subheadline', 'category', 'verification_status',
             'reporter_credit', 'lga', 'ward', 'location',
             'featured_image', 'meta_description', 'content_json',
+            'what_happened', 'where_and_when', 'why_it_matters',
+            'verification_note',
         ]
 
     def __init__(self, *args, **kwargs):

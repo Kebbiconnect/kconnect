@@ -43,6 +43,27 @@
         {% endif %}
     </div>
 
+    {% if article.what_happened or article.where_and_when or article.why_it_matters or article.verification_note %}
+    <div class="kpn-sample-section kpn-article-end-sections">
+        {% if article.what_happened %}
+        <h2 class="kpn-headline-600 kpn-fs-20">What happened</h2>
+        <p>{{ article.what_happened|linebreaksbr }}</p>
+        {% endif %}
+        {% if article.where_and_when %}
+        <h2 class="kpn-headline-600 kpn-fs-20">Where and when</h2>
+        <p>{{ article.where_and_when|linebreaksbr }}</p>
+        {% endif %}
+        {% if article.why_it_matters %}
+        <h2 class="kpn-headline-600 kpn-fs-20">Why it matters</h2>
+        <p>{{ article.why_it_matters|linebreaksbr }}</p>
+        {% endif %}
+        {% if article.verification_note %}
+        <h2 class="kpn-headline-600 kpn-fs-20">Verification status</h2>
+        <p>{{ article.verification_note|linebreaksbr }}</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
     {% if article.source_url %}
     <div class="kpn-sample-section">
         <h2 class="kpn-headline-600 kpn-fs-20">Sources</h2>
