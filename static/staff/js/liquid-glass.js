@@ -516,8 +516,59 @@
     applyTempo();
   };
 
+  /* Mobile menu scroll cue (§51c): the sheet fits every item on
+     typical phones; only when content truly overflows (short
+     viewport, open accordion, many account actions) does it
+     scroll, and then a fade edge + "More" pill say so. The pill
+     sits above the pinned account footer, whose height is
+     measured into --kpn-menu-foot. */
+  function bindMobileMenu() {
+    var panel = document.querySelector(".kpn-mobile-menu-panel");
+    if (!panel) return;
+    var scroll = panel.querySelector(".kpn-mobile-menu-scroll");
+    if (!scroll) return;
+    var more = document.createElement("button");
+    more.type = "button";
+    more.className = "kpn-mobile-menu-more";
+    more.setAttribute("aria-label", "Scroll menu to see more items");
+    more.textContent = "More ⌄";
+    more.addEventListener("click", function () {
+      scroll.scrollBy({
+        top: Math.max(160, scroll.clientHeight * 0.7),
+        behavior: reduced.matches ? "auto" : "smooth"
+      });
+    });
+    panel.appendChild(more);
+    function update() {
+      var foot = panel.children[1];
+      if (foot) {
+        panel.style.setProperty("--kpn-menu-foot", foot.offsetHeight + "px");
+      }
+      var scrollable = scroll.scrollHeight > scroll.clientHeight + 4;
+      var atEnd = scroll.scrollTop + scroll.clientHeight >=
+        scroll.scrollHeight - 4;
+      panel.classList.toggle("is-scrollable", scrollable);
+      panel.classList.toggle("is-at-end", atEnd);
+    }
+    scroll.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    panel.addEventListener("click", function () {
+      requestAnimationFrame(update);
+      setTimeout(update, 220);
+    });
+    if (window.MutationObserver) {
+      new MutationObserver(function () {
+        requestAnimationFrame(update);
+      }).observe(panel, {
+        attributes: true, attributeFilter: ["style", "class"], subtree: true
+      });
+    }
+    update();
+  }
+
   function init() {
     bindMotionToggle();
+    bindMobileMenu();
     document.querySelectorAll(".lg-nav, [data-lg-lens]").forEach(bindLens);
     document.querySelectorAll("[data-lg-search]").forEach(bindSearch);
     bindAccordions();

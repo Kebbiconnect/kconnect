@@ -2792,9 +2792,9 @@ main :is(.bg-gray-50,.bg-gray-100){background-color:transparent!important}
   box-shadow:inset 0 1px 0 var(--lg51-rim-bright),0 14px 36px rgba(11,53,32,.13);
 }
 .dark .kpn-nav{background:linear-gradient(180deg,rgba(31,43,35,.86),rgba(18,26,21,.68));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 36px rgba(0,0,0,.38)}
-.kpn-nav>div>div{height:64px!important}
-.kpn-nav>div>div>a:first-child img{width:36px;height:36px;box-shadow:0 7px 18px rgba(11,53,32,.24),inset 0 1px 0 rgba(255,255,255,.65)}
-.kpn-nav>div>div>a:first-child span{font-size:15px;letter-spacing:-.02em}
+.kpn-nav>div.max-w-7xl>div{height:64px!important}
+.kpn-nav>div.max-w-7xl>div>a:first-child img{width:36px;height:36px;box-shadow:0 7px 18px rgba(11,53,32,.24),inset 0 1px 0 rgba(255,255,255,.65)}
+.kpn-nav>div.max-w-7xl>div>a:first-child span{font-size:15px;letter-spacing:-.02em}
 .lg-search-field{box-shadow:var(--lg51-inset),0 12px 28px rgba(11,53,32,.15)}
 .lg-search-input::placeholder{color:var(--kpn-quiet);opacity:1}
 .kpn-appearance-select{box-shadow:var(--lg51-inset),0 10px 24px rgba(11,53,32,.12)}
@@ -2805,7 +2805,7 @@ main :is(.bg-gray-50,.bg-gray-100){background-color:transparent!important}
 }
 @media(max-width:640px){
   .kpn-nav>div{padding-left:12px;padding-right:12px}
-  .kpn-nav>div>div>a:first-child span{display:none}
+  .kpn-nav>div.max-w-7xl>div>a:first-child span{display:none}
   .lg-search--compact .lg-search-field{width:104px}
   .lg-search--compact:focus-within .lg-search-field,.lg-search--compact.is-open .lg-search-field,.lg-search--compact.has-text .lg-search-field{width:146px}
   .kpn-appearance-select{min-width:84px;max-width:84px;padding-left:9px;padding-right:23px;font-size:12.5px}
@@ -3610,5 +3610,170 @@ main .bg-kpn-green.rounded-t-lg{border-radius:var(--lg51-radius-panel) var(--lg5
 @media (forced-colors:active){
   :is(.intel-panel,.intel-stat,.pt-card,.pt-panel,.lga-card,.kpn-civic-subnav a){
     background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;box-shadow:none!important;
+  }
+}
+
+/* ============================================================
+   §51c HEADER-FIT FIX (11 Dec 2026)
+   Verification found the crowded signed-in bar (Report Story +
+   bell + ICT Admin + Dashboard + Logout + search + appearance)
+   overflowing: 1408px of content in a 1280px viewport, the
+   appearance pill clipped at 1440, worse at 1536 where compact
+   type ended but the container stayed capped at 1400px.
+   Fix: the header container goes full width (capped 1920px),
+   type/spacing/search/appearance scale in four bands, and the
+   search field keeps a fixed width below 1680px (its results
+   panel still grows) so focus can never push Logout aside.
+   No item removed or reordered; glass and brand unchanged.
+   If editorial links join the bar (Editorial Assistant /
+   Community Voice), the bar wraps to a second right-aligned
+   row below 1920px instead of overlapping.
+   ============================================================ */
+@media (min-width:1280px){
+  .kpn-nav>div{max-width:1920px;padding-left:20px;padding-right:20px}
+  .kpn-nav>div>div{gap:14px}
+  .lg-nav{gap:2px;flex-wrap:nowrap;min-width:0}
+  .lg-nav>*{flex:0 0 auto}
+  .lg-nav>.w-px{margin:0 2px}
+  .lg-nav .kpn-nav-link:active{transform:none}
+  .lg-nav .kpn-appearance-select:hover{transform:none}
+  .lg-nav .kpn-appearance-select{padding-right:26px!important}
+  /* Editorial links present: wrap, never overlap. */
+  .kpn-nav:has(.lg-nav>a[href*="editorial"])>div>div{
+    height:auto!important;min-height:64px;padding-top:6px;padding-bottom:6px}
+  .kpn-nav:has(.lg-nav>a[href*="editorial"]) .lg-nav{
+    flex-wrap:wrap;justify-content:flex-end;row-gap:2px}
+}
+@media (min-width:1920px){
+  .kpn-nav:has(.lg-nav>a[href*="editorial"])>div>div{
+    height:64px!important;padding-top:0;padding-bottom:0}
+  .kpn-nav:has(.lg-nav>a[href*="editorial"]) .lg-nav{flex-wrap:nowrap}
+}
+/* Tight band: 1280-1439. Logo mark only, decorative icons in
+   Report Story / Dashboard rest, everything else stays. */
+@media (min-width:1280px) and (max-width:1439px){
+  .kpn-nav>div{padding-left:16px;padding-right:16px}
+  .kpn-nav>div>div>a:first-child span{display:none}
+  .lg-nav .kpn-nav-link{font-size:11.1px;padding:0 3px;letter-spacing:-.02em;gap:3px}
+  .lg-nav .kpn-nav-link .fa-chevron-down{font-size:9px}
+  .lg-nav .kpn-nav-link .fa-bullhorn{display:none}
+  .lg-nav .kpn-btn-sm{font-size:11.3px;padding:0 9px}
+  .lg-nav .kpn-btn-sm i{display:none}
+  .lg-nav .kpn-icon-btn{width:36px;height:36px;min-width:36px;min-height:36px}
+  .lg-nav .lg-search-field{width:86px;padding-left:10px;gap:5px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:86px;transform:none}
+  .lg-nav .kpn-appearance-select{
+    width:74px;min-width:74px;max-width:74px;
+    font-size:11.5px;padding-left:8px}
+}
+/* Medium band: 1440-1535. */
+@media (min-width:1440px) and (max-width:1535px){
+  .kpn-nav>div{padding-left:16px;padding-right:16px}
+  .lg-nav .kpn-nav-link{font-size:11.6px;padding:0 3.5px;letter-spacing:-.015em;gap:4px}
+  .lg-nav .kpn-btn-sm{font-size:11.6px;padding:0 10px}
+  .lg-nav .kpn-icon-btn{width:38px;height:38px;min-width:38px;min-height:38px}
+  .lg-nav .lg-search-field{width:96px;padding-left:11px;gap:6px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:96px;transform:none}
+  .lg-nav .kpn-appearance-select{
+    width:80px;min-width:80px;max-width:80px;
+    font-size:12px;padding-left:9px}
+}
+/* Comfortable band: 1536-1679 (was the worst overflow). */
+@media (min-width:1536px) and (max-width:1679px){
+  .kpn-nav>div{padding-left:16px;padding-right:16px}
+  .lg-nav .kpn-nav-link{font-size:12px;padding:0 5px;letter-spacing:-.01em}
+  .lg-nav .kpn-btn-sm{font-size:12px;padding:0 11px}
+  .lg-nav .lg-search-field{width:108px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:108px;transform:none}
+  .lg-nav .kpn-appearance-select{
+    width:86px;min-width:86px;max-width:86px;
+    font-size:12.5px;padding-left:10px}
+}
+/* Wide band: 1680+. Room for the search to widen while typing. */
+@media (min-width:1680px){
+  .lg-nav .kpn-nav-link{font-size:12.5px;padding:0 6px}
+  .lg-nav .lg-search-field{width:132px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:176px}
+  .lg-nav .kpn-appearance-select{
+    width:92px;min-width:92px;max-width:92px;
+    font-size:12.5px;padding-left:11px}
+}
+
+/* §51c mobile menu fix (owner report, 11 Dec 2026): the panel
+   showed only Home + Login + Join Us. Root cause: the §51 rule
+   .kpn-nav>div>div{height:64px!important} also matched the
+   panel's list and account footer, crushing both to 64px (now
+   scoped to the header container above). The panel is now a
+   fixed glass sheet under the bar: it fits every primary item
+   plus the account actions with no internal scrolling on
+   typical phones, the page behind is dimmed and locked, and
+   only a genuinely short viewport (or an open accordion)
+   scrolls — with a fade edge and a visible "More" pill, never
+   silent hiding. Rows stay >=44px tap targets. */
+@media (max-width:1279px){
+  body.kpn-menu-open{overflow:hidden}
+  .kpn-menu-backdrop{
+    position:fixed;inset:64px 0 0;z-index:1;
+    background:rgba(6,31,55,.40);
+    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  }
+  .kpn-mobile-menu-panel{
+    position:fixed;top:72px;left:12px;right:12px;z-index:2;
+    margin:0;padding:8px;overflow:hidden;
+    max-height:calc(100vh - 84px);max-height:calc(100dvh - 84px);
+  }
+  .kpn-mobile-menu-panel>div{height:auto!important}
+  .kpn-mobile-menu-scroll{
+    padding:4px 4px 8px;overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  .kpn-mobile-menu-panel :is(a,button){min-height:44px}
+  .kpn-mobile-menu-panel>div:last-child{padding:8px 4px 4px}
+  /* Scroll cue: fade the last rows + "More" pill, only while
+     more content is actually hidden below. */
+  .kpn-mobile-menu-panel.is-scrollable:not(.is-at-end) .kpn-mobile-menu-scroll{
+    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 52px),transparent);
+    mask-image:linear-gradient(to bottom,#000 calc(100% - 52px),transparent);
+  }
+  .kpn-mobile-menu-more{
+    position:absolute;left:50%;transform:translateX(-50%);
+    bottom:calc(var(--kpn-menu-foot,110px) + 14px);z-index:3;
+    display:none;align-items:center;gap:6px;
+    min-height:36px;padding:0 16px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.55);
+    background:linear-gradient(180deg,#2b9a4b,var(--kpn-action));
+    color:#fff;font-size:13px;font-weight:700;cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.62),0 12px 26px rgba(23,107,54,.35);
+  }
+  .kpn-mobile-menu-panel.is-scrollable:not(.is-at-end) .kpn-mobile-menu-more{
+    display:inline-flex;animation:lg-menu-more-bob 1.6s ease-in-out infinite;
+  }
+  @keyframes lg-menu-more-bob{
+    0%,100%{transform:translateX(-50%) translateY(0)}
+    50%{transform:translateX(-50%) translateY(3px)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .kpn-mobile-menu-panel.is-scrollable:not(.is-at-end) .kpn-mobile-menu-more{
+      animation:none}
+  }
+}
+/* §51c mobile sheet material: near-solid glass so page text
+   never shows through the open menu (screenshot QA). */
+@media (max-width:1279px){
+  .kpn-mobile-menu-panel{
+    background:var(--lg51-sheen),
+      linear-gradient(180deg,rgb(255,255,255),rgb(240,248,242))!important;
+  }
+  .dark .kpn-mobile-menu-panel{
+    background:var(--lg51-sheen),
+      linear-gradient(180deg,rgb(30,44,35),rgb(17,27,20))!important;
   }
 }
