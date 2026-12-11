@@ -20,8 +20,9 @@
     <script src="{% static 'staff/js/appearance.js' %}"></script>
     <link rel="stylesheet" href="{% static 'staff/css/tailwind.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
-    <link rel="stylesheet" href="{% static 'staff/css/kpn-design.css' %}?v=inter-1">
+    <link rel="stylesheet" href="{% static 'staff/css/kpn-design.css' %}?v=liquid-glass-51b">
     <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
+    <script defer src="{% static 'staff/js/liquid-glass.js' %}"></script>
 
     {% block extra_css %}{% endblock %}
     {% block head_extra %}{% endblock %}
@@ -41,12 +42,13 @@
                 </a>
 
                 <!-- Desktop Menu -->
-                <div class="hidden xl:flex items-center gap-1">
-                    <a href="{% url 'core:home' %}" class="kpn-nav-link">Home</a>
+                <div class="hidden xl:flex items-center gap-1 lg-nav lg-nav-compact">
+                    <span class="lg-lens" aria-hidden="true"></span>
+                    <a href="{% url 'core:home' %}" class="kpn-nav-link{% if request.path == "/" %} is-active{% endif %}" data-lg-nav-link{% if request.path == "/" %} aria-current="page"{% endif %}>Home</a>
 
                     <!-- Newsroom Dropdown -->
                     <div class="relative" x-data="{ open: false }" @mouseenter="open = true" @mouseleave="open = false" @keydown.escape="open = false" @focusout="if (!$el.contains($event.relatedTarget)) open = false">
-                        <button type="button" class="kpn-nav-link flex items-center gap-1" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
+                        <button type="button" class="kpn-nav-link flex items-center gap-1{% if request.path|slice:":11" == "/campaigns/" or request.path|slice:":10" == "/newsroom/" or request.path|slice:":10" == "/promises/" or request.path|slice:":10" == "/projects/" or request.path|slice:":16" == "/impact/stories/" or request.path|slice:":9" == "/signals/" or request.path|slice:":9" == "/archive/" %} is-active{% endif %}" data-lg-nav-link @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
                             Newsroom
                             <i class="fas fa-chevron-down text-[10px] opacity-60"></i>
                         </button>
@@ -83,11 +85,11 @@
                         </div>
                     </div>
 
-                    <a href="{% url 'core:opportunities' %}" class="kpn-nav-link">Opportunities</a>
+                    <a href="{% url 'core:opportunities' %}" class="kpn-nav-link{% if request.path|slice:":15" == "/opportunities/" %} is-active{% endif %}" data-lg-nav-link{% if request.path|slice:":15" == "/opportunities/" %} aria-current="page"{% endif %}>Opportunities</a>
 
                     <!-- Community Dropdown -->
                     <div class="relative" x-data="{ open: false }" @mouseenter="open = true" @mouseleave="open = false" @keydown.escape="open = false" @focusout="if (!$el.contains($event.relatedTarget)) open = false">
-                        <button type="button" class="kpn-nav-link flex items-center gap-1" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
+                        <button type="button" class="kpn-nav-link flex items-center gap-1{% if request.path|slice:":11" == "/community/" or request.path|slice:":23" == "/civic/community-voice/" %} is-active{% endif %}" data-lg-nav-link @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
                             Community
                             <i class="fas fa-chevron-down text-[10px] opacity-60"></i>
                         </button>
@@ -117,7 +119,7 @@
 
                     <!-- Civic Engagement & Advocacy Dropdown -->
                     <div class="relative" x-data="{ open: false }" @mouseenter="open = true" @mouseleave="open = false" @keydown.escape="open = false" @focusout="if (!$el.contains($event.relatedTarget)) open = false">
-                        <button type="button" class="kpn-nav-link flex items-center gap-1" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
+                        <button type="button" class="kpn-nav-link flex items-center gap-1{% if request.path|slice:":7" == "/civic/" and request.path|slice:":23" != "/civic/community-voice/" or request.path|slice:":10" == "/advocacy/" %} is-active{% endif %}" data-lg-nav-link @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
                             Civic Engagement &amp; Advocacy
                             <i class="fas fa-chevron-down text-[10px] opacity-60"></i>
                         </button>
@@ -150,7 +152,7 @@
 
                     <!-- KPN Network Dropdown -->
                     <div class="relative" x-data="{ open: false }" @mouseenter="open = true" @mouseleave="open = false" @keydown.escape="open = false" @focusout="if (!$el.contains($event.relatedTarget)) open = false">
-                        <button type="button" class="kpn-nav-link flex items-center gap-1" @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
+                        <button type="button" class="kpn-nav-link flex items-center gap-1{% if request.path|slice:":12" == "/leadership/" or request.path|slice:":9" == "/patrons/" or request.path == "/impact/" or request.path|slice:":17" == "/code-of-conduct/" %} is-active{% endif %}" data-lg-nav-link @click="open = !open" @keydown.enter.prevent="open = !open" @keydown.space.prevent="open = !open" :aria-expanded="open" aria-haspopup="true">
                             KPN Network
                             <i class="fas fa-chevron-down text-[10px] opacity-60"></i>
                         </button>
@@ -178,9 +180,9 @@
                         </div>
                     </div>
 
-                    <a href="{% url 'core:about' %}" class="kpn-nav-link">About</a>
-                    <a href="{% url 'core:contact' %}" class="kpn-nav-link">Contact</a>
-                    <a href="{% url 'core:support_us' %}" class="kpn-nav-link">Support KPN</a>
+                    <a href="{% url 'core:about' %}" class="kpn-nav-link{% if request.path|slice:":7" == "/about/" %} is-active{% endif %}" data-lg-nav-link{% if request.path|slice:":7" == "/about/" %} aria-current="page"{% endif %}>About</a>
+                    <a href="{% url 'core:contact' %}" class="kpn-nav-link{% if request.path|slice:":9" == "/contact/" %} is-active{% endif %}" data-lg-nav-link{% if request.path|slice:":9" == "/contact/" %} aria-current="page"{% endif %}>Contact</a>
+                    <a href="{% url 'core:support_us' %}" class="kpn-nav-link{% if request.path|slice:":12" == "/support-us/" %} is-active{% endif %}" data-lg-nav-link{% if request.path|slice:":12" == "/support-us/" %} aria-current="page"{% endif %}>Support KPN</a>
 
                     <!-- Divider -->
                     <div class="h-5 w-px bg-gray-200 dark:bg-gray-700 mx-1"></div>
@@ -213,6 +215,15 @@
                         </a>
                     {% endif %}
 
+                    <!-- Header search (approved addition): grouped results via liquid-glass.js -->
+                    <form class="lg-search" data-lg-search method="get" action="{% url 'campaigns:newsroom' %}" role="search">
+                        <label class="lg-search-field"><i class="fas fa-search lg-search-icon" aria-hidden="true"></i>
+                        <input class="lg-search-input" type="search" name="q" placeholder="Search" aria-label="Search KPN" autocomplete="off" aria-expanded="false" aria-controls="lg-search-panel-desktop">
+                        <button class="lg-search-clear" type="button" aria-label="Clear search" hidden><i class="fas fa-times" aria-hidden="true"></i></button></label>
+                        <div class="lg-search-panel" id="lg-search-panel-desktop" role="listbox" aria-label="Search results" hidden>
+                            <div class="lg-search-results"></div>
+                        </div>
+                    </form>
                     <!-- Same appearance choices as the Android app -->
                     <select data-appearance-select class="kpn-appearance-select" aria-label="Appearance">
                         <option value="system">System</option>
@@ -227,6 +238,14 @@
                     {% include 'includes/notification_bell.html' with bell_id="mobile" compact=True %}
                     {% endif %}
 
+                    <form class="lg-search lg-search--compact" data-lg-search method="get" action="{% url 'campaigns:newsroom' %}" role="search">
+                        <label class="lg-search-field"><i class="fas fa-search lg-search-icon" aria-hidden="true"></i>
+                        <input class="lg-search-input" type="search" name="q" placeholder="Search" aria-label="Search KPN" autocomplete="off" aria-expanded="false" aria-controls="lg-search-panel-mobile">
+                        <button class="lg-search-clear" type="button" aria-label="Clear search" hidden><i class="fas fa-times" aria-hidden="true"></i></button></label>
+                        <div class="lg-search-panel" id="lg-search-panel-mobile" role="listbox" aria-label="Search results" hidden>
+                            <div class="lg-search-results"></div>
+                        </div>
+                    </form>
                     <select data-appearance-select class="kpn-appearance-select" aria-label="Appearance">
                         <option value="system">System</option>
                         <option value="light">Light</option>
@@ -467,7 +486,7 @@
     {% if messages %}
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-3 space-y-2" id="kpn-messages">
         {% for message in messages %}
-        <div class="kpn-alert {% if message.tags == 'error' %}kpn-alert-error{% elif message.tags == 'success' %}kpn-alert-success{% elif message.tags == 'warning' %}kpn-alert-warning{% else %}kpn-alert-info{% endif %}"
+        <div class="kpn-alert lg-toast {% if message.tags == 'error' %}kpn-alert-error{% elif message.tags == 'success' %}kpn-alert-success{% elif message.tags == 'warning' %}kpn-alert-warning{% else %}kpn-alert-info{% endif %}"
              role="{% if message.tags == 'error' %}alert{% else %}status{% endif %}" x-data="{ show: true }" x-show="show">
             <span class="kpn-alert-icon">
                 <i class="fas {% if message.tags == 'error' %}fa-times-circle{% elif message.tags == 'success' %}fa-check-circle{% elif message.tags == 'warning' %}fa-exclamation-triangle{% else %}fa-info-circle{% endif %} text-sm"></i>
@@ -566,7 +585,15 @@
             <!-- Bottom Bar -->
             <div class="border-t border-gray-800 mt-8 pt-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-gray-500">
                 <p>&copy; {% now "Y" %} Kebbi Progressive Youth Network. All rights reserved.</p>
-                <div class="flex items-center gap-4">
+                <div class="flex items-center gap-4 flex-wrap justify-center">
+                    <div class="lg-motion-wrap flex items-center gap-2">
+                        <span id="lg-motion-label">Motion</span>
+                        <div class="lg-motion-toggle" role="group" aria-labelledby="lg-motion-label">
+                            <span class="lg-motion-lens" aria-hidden="true"></span>
+                            <button class="lg-motion-btn" type="button" data-motion-toggle="default" aria-pressed="true">Default</button>
+                            <button class="lg-motion-btn" type="button" data-motion-toggle="quick" aria-pressed="false">Quick</button>
+                        </div>
+                    </div>
                     <a href="{% url 'core:privacy_policy' %}" class="hover:text-kpn-green transition-colors">Privacy Policy</a>
                     <a href="{% url 'core:contact' %}" class="hover:text-kpn-green transition-colors">Contact</a>
                     <button onclick="window.scrollTo({top:0,behavior:'smooth'})"

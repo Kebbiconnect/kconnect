@@ -13,6 +13,7 @@ from . import mobile_views
 from . import member_mobile_views
 from . import mobilization_views
 from . import staff_views
+from . import search_views
 
 from . import schema_mobile  # Documentation-only API annotations.
 
@@ -36,6 +37,9 @@ urlpatterns = [
     path("ward-meetings/<int:pk>/attendance/", mobile_views.WardAttendanceView.as_view()),
     path('', public_content.ApiRootView.as_view(), name='api-root'),
     path('health/', public_content.HealthView.as_view(), name='api-health'),
+    # §50: site-wide grouped public search (newsroom, opportunities,
+    # community, pages, members — privacy floor in search_views).
+    path('search/', search_views.SiteSearchView.as_view(), name='site-search'),
     path('newsroom/', views.NewsroomListView.as_view(), name='newsroom-list'),
     path('newsroom/<slug:slug>/', views.NewsroomDetailView.as_view(), name='newsroom-detail'),
     path('opportunities/', views.OpportunityListView.as_view(), name='opportunity-list'),

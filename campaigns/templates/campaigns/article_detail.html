@@ -17,9 +17,9 @@
    verification status, photo with caption (only facts the record
    holds), a ~70ch reading column, sources and a corrections link. {% endcomment %}
 <article class="kpn-article">
-    <p class="kpn-breadcrumb"><a href="{% url 'campaigns:newsroom' %}">Newsroom</a> <span class="sep">/</span> {{ article.get_category_display }}</p>
-    <h1 class="kpn-headline">{{ article.title }}</h1>
-    {% if article.subheadline %}<p class="summary">{{ article.subheadline }}</p>{% endif %}
+    <p class="kpn-breadcrumb kpn-article-breadcrumb"><a href="{% url 'campaigns:newsroom' %}">Newsroom</a> <span class="sep">/</span> {{ article.get_category_display }}</p>
+    <h1 class="kpn-headline kpn-article-title">{{ article.title }}</h1>
+    {% if article.subheadline %}<p class="summary kpn-article-standfirst">{{ article.subheadline }}</p>{% endif %}
 
     <div class="kpn-article-facts">
         <span><strong>Author:</strong> {{ article.get_reporter_credit_display }}</span>
@@ -29,7 +29,7 @@
     </div>
 
     {% if article.featured_image %}
-    <figure>
+    <figure class="kpn-article-figure">
         <img src="{{ article.featured_image.url }}" alt="{{ article.title }}">
         {% if article.location or article.lga %}<figcaption>{{ article.location }}{% if article.location and article.lga %}, {% endif %}{% if article.lga %}{{ article.lga.name }} LGA{% endif %}{% if article.published_at %} · {{ article.published_at|date:"j M Y" }}{% endif %}</figcaption>{% endif %}
     </figure>
@@ -45,37 +45,47 @@
 
     {% if article.what_happened or article.where_and_when or article.why_it_matters or article.verification_note %}
     <div class="kpn-sample-section kpn-article-end-sections">
+        <div class="kpn-article-end-grid">
         {% if article.what_happened %}
-        <h2 class="kpn-headline-600 kpn-fs-20">What happened</h2>
-        <p>{{ article.what_happened|linebreaksbr }}</p>
+        <section class="kpn-article-end-card">
+            <h2>What happened</h2>
+            <p>{{ article.what_happened|linebreaksbr }}</p>
+        </section>
         {% endif %}
         {% if article.where_and_when %}
-        <h2 class="kpn-headline-600 kpn-fs-20">Where and when</h2>
-        <p>{{ article.where_and_when|linebreaksbr }}</p>
+        <section class="kpn-article-end-card">
+            <h2>Where and when</h2>
+            <p>{{ article.where_and_when|linebreaksbr }}</p>
+        </section>
         {% endif %}
         {% if article.why_it_matters %}
-        <h2 class="kpn-headline-600 kpn-fs-20">Why it matters</h2>
-        <p>{{ article.why_it_matters|linebreaksbr }}</p>
+        <section class="kpn-article-end-card">
+            <h2>Why it matters</h2>
+            <p>{{ article.why_it_matters|linebreaksbr }}</p>
+        </section>
         {% endif %}
         {% if article.verification_note %}
-        <h2 class="kpn-headline-600 kpn-fs-20">Verification status</h2>
-        <p>{{ article.verification_note|linebreaksbr }}</p>
+        <section class="kpn-article-end-card">
+            <h2>Verification status</h2>
+            <p>{{ article.verification_note|linebreaksbr }}</p>
+        </section>
         {% endif %}
+        </div>
     </div>
     {% endif %}
 
     {% if article.source_url %}
-    <div class="kpn-sample-section">
-        <h2 class="kpn-headline-600 kpn-fs-20">Sources</h2>
+    <div class="kpn-article-source-card">
+        <h2>Sources</h2>
         <p><a href="{{ article.source_url }}" target="_blank" rel="noopener noreferrer" class="kpn-btn kpn-btn-primary">Source: {{ article.source_name|default:"Original report" }}</a></p>
     </div>
     {% endif %}
 
     {% include 'campaigns/_story_panel.html' %}
 
-    <div class="kpn-sample-section">
-        <h2 class="kpn-headline-600 kpn-fs-20">Share this story</h2>
-        <p style="display:flex;gap:12px">
+    <div class="kpn-article-share-card">
+        <h2>Share this story</h2>
+        <p class="kpn-article-share-links">
             <a aria-label="Share on Facebook" href="https://www.facebook.com/sharer/sharer.php?u={{ request.build_absolute_uri }}" target="_blank" rel="noopener noreferrer">Facebook</a>
             <a aria-label="Share on X" href="https://twitter.com/intent/tweet?url={{ request.build_absolute_uri }}&amp;text={{ article.title|urlencode }}" target="_blank" rel="noopener noreferrer">X</a>
             <a aria-label="Share on WhatsApp" href="https://api.whatsapp.com/send?text={{ article.title|urlencode }}%20{{ request.build_absolute_uri }}" target="_blank" rel="noopener noreferrer">WhatsApp</a>

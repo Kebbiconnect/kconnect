@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Something Went Wrong - KPN</title>
 <style>
-    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#f6f8f6; color:#17251c; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:radial-gradient(720px 420px at 8% -8%,rgba(40,167,69,.20),transparent 62%),radial-gradient(620px 380px at 96% 12%,rgba(217,154,22,.14),transparent 60%),#f6f8f6; color:#17251c; }
     .wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:48px 20px; box-sizing:border-box; }
-    .card { max-width:520px; width:100%; text-align:center; border:1px solid #dce3de; border-radius:16px; background:#fff; padding:42px 36px; box-sizing:border-box; }
-    .mark { width:78px; height:78px; margin:0 auto 22px; border-radius:50%; background:#fdf3e0; color:#a8740a; display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:750; }
-    .brand { font-size:13px; font-weight:700; letter-spacing:.16em; color:#a8740a; margin:0 0 8px; text-transform:uppercase; }
-    h1 { font-size:27px; font-weight:750; line-height:1.25; margin:0 0 12px; }
+    .card { max-width:520px; width:100%; text-align:center; border:1px solid rgba(23,107,54,.22); border-radius:28px; background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(232,246,237,.84)); box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 24px 52px rgba(11,53,32,.16); padding:42px 36px; box-sizing:border-box; }
+    .mark { width:78px; height:78px; margin:0 auto 22px; border-radius:24px; background:linear-gradient(145deg,#fdf3e0,#f7e3b8); color:#8a5f08; box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 14px 30px rgba(160,110,10,.20); display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:750; }
+    .brand { font-size:13px; font-weight:700; letter-spacing:.16em; color:#8a5f08; margin:0 0 8px; text-transform:uppercase; }
+    h1 { font-family:Georgia,serif; font-size:30px; font-weight:600; line-height:1.25; margin:0 0 12px; }
     p { font-size:15px; line-height:1.65; color:#57635b; margin:0 0 14px; }
     .actions { margin-top:24px; }
-    a.btn { display:inline-block; background:#176b36; color:#fff; text-decoration:none; font-weight:600; font-size:15px; padding:12px 22px; border-radius:6px; }
+    a.btn { display:inline-block; background:linear-gradient(180deg,#2b9a4b,#176b36); border:1px solid rgba(255,255,255,.45); box-shadow:inset 0 1px 0 rgba(255,255,255,.62),0 14px 30px rgba(23,107,54,.28); color:#fff; text-decoration:none; font-weight:600; font-size:15px; padding:12px 22px; border-radius:999px; }
     a.btn:hover { background:#145b2e; }
+@media(prefers-color-scheme:dark){body{background:#121a15;color:#e6ebe7}.card{background:linear-gradient(145deg,rgba(39,54,44,.96),rgba(20,48,31,.90));border-color:rgba(127,211,154,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 24px 52px rgba(0,0,0,.42)}p{color:#bac6bd}}
 </style>
 </head>
 <body>
