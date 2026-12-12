@@ -196,8 +196,9 @@ def publishing_author():
     return User.objects.filter(is_superuser=True, is_active=True).order_by('pk').first()
 
 
-def _image_bytes(draft):
-    """Return (bytes, warning) for the draft's image, or (None, warning)."""
+def _image_bytes(draft, source_url=''):
+    """Return ((bytes, format), warning) for the draft's image, or
+    (None, warning)."""
     encoded = (draft.get('image_base64') or '').strip()
     if encoded:
         # Brains commonly send a data: URI and/or line-wrapped base64;
@@ -212,32 +213,105 @@ def _image_bytes(draft):
         return _checked_image(raw)
     url = (draft.get('image_url') or '').strip()
     if url:
-        try:
-            response = requests.get(url, timeout=20, headers={
-                'User-Agent': 'KPN-Editorial/2.4 (+https://kpn.com.ng)'})
-            response.raise_for_status()
-        except Exception:
-            return None, 'image_download_failed'
-        return _checked_image(response.content)
+        # §55: news CDNs commonly hotlink-protect photos — a bot
+        # user-agent with no referer got 403s and the story sat in
+        # REVIEW (live items 594/621 pattern). Fetch like a browser
+        # coming from the source article; retry without referer, and
+        # try the https form of an http URL.
+        browser = {
+            'User-Agent': ('Mozilla/5.0 (Linux; Android 13) '
+                           'AppleWebKit/537.36 (KHTML, like Gecko) '
+                           'Chrome/120.0 Mobile Safari/537.36'),
+            'Accept': 'image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8',
+        }
+        attempts = []
+        urls = [url]
+        if url.lower().startswith('http://'):
+            urls.insert(0, 'https://' + url[7:])
+        for candidate in urls:
+            if source_url:
+                attempts.append((candidate, {**browser, 'Referer': source_url}))
+            attempts.append((candidate, browser))
+        for candidate, headers in attempts:
+            try:
+                response = requests.get(candidate, timeout=20, headers=headers)
+                response.raise_for_status()
+            except Exception:
+                continue
+            return _checked_image(response.content)
+        return None, 'image_download_failed'
     return None, ''
 
 
 def _checked_image(raw):
-    if not raw or len(raw) > MAX_IMAGE_BYTES:
+    """Validate a supplied photo; convert/downscale instead of
+    rejecting a real photo (§55): GIF/BMP/TIFF and >5 MB camera
+    photos are genuine story images, not errors. Only bytes that
+    are not a readable image at all still fail."""
+    if not raw or len(raw) > 20 * 1024 * 1024:
         return None, 'image_too_large'
     try:
         from PIL import Image
+        probe = Image.open(io.BytesIO(raw))
+        probe.verify()
+        fmt = (probe.format or '').upper()
         image = Image.open(io.BytesIO(raw))
-        image.verify()
-        fmt = (image.format or '').upper()
+        image.seek(0)
+        image.load()
     except Exception:
         return None, 'image_invalid'
-    if fmt not in IMAGE_EXTENSIONS:
-        return None, 'image_format_not_supported'
-    return (raw, fmt), ''
+    if fmt in IMAGE_EXTENSIONS and len(raw) <= MAX_IMAGE_BYTES:
+        return (raw, fmt), ''
+    try:
+        has_alpha = image.mode in ('RGBA', 'LA') or (
+            image.mode == 'P' and 'transparency' in image.info)
+        if max(image.size) > 2400:
+            image.thumbnail((2400, 2400))
+        if has_alpha:
+            out_fmt = 'PNG'
+            converted = image.convert('RGBA')
+        else:
+            out_fmt = 'JPEG'
+            converted = image.convert('RGB')
+        quality = 88
+        while True:
+            buffer = io.BytesIO()
+            if out_fmt == 'JPEG':
+                converted.save(buffer, format='JPEG', quality=quality,
+                               optimize=True)
+            else:
+                converted.save(buffer, format='PNG', optimize=True)
+            data = buffer.getvalue()
+            if len(data) <= MAX_IMAGE_BYTES:
+                return (data, out_fmt), ''
+            if out_fmt == 'JPEG' and quality > 55:
+                quality -= 11
+                continue
+            if max(converted.size) <= 800:
+                return None, 'image_too_large'
+            converted.thumbnail((int(converted.width * 0.75),
+                                 int(converted.height * 0.75)))
+    except Exception:
+        logger.exception('image conversion failed')
+        return None, 'image_invalid'
 
 
-def _attach_image(article, draft):
+def _draft_source(item, draft):
+    """(source_url, source_name) for a brain article (§55): the
+    draft's structured source fields win (that is what the handover
+    tells the news brain to send); otherwise the item's evidence URL
+    and the derived publisher name, as before."""
+    from campaigns.source_backfill import name_from_url, source_name_for
+    source_url = str(draft.get('source_url') or '').strip() \
+        or str(item.source_url or _original(item).get('source_url', '') or '')
+    source_url = source_url[:500]
+    source_name = str(draft.get('source_name') or '').strip()[:200]
+    if not source_name and source_url:
+        source_name = source_name_for(item) or name_from_url(source_url)
+    return source_url, source_name
+
+
+def _attach_image(article, draft, source_url=''):
     """Attach the draft image as the article's featured image.
 
     Returns '' when attached or no image was supplied. When an image
@@ -248,7 +322,7 @@ def _attach_image(article, draft):
     the item stays in REVIEW for a retry with a fixed image."""
     supplied = bool((draft.get('image_base64') or '').strip()
                     or (draft.get('image_url') or '').strip())
-    found, warning = _image_bytes(draft)
+    found, warning = _image_bytes(draft, source_url=source_url)
     if found is None:
         if supplied:
             raise BrainError(warning or 'image_attach_failed')
@@ -303,7 +377,12 @@ def publish_brain_item(item, overrides=None):
                              detail={'kind': item.kind, 'duplicate_of': match})
         return {'published': False, 'duplicate': True, 'duplicate_of': match}
     if level == 'possible':
-        raise BrainError('possible_duplicate')
+        # Still held for a human (§55 does not weaken the guard), but
+        # the brain is told what it resembles so it can report or
+        # re-angle instead of guessing.
+        raise BrainError('possible_duplicate',
+                         detail=f'possible duplicate of: {match}',
+                         extra={'duplicate_of': match})
 
     if item.kind == 'NEWS':
         author = publishing_author()
@@ -312,7 +391,7 @@ def publish_brain_item(item, overrides=None):
         from campaigns.models import Campaign
         from campaigns.source_backfill import name_from_url, source_name_for
         paragraphs = [p.strip() for p in draft['body'].split('\n') if p.strip()]
-        source_url = str(item.source_url or _original(item).get('source_url', '') or '')[:500]
+        source_url, source_name = _draft_source(item, draft)
         source_line = f'Source: {source_url}'.strip()
         # v2.4.4: the source is stored in dedicated fields and rendered
         # as a link BUTTON on the article page — no more dead text line
@@ -335,7 +414,7 @@ def publish_brain_item(item, overrides=None):
             approved_by=author, verification_status='DEVELOPING',
             reporter_credit='KPN_EDITORIAL',
             source_url=source_url,
-            source_name=(source_name_for(item) or name_from_url(source_url)) if source_url else '',
+            source_name=source_name,
             meta_description=_excerpt(draft['body']),
             # Article end sections (§47): stored as fields, rendered
             # in their own boxes below the article — never body text.
@@ -366,7 +445,7 @@ def publish_brain_item(item, overrides=None):
         _additional_lga_rows(article, draft)
         result = {'published': True, 'kind': 'NEWS', 'slug': article.slug,
                   'url_path': f'/campaigns/article/{article.slug}/',
-                  'image_warning': _attach_image(article, draft)}
+                  'image_warning': _attach_image(article, draft, source_url=source_url)}
         # Owner (27 Nov 2026): all members get an app notification when
         # a new story is posted.
         from core.notifications import notify_all_members
@@ -380,7 +459,7 @@ def publish_brain_item(item, overrides=None):
         from campaigns.models import Campaign
         from campaigns.source_backfill import name_from_url, source_name_for
         paragraphs = [p.strip() for p in draft['body'].split('\n') if p.strip()]
-        source_url = str(item.source_url or _original(item).get('source_url', '') or '')[:500]
+        source_url, source_name = _draft_source(item, draft)
         source_line = f'Source: {source_url}'.strip()
         blocks = [{'type': 'paragraph', 'data': {'text': str(escape(p))}} for p in paragraphs]
         article = Campaign.objects.create(
@@ -394,7 +473,7 @@ def publish_brain_item(item, overrides=None):
             approved_by=author, verification_status='DEVELOPING',
             reporter_credit='KPN_EDITORIAL',
             source_url=source_url,
-            source_name=(source_name_for(item) or name_from_url(source_url)) if source_url else '',
+            source_name=source_name,
             meta_description=_excerpt(draft['body']))
         from story_intelligence.services import (
             ConsentRequiredError, allocate_story_id,
@@ -430,7 +509,7 @@ def publish_brain_item(item, overrides=None):
         # detail), so the reported path is the hub.
         result = {'published': True, 'kind': 'SIGNAL', 'slug': article.slug,
                   'url_path': '/signals/',
-                  'image_warning': _attach_image(article, draft)}
+                  'image_warning': _attach_image(article, draft, source_url=source_url)}
         from core.notifications import notify_all_members
         transaction.on_commit(lambda aid=article.pk, title=article.title: notify_all_members(
             'NEW_SIGNAL', 'New Future Signal analysis', title,
@@ -468,7 +547,8 @@ def publish_brain_item(item, overrides=None):
             is_summary=is_summary,
             attribution=attribution[:200],
             platform=str(draft.get('platform', '') or '').strip().upper(),
-            source_url=str(item.source_url or _original(item).get('source_url', '') or ''),
+            source_url=str(draft.get('source_url') or item.source_url
+                           or _original(item).get('source_url', '') or ''),
             post_date=post_date,
             category=draft.get('category', 'COMMUNITY'),
             lga=resolve_lga(draft.get('lga', '')),
@@ -505,7 +585,7 @@ def publish_brain_item(item, overrides=None):
         from campaigns.models import Campaign
         from campaigns.source_backfill import name_from_url, source_name_for
         paragraphs = [p.strip() for p in draft['body'].split('\n') if p.strip()]
-        source_url = str(item.source_url or _original(item).get('source_url', '') or '')[:500]
+        source_url, source_name = _draft_source(item, draft)
         source_line = f'Source: {source_url}'.strip()
         blocks = [{'type': 'paragraph', 'data': {'text': str(escape(p))}} for p in paragraphs]
         article = Campaign.objects.create(
@@ -519,7 +599,7 @@ def publish_brain_item(item, overrides=None):
             approved_by=author, verification_status='DEVELOPING',
             reporter_credit='KPN_EDITORIAL',
             source_url=source_url,
-            source_name=(source_name_for(item) or name_from_url(source_url)) if source_url else '',
+            source_name=source_name,
             meta_description=_excerpt(draft['body']))
         from story_intelligence.models import ConsentRecord, StoryProfile
         profile, _created = StoryProfile.objects.get_or_create(article=article)
@@ -563,7 +643,7 @@ def publish_brain_item(item, overrides=None):
         item.article = article
         result = {'published': True, 'kind': 'IMPACT', 'slug': article.slug,
                   'url_path': '/impact/stories/',
-                  'image_warning': _attach_image(article, draft)}
+                  'image_warning': _attach_image(article, draft, source_url=source_url)}
         from core.notifications import notify_all_members
         transaction.on_commit(lambda aid=article.pk, title=article.title: notify_all_members(
             'NEW_ARTICLE', 'New Human Impact File on KPN', title,
@@ -640,6 +720,8 @@ def maybe_auto_publish(item):
         return publish_brain_item(item)
     except BrainError as exc:
         code = exc.code
+        detail = exc.detail
+        extra = exc.extra
     except Exception:
         # §49: an unexpected publish failure must never crash the
         # submission or lose the draft. The publish transaction has
@@ -647,10 +729,16 @@ def maybe_auto_publish(item):
         # stable code it can report and retry from.
         logger.exception('auto-publish crashed for item %s', item.pk)
         code = 'publish_failed'
+        detail = ''
+        extra = {}
     try:
         Audit.objects.create(item=item, action='CLAUDE_AUTO_PUBLISH_FAILED',
-                             detail={'code': code})
+                             detail={'code': code, 'detail': detail})
     except Exception:
         logger.exception('auto-publish failure audit failed for item %s',
                          item.pk)
-    return {'published': False, 'publish_error': code}
+    result = {'published': False, 'publish_error': code}
+    if detail:
+        result['publish_error_detail'] = detail
+    result.update(extra)
+    return result

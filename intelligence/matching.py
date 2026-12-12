@@ -57,18 +57,34 @@ def build_term_index():
         if (kind, record.pk) not in [(k, r.pk) for k, r in entries]:
             entries.append((kind, record))
 
-    for lga in LGA.objects.all():
+    # §52 (Neon transfer): .only() the fields matching actually uses
+    # (name + owning LGA, plus zone/LGA names for __str__ in reasons).
+    for lga in LGA.objects.select_related('zone').only('name', 'zone__name'):
         add(lga.name, 'LGA', lga)
-    for district in District.objects.select_related('lga'):
+    for district in District.objects.select_related('lga').only(
+            'name', 'lga__name', 'lga__zone__name'):
         add(district.name, 'DISTRICT', district)
-    for ward in Ward.objects.select_related('lga'):
+    for ward in Ward.objects.select_related('lga').only(
+            'name', 'lga__name', 'lga__zone__name'):
         add(ward.name, 'WARD', ward)
-    for community in Community.objects.select_related('lga'):
+    for community in Community.objects.select_related('lga').only(
+            'name', 'lga__name', 'lga__zone__name'):
         add(community.name, 'COMMUNITY', community)
-    for entity in GeoEntity.objects.select_related('lga'):
+    for entity in GeoEntity.objects.select_related('lga').only(
+            'name', 'lga__name', 'lga__zone__name'):
         add(entity.name, 'GEO_ENTITY', entity)
     aliases = GeoAlias.objects.filter(status='APPROVED').select_related(
-        'lga', 'district', 'ward', 'community', 'geo_entity')
+        'lga', 'lga__zone', 'district', 'district__lga',
+        'district__lga__zone', 'ward', 'ward__lga', 'ward__lga__zone',
+        'community', 'community__lga', 'community__lga__zone',
+        'geo_entity', 'geo_entity__lga', 'geo_entity__lga__zone').only(
+        'alias', 'target_kind', 'lga__name', 'lga__zone__name',
+        'district__name', 'district__lga__name',
+        'district__lga__zone__name', 'ward__name', 'ward__lga__name',
+        'ward__lga__zone__name', 'community__name',
+        'community__lga__name', 'community__lga__zone__name',
+        'geo_entity__name', 'geo_entity__lga__name',
+        'geo_entity__lga__zone__name')
     for alias in aliases:
         target = alias.target
         if target is not None:

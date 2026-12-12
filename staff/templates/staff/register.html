@@ -157,24 +157,7 @@
                     <h5 class="kpn-section-label text-xs uppercase tracking-wider text-gray-400 border-b pb-2 mb-4">
                         Leadership Interest
                     </h5>
-                    <div class="mb-4">
-                        <div class="flex items-center mb-3 hidden">
-                            <!-- General Member Role is now disabled for new registrations -->
-                            <input class="mr-3 h-4 w-4 text-kpn-green focus:ring-kpn-green" type="radio" name="role_type" id="general_member" 
-                                   value="GENERAL_MEMBER">
-                            <label class="text-sm font-medium" for="general_member">
-                                <strong>Member</strong> - Join as a member of KPN
-                            </label>
-                        </div>
-                        <div class="flex items-center">
-                            <input class="mr-3 h-4 w-4 text-kpn-green focus:ring-kpn-green" type="radio" name="role_type" id="leadership_role" 
-                                   value="LEADERSHIP" checked>
-                            <label class="text-sm font-medium" for="leadership_role">
-                                <strong>Leadership Position</strong> - Take active role in KPN leadership
-                            </label>
-                        </div>
-                    </div>
-                    
+
                     <div id="leadership_options" class="block animate-fadeIn">
                         <div class="kpn-alert kpn-alert-info mb-4">
                             <p class="text-sm">
@@ -251,32 +234,11 @@
 {% block extra_js %}
 <script src="{% static 'staff/js/registration.js' %}" defer></script>
 <script>
-// Toggle leadership options
-const generalMemberRadio = document.getElementById('general_member');
-const leadershipRadio = document.getElementById('leadership_role');
-const leadershipOptions = document.getElementById('leadership_options');
+// Website registration is leadership-only (owner, 27 Nov 2026):
+// General Member registration exists only in the KPN app, so there
+// is no role-type choice on this page at all.
 const leadershipTierSelect = document.getElementById('leadership_tier');
 const roleSelectionWrapper = document.getElementById('role_selection_wrapper');
-
-function toggleRoleSelection() {
-    if (leadershipRadio.checked) {
-        leadershipOptions.classList.remove('hidden');
-        leadershipOptions.classList.add('block', 'animate-fadeIn');
-        // Enable tier selection if location is selected
-        if (zoneSelect.value && lgaSelect.value) {
-            updateTierOptions();
-        }
-    } else {
-        leadershipOptions.classList.add('hidden');
-        leadershipOptions.classList.remove('block');
-        leadershipTierSelect.value = '';
-        roleSelectionWrapper.classList.add('hidden');
-        document.getElementById('role_definition').value = '';
-    }
-}
-
-generalMemberRadio.addEventListener('change', toggleRoleSelection);
-leadershipRadio.addEventListener('change', toggleRoleSelection);
 
 // Cascading dropdowns for location
 const zoneSelect = document.getElementById('zone');
@@ -317,7 +279,7 @@ zoneSelect.addEventListener('change', async function() {
         });
         
         // Update tier options when zone changes
-        if (leadershipRadio.checked) {
+        {
             // Reset tier selection since location changed
             leadershipTierSelect.value = '';
             roleSelectionWrapper.classList.add('hidden');
@@ -362,7 +324,7 @@ lgaSelect.addEventListener('change', async function() {
         });
         
         // Update tier options when LGA changes
-        if (leadershipRadio.checked) {
+        {
             // Reset tier selection since location changed
             leadershipTierSelect.value = '';
             roleSelectionWrapper.classList.add('hidden');
@@ -378,7 +340,7 @@ lgaSelect.addEventListener('change', async function() {
 });
 
 wardSelect.addEventListener('change', function() {
-    if (leadershipRadio.checked) {
+    {
         // Reset tier selection since location changed
         leadershipTierSelect.value = '';
         roleSelectionWrapper.classList.add('hidden');

@@ -156,12 +156,17 @@ def _tokens(text):
     return {word for word in normalize_alias(text).split() if len(word) > 2}
 
 
-def _text_overlap(first, second):
-    one = _tokens(f'{first.summary} {first.text}')
-    two = _tokens(f'{second.summary} {second.text}')
+def _text_overlap_values(first_summary, first_text, second_summary, second_text):
+    one = _tokens(f'{first_summary} {first_text}')
+    two = _tokens(f'{second_summary} {second_text}')
     if not one or not two:
         return 0.0
     return len(one & two) / min(len(one), len(two))
+
+
+def _text_overlap(first, second):
+    return _text_overlap_values(
+        first.summary, first.text, second.summary, second.text)
 
 
 def find_duplicate(pub):
@@ -178,27 +183,42 @@ def find_duplicate(pub):
     window = timedelta(days=DEDUPE_WINDOW_DAYS)
     earlier = (Q(discovered_at__lt=pub.discovered_at)
                | Q(discovered_at=pub.discovered_at, pk__lt=pub.pk))
-    candidates = (
+    # §52 (Neon transfer): candidates load light fields only — summary/
+    # text/raw_metadata of up to 300 rows per item no longer leave the
+    # database. Body text is fetched for the rare candidate whose title
+    # is similar enough to need the overlap check, in the same order
+    # and with the same thresholds, so results are identical.
+    candidates = list(
         RawPublication.objects
         .filter(discovered_at__gte=pub.discovered_at - window,
                 discovered_at__lte=pub.discovered_at + window)
         .filter(earlier)
-        .order_by('discovered_at', 'pk')[:300])
-    exact = [c for c in candidates if c.content_fingerprint == pub.content_fingerprint]
+        .order_by('discovered_at', 'pk')
+        .values('id', 'title', 'content_fingerprint', 'duplicate_of_id')[:300])
+    exact = [c for c in candidates
+             if c['content_fingerprint'] == pub.content_fingerprint]
     if exact:
-        canonical = exact[0]
-        return canonical.duplicate_of or canonical
+        canonical_id = exact[0]['duplicate_of_id'] or exact[0]['id']
+        return RawPublication.objects.only('id').get(pk=canonical_id)
     title_threshold = _threshold(
         'KPN_INTELLIGENCE_TITLE_DUPLICATE_THRESHOLD', TITLE_DUPLICATE_THRESHOLD)
     similarity_threshold = _threshold(
         'KPN_INTELLIGENCE_TITLE_SIMILARITY_THRESHOLD', TITLE_SIMILARITY_THRESHOLD)
     clean = normalize_alias(pub.title)
     for cand in candidates:
-        ratio = SequenceMatcher(None, clean, normalize_alias(cand.title)).ratio()
+        ratio = SequenceMatcher(None, clean, normalize_alias(cand['title'])).ratio()
         if ratio >= title_threshold:
-            return cand.duplicate_of or cand
-        if ratio >= similarity_threshold and _text_overlap(pub, cand) >= TEXT_OVERLAP_THRESHOLD:
-            return cand.duplicate_of or cand
+            canonical_id = cand['duplicate_of_id'] or cand['id']
+            return RawPublication.objects.only('id').get(pk=canonical_id)
+        if ratio >= similarity_threshold:
+            body = (RawPublication.objects.filter(pk=cand['id'])
+                    .values('summary', 'text').first() or {})
+            overlap = _text_overlap_values(
+                pub.summary, pub.text,
+                body.get('summary', ''), body.get('text', ''))
+            if overlap >= TEXT_OVERLAP_THRESHOLD:
+                canonical_id = cand['duplicate_of_id'] or cand['id']
+                return RawPublication.objects.only('id').get(pk=canonical_id)
     return None
 
 
@@ -267,9 +287,13 @@ def process_pending(limit=200, deadline=None):
     """
     stats = {'processed': 0, 'failed': 0, 'clusters': 0,
              'promise_candidates': 0}
-    pending = (RawPublication.objects.filter(relevance__isnull=True)
-               .select_related('source')
-               .order_by('discovered_at', 'pk')[:limit])
+    pending = list(RawPublication.objects.filter(relevance__isnull=True)
+                   .select_related('source')
+                   .order_by('discovered_at', 'pk')[:limit])
+    if not pending:
+        # §52: idle cycle — building the full geo term index 48x/day
+        # with nothing to process was pure database transfer.
+        return stats
     index = matching.build_term_index()
     known_clusters = set()
     for pub in pending:

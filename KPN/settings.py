@@ -301,6 +301,13 @@ if not USE_CLOUDINARY:
     MEDIA_URL = '/media/'
     MEDIA_ROOT = BASE_DIR / 'media'
 
+# §55: Django's default 2.5 MB request-body cap rejected editorial
+# brain submissions carrying a real photo as base64 with an HTML 400
+# before the view ever ran — valid news lost. Sized to the brain
+# API's own MAX_SUBMIT_BYTES (16 MB); the endpoints still enforce
+# their own per-route limits with clean JSON codes.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 16 * 1024 * 1024
+
 # WhiteNoise static file serving
 WHITENOISE_MAX_AGE = 31536000
 WHITENOISE_COMPRESSION = True

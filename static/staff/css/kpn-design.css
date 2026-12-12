@@ -3777,3 +3777,239 @@ main .bg-kpn-green.rounded-t-lg{border-radius:var(--lg51-radius-panel) var(--lg5
       linear-gradient(180deg,rgb(30,44,35),rgb(17,27,20))!important;
   }
 }
+
+/* ============================================================
+   §53 DROPDOWN CONSISTENCY + NOTIFICATION PANEL (12 Dec 2026)
+   Owner, live site: (1) notification dropdown opened clipped
+   at the top — panel header (Mark all read) and bell hidden;
+   (2) appearance + registration tier/ward/LGA and other
+   selects still opened as old native sheets.
+   Root cause (1): .lg-glass-panel{position:relative} (§50,
+   later in file) overrode .kpn-notification-menu positioning,
+   so the panel rendered in-flow inside the header bar.
+   Fix (2): liquid-glass.js progressively enhances EVERY
+   <select> into a glass pill trigger + glass listbox panel;
+   the native select remains the form control underneath.
+   ============================================================ */
+
+/* ── Notification panel: always fully below the header ────── */
+.kpn-nav .kpn-notification-menu{
+  position:absolute;top:calc(100% + 10px);right:0;left:auto;
+  width:22rem;max-width:calc(100vw - 24px);margin:0;z-index:90;
+  display:flex;flex-direction:column;overflow:hidden;
+  max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);
+  transform-origin:calc(100% - 28px) -8px;
+}
+.kpn-nav .kpn-notification-menu .kpn-card-header{
+  flex:0 0 auto;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.kpn-nav .kpn-notification-scroll{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;
+  max-height:none;
+}
+.kpn-nav .kpn-notification-menu .kpn-card-footer{flex:0 0 auto}
+@media (max-width:1279px){
+  .kpn-nav .kpn-notification-menu--mobile{
+    position:fixed;top:72px;left:12px;right:12px;
+    width:auto;max-width:none;margin:0;z-index:90;
+    max-height:calc(100vh - 84px);max-height:calc(100dvh - 84px);
+  }
+}
+
+/* ── Glass dropdown component ─────────────────────────────── */
+.lg-select-wrap{position:relative;display:inline-block;max-width:100%;vertical-align:middle}
+.lg-select-wrap--block{display:block;width:100%}
+.lg-select-native{
+  position:absolute!important;left:0;bottom:0;width:1px!important;
+  height:1px!important;min-height:0!important;opacity:0!important;
+  pointer-events:none!important;padding:0!important;margin:0!important;
+  border:0!important;
+}
+.lg-select-trigger{
+  display:inline-flex!important;align-items:center;gap:8px;
+  justify-content:space-between;text-align:left;cursor:pointer;
+  min-height:48px;border-radius:999px!important;
+  padding:10px 14px 10px 18px!important;
+  border:1px solid var(--lg-edge)!important;
+  background:linear-gradient(135deg,rgba(255,255,255,.45),transparent 42%),
+             linear-gradient(180deg,var(--lg-field),var(--lg-glass))!important;
+  color:var(--kpn-text)!important;
+  box-shadow:var(--lg-inset),0 8px 20px rgba(11,53,32,.10)!important;
+  -webkit-backdrop-filter:blur(var(--lg-blur-sm)) saturate(var(--lg-saturate));
+  backdrop-filter:blur(var(--lg-blur-sm)) saturate(var(--lg-saturate));
+  transition:transform var(--lg-dur-2) var(--lg-spring),
+             box-shadow var(--lg-dur-1) ease;
+  font:inherit;
+}
+.dark .lg-select-trigger{
+  background:linear-gradient(135deg,rgba(255,255,255,.10),transparent 42%),
+             linear-gradient(180deg,var(--lg-field),var(--lg-glass))!important;
+}
+.lg-select-wrap--block>.lg-select-trigger{width:100%}
+@media (hover:hover){
+  .lg-select-trigger:hover:not(:disabled){transform:scale(1.02)}
+}
+.lg-select-trigger:active:not(:disabled){transform:scale(1.04)}
+.lg-select-trigger:focus-visible{
+  outline:2px solid var(--kpn-action,#176b36);outline-offset:2px;
+}
+.lg-select-trigger:disabled{opacity:.55;cursor:not-allowed}
+.lg-select-label{
+  flex:1 1 auto;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;
+}
+.lg-select-chev{
+  flex:0 0 auto;width:22px;height:22px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--lg-glass-tint);color:var(--kpn-action,#176b36);
+  font-size:15px;line-height:1;
+  transition:transform var(--lg-dur-2) var(--lg-spring);
+}
+.dark .lg-select-chev{color:#91d6a5}
+.lg-select-wrap.is-open .lg-select-chev{transform:rotate(180deg)}
+.lg-select-wrap.is-invalid .lg-select-trigger{
+  border-color:#b42318!important;
+  box-shadow:0 0 0 3px rgba(180,35,24,.18),var(--lg-inset)!important;
+}
+/* Header appearance pill keeps its compact §51c sizing. */
+.lg-select-trigger.kpn-appearance-select{
+  height:40px;min-height:40px;padding:6px 10px 6px 14px!important;
+}
+.lg-select-panel{
+  position:fixed;z-index:1000;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;
+  padding:8px;border-radius:var(--lg-radius-panel-lg);
+  transform-origin:top center;
+  animation:lg-grow-in var(--lg-dur-2) var(--lg-spring) both;
+}
+.lg-select-panel.is-flipped{transform-origin:bottom center}
+.lg-select-panel[hidden]{display:none!important}
+.lg-select-option{
+  display:flex;align-items:center;gap:10px;min-height:44px;
+  padding:10px 14px;border-radius:14px;cursor:pointer;
+  color:var(--kpn-text);font-size:14.5px;line-height:1.35;
+  transition:background-color var(--lg-dur-1) ease,
+             transform var(--lg-dur-2) var(--lg-spring);
+}
+.lg-select-option-text{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.lg-select-option.is-active{background:var(--lg-glass-tint-strong)}
+.lg-select-option.is-selected{
+  background:linear-gradient(180deg,rgba(43,154,75,.20),rgba(23,107,54,.13));
+  font-weight:700;color:var(--kpn-action,#176b36);
+}
+.dark .lg-select-option.is-selected{color:#91d6a5}
+.lg-select-option.is-selected.is-active{
+  background:linear-gradient(180deg,rgba(43,154,75,.30),rgba(23,107,54,.20));
+}
+.lg-select-option.is-disabled{opacity:.45;cursor:not-allowed}
+.lg-select-check{flex:0 0 auto;opacity:0;font-weight:800}
+.lg-select-option.is-selected .lg-select-check{opacity:1}
+.lg-select-group{
+  padding:10px 14px 4px;font-size:11.5px;font-weight:800;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--kpn-muted);
+}
+/* Solid fallback: weak devices / data saver / reduced
+   transparency / forced colours keep a readable panel. */
+@media (prefers-reduced-transparency:reduce){
+  .lg-select-trigger,.lg-select-panel{
+    background:var(--kpn-surface)!important;
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+}
+html[data-saver="true"] .lg-select-trigger,
+html[data-saver="true"] .lg-select-panel,
+html.solid-glass .lg-select-trigger,
+html.solid-glass .lg-select-panel{
+  background:var(--kpn-surface)!important;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+@media (forced-colors:active){
+  .lg-select-trigger,.lg-select-panel{
+    background:Canvas!important;color:CanvasText!important;
+    border:1px solid CanvasText!important;box-shadow:none!important;
+  }
+  .lg-select-option.is-active,.lg-select-option.is-selected{
+    background:Highlight!important;color:HighlightText!important;
+  }
+}
+@media (prefers-reduced-motion:reduce){
+  .lg-select-trigger,.lg-select-chev,.lg-select-option{
+    transition:none!important;transform:none!important;
+  }
+  .lg-select-panel{animation:none!important}
+}
+
+/* §53 QA: panels over the green hero must stay readable —
+   near-solid glass (same treatment §51c gave the mobile
+   menu); appearance label must never truncate. */
+.kpn-nav .kpn-notification-menu,.lg-select-panel{
+  background:linear-gradient(135deg,rgba(255,255,255,.55),transparent 42%),
+             linear-gradient(180deg,rgb(255,255,255),rgb(240,248,242))!important;
+}
+.dark .kpn-nav .kpn-notification-menu,.dark .lg-select-panel{
+  background:linear-gradient(135deg,rgba(255,255,255,.10),transparent 42%),
+             linear-gradient(180deg,rgb(30,44,35),rgb(17,27,20))!important;
+}
+.lg-select-trigger.kpn-appearance-select{
+  gap:5px;padding:6px 8px 6px 13px!important;font-size:12.5px;
+  min-width:102px;max-width:102px;width:102px;
+}
+.lg-select-trigger.kpn-appearance-select .lg-select-chev{
+  width:18px;height:18px;font-size:13px;
+}
+@media (min-width:1280px) and (max-width:1439px){
+  .lg-nav .lg-select-trigger.kpn-appearance-select{
+    width:92px;min-width:92px;max-width:92px;font-size:11.5px;
+    padding-left:10px!important}
+  .lg-nav .lg-search-field{width:78px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:78px}
+}
+@media (min-width:1440px) and (max-width:1535px){
+  .lg-nav .lg-select-trigger.kpn-appearance-select{
+    width:96px;min-width:96px;max-width:96px;font-size:12px;
+    padding-left:11px!important}
+  .lg-nav .lg-search-field{width:84px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:84px}
+}
+@media (min-width:1536px) and (max-width:1679px){
+  .lg-nav .lg-select-trigger.kpn-appearance-select{
+    width:100px;min-width:100px;max-width:100px}
+  .lg-nav .lg-search-field{width:96px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:96px}
+}
+@media (min-width:1680px){
+  .lg-nav .lg-select-trigger.kpn-appearance-select{
+    width:104px;min-width:104px;max-width:104px}
+}
+
+/* §53 QA: keep the Search placeholder whole — the wider
+   appearance pill takes its space from nav padding, not
+   from the search field. */
+@media (min-width:1280px) and (max-width:1439px){
+  .lg-nav .kpn-nav-link{font-size:10.8px;padding:0 2.5px}
+  .lg-nav .lg-search-field{width:88px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:88px}
+}
+@media (min-width:1440px) and (max-width:1535px){
+  .lg-nav .kpn-nav-link{padding:0 3px}
+  .lg-nav .lg-search-field{width:94px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:94px}
+}
+@media (min-width:1536px) and (max-width:1679px){
+  .lg-nav .lg-search-field{width:104px}
+  .lg-nav .lg-search:focus-within .lg-search-field,
+  .lg-nav .lg-search.is-open .lg-search-field,
+  .lg-nav .lg-search.has-text .lg-search-field{width:104px}
+}

@@ -135,10 +135,13 @@ class SubmitItemApiTests(TestCase):
         self.assertEqual(response.json()['code'], 'duplicate_candidate')
         self.assertEqual(Item.objects.count(), 1)
 
-    def test_http_source_url_rejected(self):
+    def test_http_source_url_upgraded_not_rejected(self):
+        # §55: an http:// source is a real source; canonicalise its
+        # https form instead of rejecting the story.
         response = self._post(self._payload(source_url='http://example.com/story'))
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()['code'], 'invalid_source_url')
+        self.assertEqual(response.status_code, 201)
+        item = Item.objects.get(pk=response.json()['item_id'])
+        self.assertEqual(item.source_url, 'https://example.com/story')
 
     def test_opportunity_candidate_with_evidence_link(self):
         payload = self._payload(

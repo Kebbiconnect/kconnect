@@ -41,8 +41,9 @@ from .models import Audit, Item, Job
 logger = logging.getLogger(__name__)
 
 MAX_BODY_BYTES = 1_000_000
-# submit-item / publish-item may carry a base64 featured image for a story.
-MAX_SUBMIT_BYTES = 9_000_000
+# submit-item / publish-item may carry a base64 featured image for a
+# story (§55: sized for a ~10 MB photo; publishing downscales it).
+MAX_SUBMIT_BYTES = 16_000_000
 MAX_ENTRIES = 50
 
 
@@ -105,7 +106,12 @@ def inbox(request):
         except (KeyError, TypeError, ValueError):
             results.append({'item_id': entry.get('item_id'), 'status': 'rejected', 'code': 'malformed'})
         except BrainError as exc:
-            results.append({'item_id': entry.get('item_id'), 'status': 'rejected', 'code': exc.code})
+            row = {'item_id': entry.get('item_id'), 'status': 'rejected',
+                   'code': exc.code}
+            if exc.detail:
+                row['detail'] = exc.detail
+            row.update(exc.extra)
+            results.append(row)
         except Exception:
             # §49: one entry's unexpected failure must not 500 the batch.
             logger.exception('brain inbox entry crashed')
@@ -136,7 +142,11 @@ def submit_item(request):
     try:
         item = submit_candidate(payload)
     except BrainError as exc:
-        return JsonResponse({'status': 'rejected', 'code': exc.code}, status=400)
+        body = {'status': 'rejected', 'code': exc.code}
+        if exc.detail:
+            body['detail'] = exc.detail
+        body.update(exc.extra)
+        return JsonResponse(body, status=400)
     except Exception:
         logger.exception('brain submit-item crashed')
         return JsonResponse({'status': 'rejected', 'code': 'submit_failed'}, status=500)
@@ -174,7 +184,11 @@ def publish_item(request):
     try:
         result = publish_brain_item(item, overrides=payload.get('draft_overrides') or None)
     except BrainError as exc:
-        return JsonResponse({'status': 'rejected', 'code': exc.code}, status=400)
+        body = {'status': 'rejected', 'code': exc.code}
+        if exc.detail:
+            body['detail'] = exc.detail
+        body.update(exc.extra)
+        return JsonResponse(body, status=400)
     except Exception:
         # §49: a publish crash returns a stable code, never an HTML 500;
         # the publish transaction rolled back and the item stays in
@@ -200,29 +214,37 @@ def published(request):
         return blocked
     from campaigns.models import Campaign
     from core.models import Opportunity
-    articles = [{'title': a.title, 'slug': a.slug,
-                 'url_path': f'/campaigns/article/{a.slug}/'}
+    # §52 (Neon transfer): load ONLY the fields returned below via
+    # .values() — full rows carry article bodies / opportunity text /
+    # draft JSON that this response never uses, and every brain pull
+    # paid that transfer. Response shape and row order are identical.
+    articles = [{'title': a['title'], 'slug': a['slug'],
+                 'url_path': f"/campaigns/article/{a['slug']}/"}
                 for a in Campaign.objects.filter(status='PUBLISHED')
-                .order_by('-published_at', '-created_at')[:100]]
-    opportunities = [{'title': o.title, 'slug': o.slug,
-                      'application_link': o.application_link,
-                      'deadline': o.deadline.isoformat() if o.deadline else ''}
+                .order_by('-published_at', '-created_at')
+                .values('title', 'slug')[:100]]
+    opportunities = [{'title': o['title'], 'slug': o['slug'],
+                      'application_link': o['application_link'],
+                      'deadline': o['deadline'].isoformat() if o['deadline'] else ''}
                      for o in Opportunity.objects.exclude(status='CLOSED')
-                     .order_by('-created_at')[:100]]
-    items = [{'item_id': i.pk, 'kind': i.kind, 'title': i.title,
-              'source_url': i.source_url, 'state': i.state}
+                     .order_by('-created_at')
+                     .values('title', 'slug', 'application_link', 'deadline')[:100]]
+    items = [{'item_id': i['id'], 'kind': i['kind'], 'title': i['title'],
+              'source_url': i['source_url'], 'state': i['state']}
              for i in Item.objects.filter(kind__in=('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE', 'IMPACT'),
                                           state__in=('REVIEW', 'HANDED_OFF'))
-             .order_by('-created_at')[:100]]
+             .order_by('-created_at')
+             .values('id', 'kind', 'title', 'source_url', 'state')[:100]]
     # VOICE items publish as editorial CommunityVoicePost records (29
     # Nov 2026), not CommunityReports: resolve them here so the brain
     # can see what is already live on Community Voice.
     from core.models import CommunityVoicePost
-    voices = [{'title': p.title, 'slug': f'voice-post-{p.pk}',
+    voices = [{'title': p['title'], 'slug': f"voice-post-{p['id']}",
                'url_path': '/civic/community-voice/',
-               'source_url': p.source_url}
+               'source_url': p['source_url']}
               for p in CommunityVoicePost.objects.filter(status='PUBLISHED')
-              .order_by('-published_at', '-created_at')[:100]]
+              .order_by('-published_at', '-created_at')
+              .values('id', 'title', 'source_url')[:100]]
     return JsonResponse({'articles': articles, 'opportunities': opportunities,
                          'brain_items': items, 'voices': voices})
 
@@ -302,10 +324,16 @@ def telegram_outbox(request):
     if blocked:
         return blocked
     from telegram_integration.models import BotOutbox
-    rows = [{'id': r.pk, 'kind': r.kind, 'state': r.state, 'chat_id': r.chat_id,
-             'telegram_message_id': r.telegram_message_id, 'error': r.error,
-             'created_at': r.created_at.isoformat()}
-            for r in BotOutbox.objects.all()[:30]]
+    # §52: .values() — the response carries no message text, so the
+    # full rows (incl. text) never need to leave the database.
+    rows = [{'id': r['id'], 'kind': r['kind'], 'state': r['state'],
+             'chat_id': r['chat_id'],
+             'telegram_message_id': r['telegram_message_id'],
+             'error': r['error'],
+             'created_at': r['created_at'].isoformat()}
+            for r in BotOutbox.objects.all().values(
+                'id', 'kind', 'state', 'chat_id', 'telegram_message_id',
+                'error', 'created_at')[:30]]
     return JsonResponse({'outbox': rows})
 
 

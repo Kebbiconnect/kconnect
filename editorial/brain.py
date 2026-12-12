@@ -47,6 +47,11 @@ SIGNAL_STRUCTURE_SECTIONS = ('Evidence:', 'Interpretation:', 'What is unknown:',
 LIST_FIELDS = ('lgas',)
 BOOL_FIELDS = ('anonymous', 'is_summary', 'consent_confirmed')
 REPORT_KINDS = ('REPORT_EDIT', 'COMMUNITY_EDIT')
+# Harmless metadata a drafting brain commonly attaches (§55): tolerated
+# and dropped, never stored, instead of rejecting the whole story.
+# Anything else unknown still rejects (typo protection).
+TOLERATED_METADATA_FIELDS = ('summary', 'excerpt', 'tags', 'image_caption',
+                             'published_at', 'source_published_at')
 
 ALLOWED = {
     # 'lga' (27 Nov 2026): the name of the Kebbi LGA the story is about,
@@ -56,8 +61,14 @@ ALLOWED = {
     # 'what_happened', 'where_and_when', 'why_it_matters' and
     # 'verification_note' (§47, owner 9 Dec 2026): the article's end
     # sections, submitted as fields — never written into the body.
+    # 'source_name'/'source_url' (§55, 12 Dec 2026): the handover
+    # instructs the news brain to store structured source fields for
+    # the article's source button; the validator used to reject those
+    # very fields and lose the whole story. They are accepted and
+    # used at publish (draft source wins over the derived one).
     'NEWS': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga', 'lgas',
-             'what_happened', 'where_and_when', 'why_it_matters', 'verification_note'},
+             'what_happened', 'where_and_when', 'why_it_matters', 'verification_note',
+             'source_name', 'source_url'},
     'OPPORTUNITY': {'title', 'body', 'provider', 'category', 'requirements', 'benefits', 'application_link', 'deadline', 'notes'},
     # SIGNAL (27 Nov 2026): a Future Signal analysis for /signals/. The
     # signal_* fields frame it as evidence-led analysis — never as
@@ -65,7 +76,8 @@ ALLOWED = {
     'SIGNAL': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga',
                'signal_category', 'signal_confidence', 'signal_observation', 'signal_horizon',
                'who_is_affected', 'why_it_matters', 'what_is_unknown',
-               'signal_change_condition', 'what_to_watch'},
+               'signal_change_condition', 'what_to_watch',
+               'source_name', 'source_url'},
     # VOICE (27 Nov 2026): a Community Voice quote post for
     # /civic/community-voice/. Muse finds a public post by a Kebbi
     # State resident on Facebook, Instagram or Threads; 'body' is the
@@ -75,7 +87,8 @@ ALLOWED = {
     # post, cropped and laid out as the quote's evidence image.
     'VOICE': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga',
               'author', 'platform', 'location_details', 'why_it_matters',
-              'anonymous', 'anonymous_label', 'post_date', 'context', 'is_summary'},
+              'anonymous', 'anonymous_label', 'post_date', 'context', 'is_summary',
+              'source_name', 'source_url'},
     # IMPACT (29 Nov 2026): a Human Impact File for /impact/stories/.
     # Mirrors the SIGNAL field shape plus the impact framing fields the
     # StoryProfile honestly supports, and the consent declaration:
@@ -84,7 +97,8 @@ ALLOWED = {
     'IMPACT': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga',
                'why_it_matters', 'who_is_affected', 'what_is_unknown', 'what_to_watch',
                'who_contributed', 'impact_category',
-               'consent_confirmed', 'consent_basis'},
+               'consent_confirmed', 'consent_basis',
+               'source_name', 'source_url'},
     'REPORT_EDIT': {'title', 'content', 'notes'},
     'COMMUNITY_EDIT': {'title', 'what_happened', 'who_was_involved', 'why_is_it_important', 'notes'},
     'CAPTION': {'title', 'body', 'notes'},
@@ -101,6 +115,11 @@ def resolve_lga(raw):
     value = str(raw or '').strip()
     if not value:
         return None
+    # §55: "Birnin Kebbi LGA" / "Suru Local Government Area" are the
+    # natural spellings a drafter uses; the suffix is not part of the
+    # directory name and must not reject the story.
+    value = re.sub(r'\s+(lga|local\s+government(\s+area)?|local\s+govt\.?)$',
+                   '', value, flags=re.IGNORECASE).strip()
     from django.utils.text import slugify
 
     from leadership.models import LGA
@@ -147,32 +166,51 @@ OPPORTUNITY_CATEGORY_ALIASES = {
     'EMPOWERMENT PROGRAMMES': 'EMPOWERMENT',
 }
 
-MAX_IMAGE_BASE64_CHARS = 7_500_000  # ~5 MB of binary image data
+# §55: ~10 MB of binary image data. Publishing downscales anything
+# over the 5 MB attach limit, so a large camera photo must be able
+# to arrive instead of rejecting the story.
+MAX_IMAGE_BASE64_CHARS = 14_000_000
 
 
 def _normalise_category(kind, raw):
-    """Return the real backend category for a draft, or raise."""
-    value = str(raw or '').strip().upper().replace('  ', ' ')
+    """Return the real backend category for a draft, or raise.
+
+    §55: accept the category as a human writes it — the choice LABEL
+    ("Government & Governance", "Human Interest"), slash/and variants
+    ("Government/Governance") — not only the stored value. Rejecting
+    a valid story over label-vs-value spelling helped nobody."""
+    value = ' '.join(str(raw or '').strip().upper().split())
+    value = re.sub(r'\s*/\s*', ' & ', value)
+    value = re.sub(r'\s+AND\s+', ' & ', value)
     if kind == 'NEWS':
         from campaigns.models import Campaign
         choices = dict(Campaign.CATEGORY_CHOICES)
-        value = NEWS_CATEGORY_ALIASES.get(value, value)
+        aliases = NEWS_CATEGORY_ALIASES
         if not value:
             return 'GENERAL'
     else:
         from core.models import Opportunity
         choices = dict(Opportunity.CATEGORY_CHOICES)
-        value = OPPORTUNITY_CATEGORY_ALIASES.get(value, value)
+        aliases = OPPORTUNITY_CATEGORY_ALIASES
         if not value:
             raise BrainError('invalid_category')
+    labels = {label.upper(): code for code, label in choices.items()}
+    value = aliases.get(value, labels.get(value, value))
     if value not in choices:
-        raise BrainError('invalid_category')
+        raise BrainError('invalid_category',
+                         detail=f'category {raw!r} is not a real category')
     return value
 
 
 class BrainError(Exception):
-    def __init__(self, code):
+    """Stable rejection code, plus an optional human/brain-readable
+    detail and extra response fields (§55) so the submitting brain
+    can act on the rejection instead of guessing."""
+
+    def __init__(self, code, detail='', extra=None):
         self.code = code
+        self.detail = detail
+        self.extra = extra or {}
         super().__init__(code)
 
 
@@ -237,9 +275,19 @@ def validate_draft(item, result):
         for field in OPPORTUNITY_ONLY_FIELDS:
             if str(result.get(field) or '').strip():
                 raise BrainError('mixed_destination')
+    # §55: harmless metadata is dropped, JSON nulls for optional
+    # fields mean "absent" — neither may lose a valid story.
+    for field in TOLERATED_METADATA_FIELDS:
+        result.pop(field, None)
+    for field, value in list(result.items()):
+        if value is None:
+            result[field] = [] if field in LIST_FIELDS else ''
     allowed = ALLOWED[item.kind]
-    if set(result) - allowed:
-        raise BrainError('invalid_draft_fields')
+    unknown = set(result) - allowed
+    if unknown:
+        raise BrainError(
+            'invalid_draft_fields',
+            detail='unknown draft fields: ' + ', '.join(sorted(unknown)))
     for field, value in result.items():
         if field in LIST_FIELDS:
             if (not isinstance(value, list)
@@ -265,10 +313,23 @@ def validate_draft(item, result):
         result['category'] = _normalise_category(
             'NEWS' if item.kind in ('SIGNAL', 'IMPACT') else item.kind,
             result.get('category', ''))
-    if item.kind in ('NEWS', 'SIGNAL', 'IMPACT'):
+    if item.kind in ('NEWS', 'SIGNAL', 'IMPACT', 'VOICE'):
+        # §55: an http:// photo URL is still the story's real photo;
+        # publishing fetches it (https upgrade tried first). Only
+        # non-web schemes / overlong URLs reject.
         image_url = result.get('image_url', '').strip()
-        if image_url and (not image_url.startswith('https://') or len(image_url) > 1000):
+        if image_url and (not image_url.startswith(('https://', 'http://'))
+                          or len(image_url) > 1000):
             raise BrainError('invalid_image_url')
+        source_url = result.get('source_url', '').strip()
+        if source_url and (not source_url.startswith(('https://', 'http://'))
+                           or len(source_url) > 1000):
+            raise BrainError('invalid_source_url')
+        if source_url:
+            result['source_url'] = source_url
+        if result.get('source_name'):
+            result['source_name'] = result['source_name'].strip()[:200]
+    if item.kind in ('NEWS', 'SIGNAL', 'IMPACT'):
         # LGA tagging (owner, 27 Nov 2026): when the draft names an LGA
         # it must be a real Kebbi LGA; the stored draft carries the
         # directory's canonical name so publishing can link the article
@@ -277,7 +338,7 @@ def validate_draft(item, result):
         if lga_raw:
             lga = resolve_lga(lga_raw)
             if lga is None:
-                raise BrainError('invalid_lga')
+                raise BrainError('invalid_lga', detail=f'LGA {lga_raw!r} is not in the Kebbi directory')
             result['lga'] = lga.name
     if item.kind == 'NEWS' and result.get('lgas'):
         # Multi-LGA tagging (29 Nov 2026): each additional LGA name must
@@ -287,7 +348,7 @@ def validate_draft(item, result):
         for raw_name in result['lgas']:
             lga = resolve_lga(raw_name)
             if lga is None:
-                raise BrainError('invalid_lga')
+                raise BrainError('invalid_lga', detail=f'LGA {raw_name!r} is not in the Kebbi directory')
             if lga.name not in resolved:
                 resolved.append(lga.name)
         result['lgas'] = resolved
@@ -324,7 +385,8 @@ def validate_draft(item, result):
         from core.models import CommunityReport
 
         original = item.original if isinstance(item.original, dict) else {}
-        if not (item.source_url or original.get('source_url')):
+        if not (item.source_url or original.get('source_url')
+                or result.get('source_url')):
             raise BrainError('missing_voice_source')
         anonymous = result.get('anonymous')
         is_anonymous = anonymous is True or str(anonymous or '').strip().lower() == 'true'
@@ -354,7 +416,7 @@ def validate_draft(item, result):
         if lga_raw:
             lga = resolve_lga(lga_raw)
             if lga is None:
-                raise BrainError('invalid_lga')
+                raise BrainError('invalid_lga', detail=f'LGA {lga_raw!r} is not in the Kebbi directory')
             result['lga'] = lga.name
     if item.kind == 'IMPACT':
         # Human Impact consent gate (29 Nov 2026): a brain impact draft
@@ -375,19 +437,24 @@ def validate_draft(item, result):
         if lga_raw:
             lga = resolve_lga(lga_raw)
             if lga is None:
-                raise BrainError('invalid_lga')
+                raise BrainError('invalid_lga', detail=f'LGA {lga_raw!r} is not in the Kebbi directory')
             result['lga'] = lga.name
     if item.kind == 'OPPORTUNITY':
         if not result.get('provider', '').strip():
             raise BrainError('missing_provider')
         deadline = result.get('deadline', '').strip()
         if deadline:
+            # §55: an ISO datetime ("2027-03-01T23:59:00+01:00") is
+            # the same deadline; normalise to its date instead of
+            # rejecting. Free-text dates still reject.
             try:
-                parsed = date.fromisoformat(deadline)
+                parsed = date.fromisoformat(deadline[:10])
+                if len(deadline) > 10 and deadline[10] not in ('T', ' '):
+                    raise ValueError('not an ISO date')
             except ValueError:
-                # Free-text dates like "30 November 2026" broke the handoff;
-                # the brain must send ISO YYYY-MM-DD.
-                raise BrainError('invalid_deadline')
+                raise BrainError('invalid_deadline',
+                                 detail='deadline must be ISO YYYY-MM-DD')
+            result['deadline'] = parsed.isoformat()
             if parsed < timezone.localdate():
                 raise BrainError('deadline_passed')
         if result.get('application_link'):
@@ -470,17 +537,32 @@ def submit_candidate(payload):
     text = payload.get('text')
     if not isinstance(title, str) or not title.strip() or len(title) > 300:
         raise BrainError('invalid_title')
-    if not isinstance(text, str) or not text.strip() or len(text) > 20000:
+    if not isinstance(text, str) or not text.strip():
         raise BrainError('invalid_evidence')
+    # §55: evidence is the scraped source text, not editorial content;
+    # a long source article must not reject the story. Truncate.
+    text = text[:20000]
+    raw_url = str(payload.get('source_url', '') or '').strip()
+    # §55: a source on an http:// (or scheme-less) URL is still a real
+    # source; canonicalise its https form instead of rejecting.
+    if raw_url and '://' not in raw_url:
+        raw_url = 'https://' + raw_url
+    if raw_url.lower().startswith('http://'):
+        raw_url = 'https://' + raw_url[7:]
     try:
-        url = canonical(str(payload.get('source_url', '')))
+        url = canonical(raw_url)
     except Exception:
         raise BrainError('invalid_source_url')
     if not url:
         raise BrainError('invalid_source_url')
     key = 'brain:' + hashlib.sha256(url.encode()).hexdigest()[:40]
-    if Item.objects.filter(key=key).exists():
-        raise BrainError('duplicate_candidate')
+    existing = Item.objects.filter(key=key).first()
+    if existing is not None and existing.state != 'DISMISSED':
+        raise BrainError(
+            'duplicate_candidate',
+            detail=f'already tracked as item {existing.pk} '
+                   f'({existing.state}); repair it via publish-item',
+            extra={'item_id': existing.pk, 'state': existing.state})
     # The same story can arrive from a different source with a different
     # URL: reject when the title (or, for opportunities, the application
     # link) already matches something live or already tracked.
@@ -488,21 +570,48 @@ def submit_candidate(payload):
     draft_in = payload.get('draft') or {}
     if not isinstance(draft_in, dict):
         raise BrainError('invalid_draft_object')
-    level, _match = duplicate_conflict(
+    level, match = duplicate_conflict(
         kind, str(draft_in.get('title') or title),
         application_link=str(draft_in.get('application_link') or ''),
-        source_url=url, body=str(draft_in.get('body') or ''))
+        source_url=url, body=str(draft_in.get('body') or ''),
+        exclude_item_pk=existing.pk if existing is not None else None)
     if level == 'exact':
-        raise BrainError('duplicate_candidate')
+        raise BrainError('duplicate_candidate',
+                         detail=f'duplicate of: {match}',
+                         extra={'duplicate_of': match})
+    # §55: opportunity evidence may carry the application links the
+    # brain copied from the provider page; without them a distinct
+    # apply link could never validate on submit-item.
+    application_links = []
+    for link in payload.get('application_links') or []:
+        link_url = link.get('url') if isinstance(link, dict) else link
+        if isinstance(link_url, str) and link_url.strip():
+            application_links.append({'url': link_url.strip()})
     original = {
         'title': title.strip(),
         'text': text,
         'source_url': url,
-        'source_name': str(payload.get('source_name', ''))[:200],
+        'source_name': str(payload.get('source_name', '') or '')[:200],
         'links': [url],
+        'application_links': application_links,
         'found_by': 'claude-external-search',
     }
     with transaction.atomic():
-        item = Item.objects.create(key=key, kind=kind, title=title.strip(),
-                                   source_url=url, original=original)
+        if existing is not None:
+            # §55: a DISMISSED item must not block its source forever;
+            # revive the row for the fresh submission.
+            item = existing
+            item.kind = kind
+            item.title = title.strip()
+            item.source_url = url
+            item.original = original
+            item.draft = {}
+            item.article = None
+            item.opportunity = None
+            item.state = 'WAITING'
+            item.version += 1
+            item.save()
+        else:
+            item = Item.objects.create(key=key, kind=kind, title=title.strip(),
+                                       source_url=url, original=original)
         return submit_draft(item.pk, payload.get('draft'), item.version)

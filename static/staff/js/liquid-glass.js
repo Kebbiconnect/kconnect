@@ -566,8 +566,380 @@
     update();
   }
 
+
+  /* ── §53 glass dropdowns (every <select>, site-wide) ───────
+     Progressive enhancement: the native select stays in the DOM
+     as the real form control (same name/value/validation, all
+     existing change handlers and dependent-option scripts keep
+     working); a glass pill trigger + glass listbox panel replace
+     only the rendering, so no old native sheet ever shows. If
+     this script fails, the native select remains visible and
+     usable as a styled glass pill. */
+  var glassSelects = [];
+  var glassSelectSeq = 0;
+  var openGlassSelect = null;
+
+  function glassSelectLabel(select) {
+    var opt = select.options[select.selectedIndex];
+    return opt ? opt.textContent.trim() : "";
+  }
+
+  function syncGlassSelect(entry) {
+    var select = entry.select;
+    entry.label.textContent = glassSelectLabel(select);
+    entry.trigger.disabled = select.disabled;
+    entry.wrap.classList.toggle("is-disabled", select.disabled);
+    entry.trigger.setAttribute("aria-required",
+      String(!!select.required));
+    if (select.value) {
+      entry.wrap.classList.remove("is-invalid");
+      entry.trigger.removeAttribute("aria-invalid");
+    }
+    if (entry.open) buildGlassOptions(entry);
+  }
+
+  function buildGlassOptions(entry) {
+    var select = entry.select;
+    entry.panel.textContent = "";
+    entry.optionEls = [];
+    function addOption(opt, groupLabel) {
+      var el = document.createElement("div");
+      el.className = "lg-select-option";
+      el.id = entry.panelId + "-opt-" + entry.optionEls.length;
+      el.setAttribute("role", "option");
+      el.setAttribute("aria-selected",
+        String(opt.selected));
+      if (opt.disabled) el.setAttribute("aria-disabled", "true");
+      el.classList.toggle("is-selected", opt.selected);
+      el.classList.toggle("is-disabled", opt.disabled);
+      var text = document.createElement("span");
+      text.className = "lg-select-option-text";
+      text.textContent = opt.textContent.trim();
+      el.appendChild(text);
+      var check = document.createElement("span");
+      check.className = "lg-select-check";
+      check.setAttribute("aria-hidden", "true");
+      check.textContent = "✓";
+      el.appendChild(check);
+      el._option = opt;
+      el.addEventListener("pointerenter", function () {
+        if (!opt.disabled) setGlassActive(entry, el, false);
+      });
+      el.addEventListener("click", function () {
+        if (!opt.disabled) chooseGlassOption(entry, opt);
+      });
+      entry.panel.appendChild(el);
+      entry.optionEls.push(el);
+    }
+    Array.prototype.forEach.call(select.children, function (child) {
+      if (child.tagName === "OPTGROUP") {
+        var head = document.createElement("div");
+        head.className = "lg-select-group";
+        head.textContent = child.label;
+        entry.panel.appendChild(head);
+        Array.prototype.forEach.call(child.children, function (opt) {
+          if (opt.tagName === "OPTION") addOption(opt, child.label);
+        });
+      } else if (child.tagName === "OPTION") {
+        addOption(child, null);
+      }
+    });
+    if (!entry.optionEls.length) {
+      var empty = document.createElement("div");
+      empty.className = "lg-select-option is-disabled";
+      empty.textContent = "No options";
+      entry.panel.appendChild(empty);
+    }
+  }
+
+  function setGlassActive(entry, el, scroll) {
+    entry.optionEls.forEach(function (o) {
+      o.classList.toggle("is-active", o === el);
+    });
+    entry.activeEl = el;
+    if (el) {
+      entry.trigger.setAttribute("aria-activedescendant", el.id);
+      if (scroll !== false) {
+        el.scrollIntoView({ block: "nearest" });
+      }
+    } else {
+      entry.trigger.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  function positionGlassPanel(entry) {
+    var r = entry.trigger.getBoundingClientRect();
+    var panel = entry.panel;
+    var vw = document.documentElement.clientWidth;
+    var vh = window.innerHeight;
+    var width = Math.max(r.width, 190);
+    width = Math.min(width, vw - 24);
+    panel.style.width = width + "px";
+    var left = Math.min(Math.max(12, r.left), vw - width - 12);
+    panel.style.left = left + "px";
+    var below = vh - r.bottom - 16;
+    var above = r.top - 16;
+    var flip = below < 220 && above > below;
+    var maxH = Math.max(160, Math.min(360, flip ? above : below));
+    panel.style.maxHeight = maxH + "px";
+    if (flip) {
+      panel.style.top = "auto";
+      panel.style.bottom = (vh - r.top + 8) + "px";
+      panel.classList.add("is-flipped");
+    } else {
+      panel.style.bottom = "auto";
+      panel.style.top = (r.bottom + 8) + "px";
+      panel.classList.remove("is-flipped");
+    }
+  }
+
+  function closeGlassSelect(entry, refocus) {
+    if (!entry || !entry.open) return;
+    entry.open = false;
+    entry.panel.hidden = true;
+    entry.wrap.classList.remove("is-open");
+    entry.trigger.setAttribute("aria-expanded", "false");
+    entry.trigger.removeAttribute("aria-activedescendant");
+    if (openGlassSelect === entry) openGlassSelect = null;
+    if (refocus) entry.trigger.focus();
+  }
+
+  function openGlassSelectPanel(entry) {
+    if (entry.select.disabled) return;
+    if (openGlassSelect && openGlassSelect !== entry) {
+      closeGlassSelect(openGlassSelect, false);
+    }
+    syncGlassSelect(entry);
+    buildGlassOptions(entry);
+    entry.open = true;
+    openGlassSelect = entry;
+    entry.panel.hidden = false;
+    entry.wrap.classList.add("is-open");
+    entry.trigger.setAttribute("aria-expanded", "true");
+    positionGlassPanel(entry);
+    var selected = entry.optionEls.filter(function (el) {
+      return el._option.selected && !el._option.disabled;
+    })[0] || entry.optionEls.filter(function (el) {
+      return !el._option.disabled;
+    })[0];
+    setGlassActive(entry, selected || null, true);
+    /* Re-position once fonts/layout settle. */
+    requestAnimationFrame(function () {
+      if (entry.open) positionGlassPanel(entry);
+    });
+  }
+
+  function chooseGlassOption(entry, opt) {
+    var select = entry.select;
+    var changed = select.value !== opt.value;
+    select.value = opt.value;
+    closeGlassSelect(entry, true);
+    syncGlassSelect(entry);
+    if (changed) {
+      select.dispatchEvent(new Event("input", { bubbles: true }));
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    /* Dependent scripts may rewrite other selects' options or
+       values inside their change handlers; resync every trigger
+       after they have run. */
+    setTimeout(syncAllGlassSelects, 0);
+    setTimeout(syncAllGlassSelects, 350);
+  }
+
+  function syncAllGlassSelects() {
+    glassSelects.forEach(syncGlassSelect);
+  }
+
+  function moveGlassActive(entry, delta) {
+    var enabled = entry.optionEls.filter(function (el) {
+      return !el._option.disabled;
+    });
+    if (!enabled.length) return;
+    var idx = enabled.indexOf(entry.activeEl);
+    idx = idx < 0 ? 0 :
+      Math.min(enabled.length - 1, Math.max(0, idx + delta));
+    setGlassActive(entry, enabled[idx], true);
+  }
+
+  function enhanceGlassSelect(select) {
+    if (select.dataset.lgEnhanced || select.multiple) return;
+    select.dataset.lgEnhanced = "1";
+    glassSelectSeq += 1;
+    var panelId = "lg-select-panel-" + glassSelectSeq;
+
+    var wrap = document.createElement("span");
+    wrap.className = "lg-select-wrap";
+    var computed = window.getComputedStyle(select);
+    var parentDisplay = select.parentNode ?
+      window.getComputedStyle(select.parentNode).display : "";
+    var inFlexRow = parentDisplay === "flex" ||
+      parentDisplay === "inline-flex";
+    if (!inFlexRow && (computed.display === "block" ||
+        select.classList.contains("w-full"))) {
+      wrap.classList.add("lg-select-wrap--block");
+    }
+    select.parentNode.insertBefore(wrap, select);
+    wrap.appendChild(select);
+
+    var trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = select.className + " lg-select-trigger";
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.setAttribute("aria-controls", panelId);
+    var ariaLabel = select.getAttribute("aria-label");
+    if (ariaLabel) trigger.setAttribute("aria-label", ariaLabel);
+    var label = document.createElement("span");
+    label.className = "lg-select-label";
+    var chev = document.createElement("span");
+    chev.className = "lg-select-chev";
+    chev.setAttribute("aria-hidden", "true");
+    chev.textContent = "⌄";
+    trigger.appendChild(label);
+    trigger.appendChild(chev);
+    wrap.appendChild(trigger);
+
+    var panel = document.createElement("div");
+    panel.className = "lg-select-panel lg-glass-panel";
+    panel.id = panelId;
+    panel.setAttribute("role", "listbox");
+    if (ariaLabel) panel.setAttribute("aria-label", ariaLabel);
+    panel.hidden = true;
+    document.body.appendChild(panel);
+
+    select.classList.add("lg-select-native");
+    select.setAttribute("tabindex", "-1");
+    select.setAttribute("aria-hidden", "true");
+
+    var entry = {
+      select: select, wrap: wrap, trigger: trigger, label: label,
+      panel: panel, panelId: panelId, optionEls: [],
+      activeEl: null, open: false
+    };
+    glassSelects.push(entry);
+
+    trigger.addEventListener("click", function () {
+      if (entry.open) closeGlassSelect(entry, false);
+      else openGlassSelectPanel(entry);
+    });
+    trigger.addEventListener("keydown", function (e) {
+      if (!entry.open) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp" ||
+            e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openGlassSelectPanel(entry);
+        }
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault(); moveGlassActive(entry, 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault(); moveGlassActive(entry, -1);
+      } else if (e.key === "Home") {
+        e.preventDefault(); moveGlassActive(entry, -Infinity);
+      } else if (e.key === "End") {
+        e.preventDefault(); moveGlassActive(entry, Infinity);
+      } else if (e.key === "PageDown") {
+        e.preventDefault(); moveGlassActive(entry, 10);
+      } else if (e.key === "PageUp") {
+        e.preventDefault(); moveGlassActive(entry, -10);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (entry.activeEl) chooseGlassOption(entry, entry.activeEl._option);
+      } else if (e.key === "Escape") {
+        e.preventDefault(); closeGlassSelect(entry, true);
+      } else if (e.key === "Tab") {
+        closeGlassSelect(entry, false);
+      } else if (e.key.length === 1) {
+        var now = Date.now();
+        if (now - (entry.typeAt || 0) > 700) entry.typeBuf = "";
+        entry.typeAt = now;
+        entry.typeBuf = (entry.typeBuf || "") + e.key.toLowerCase();
+        var match = entry.optionEls.filter(function (el) {
+          return !el._option.disabled &&
+            el._option.textContent.trim().toLowerCase()
+              .indexOf(entry.typeBuf) === 0;
+        })[0];
+        if (match) setGlassActive(entry, match, true);
+      }
+    });
+    select.addEventListener("change", function () {
+      syncGlassSelect(entry);
+      setTimeout(syncAllGlassSelects, 0);
+    });
+    select.addEventListener("focus", function () {
+      if (document.activeElement === select) trigger.focus();
+    });
+    /* Required validation stays visible: instead of a browser
+       bubble anchored to the hidden native control, mark the
+       glass trigger and open its panel. */
+    select.addEventListener("invalid", function (e) {
+      e.preventDefault();
+      wrap.classList.add("is-invalid");
+      trigger.setAttribute("aria-invalid", "true");
+      if (!openGlassSelect) {
+        trigger.scrollIntoView({ block: "center" });
+        trigger.focus();
+        openGlassSelectPanel(entry);
+      }
+    });
+    if (window.MutationObserver) {
+      new MutationObserver(function () {
+        syncGlassSelect(entry);
+      }).observe(select, {
+        childList: true, subtree: true,
+        attributes: true,
+        attributeFilter: ["disabled", "required", "class"]
+      });
+    }
+    syncGlassSelect(entry);
+  }
+
+  function bindGlassSelects() {
+    document.querySelectorAll("select").forEach(enhanceGlassSelect);
+    document.addEventListener("pointerdown", function (e) {
+      if (openGlassSelect &&
+          !openGlassSelect.panel.contains(e.target) &&
+          !openGlassSelect.wrap.contains(e.target)) {
+        closeGlassSelect(openGlassSelect, false);
+      }
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && openGlassSelect) {
+        closeGlassSelect(openGlassSelect, true);
+      }
+    });
+    window.addEventListener("resize", function () {
+      if (openGlassSelect) positionGlassPanel(openGlassSelect);
+    });
+    window.addEventListener("scroll", function () {
+      if (openGlassSelect) positionGlassPanel(openGlassSelect);
+    }, { passive: true, capture: true });
+    /* Selects added later (Alpine x-if, injected fragments). */
+    if (window.MutationObserver) {
+      new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          m.addedNodes.forEach(function (node) {
+            if (node.nodeType !== 1) return;
+            if (node.tagName === "SELECT") enhanceGlassSelect(node);
+            if (node.querySelectorAll) {
+              node.querySelectorAll("select")
+                .forEach(enhanceGlassSelect);
+            }
+          });
+        });
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+    window.KPNGlass = window.KPNGlass || {};
+    window.KPNGlass.refreshSelects = function () {
+      document.querySelectorAll("select").forEach(enhanceGlassSelect);
+      syncAllGlassSelects();
+    };
+  }
+
   function init() {
     bindMotionToggle();
+    bindGlassSelects();
     bindMobileMenu();
     document.querySelectorAll(".lg-nav, [data-lg-lens]").forEach(bindLens);
     document.querySelectorAll("[data-lg-search]").forEach(bindSearch);

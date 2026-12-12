@@ -24,10 +24,12 @@ from difflib import SequenceMatcher
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from .models import (
-    ClusterExclusion, EventCluster, RawPublication, normalize_alias,
+    ClusterExclusion, EventCluster, PublicationCategory,
+    PublicationLocation, RawPublication, normalize_alias,
 )
 
 WINDOW_HOURS = 72
@@ -62,11 +64,22 @@ def titles_match(first, second):
 
 
 def _primary_category_id(pub):
+    # §52: use the prefetched links when present — .filter() on a
+    # prefetched relation would query the database again per item.
+    cache = getattr(pub, '_prefetched_objects_cache', {})
+    if 'category_links' in cache:
+        for link in cache['category_links']:
+            if link.is_primary:
+                return link.category_id
+        return None
     link = pub.category_links.filter(is_primary=True).first()
     return link.category_id if link else None
 
 
 def _lga_ids(pub):
+    cache = getattr(pub, '_prefetched_objects_cache', {})
+    if 'locations' in cache:
+        return {loc.lga_id for loc in cache['locations'] if loc.lga_id}
     return set(pub.locations.exclude(lga__isnull=True)
                .values_list('lga_id', flat=True))
 
@@ -150,11 +163,40 @@ def assign_cluster(pub):
     if category_id is None or not lga_ids:
         return None
 
+    # §52 (Neon transfer): bound the candidate queries in the database
+    # with the SAME conditions _cluster_matches/_pair_matches require
+    # (shared LGA, event times inside the cluster window) instead of
+    # loading every OPEN cluster / 30 days of unclustered items with
+    # full text per processed item. The filters are exact necessary
+    # conditions, row order is unchanged, and members/partners load
+    # only the fields matching uses — results are identical.
+    window = timedelta(hours=_window_hours())
+    when = pub.event_time
+    lo, hi = when - window, when + window
+    member_at_or_after = (
+        Q(publications__published_at__gte=lo)
+        | Q(publications__published_at__isnull=True,
+            publications__discovered_at__gte=lo))
+    member_at_or_before = (
+        Q(publications__published_at__lte=hi)
+        | Q(publications__published_at__isnull=True,
+            publications__discovered_at__lte=hi))
+    light_members = Prefetch(
+        'publications',
+        queryset=RawPublication.objects.only(
+            'id', 'title', 'published_at', 'discovered_at', 'cluster')
+        .prefetch_related(Prefetch(
+            'locations',
+            queryset=PublicationLocation.objects.only(
+                'id', 'publication', 'lga'))))
     candidates = (
         EventCluster.objects.filter(state='OPEN', category_id=category_id)
-        .prefetch_related('publications', 'publications__locations',
-                          'publications__category_links')
-        .order_by('-updated_at', '-pk'))
+        .filter(member_at_or_after)
+        .filter(member_at_or_before)
+        .filter(publications__locations__lga_id__in=lga_ids)
+        .only('id', 'state', 'category', 'updated_at')
+        .prefetch_related(light_members)
+        .order_by('-updated_at', '-pk').distinct())
     for cluster in candidates:
         if cluster.pk in excluded_clusters:
             continue  # staff split this item out of that cluster
@@ -170,9 +212,22 @@ def assign_cluster(pub):
         RawPublication.objects.filter(cluster__isnull=True)
         .exclude(pk=pub.pk)
         .filter(discovered_at__gte=timezone.now() - timedelta(days=30))
-        .select_related('source')
-        .prefetch_related('locations', 'category_links')
-        .order_by('discovered_at', 'pk'))
+        .filter(category_links__is_primary=True,
+                category_links__category_id=category_id)
+        .filter(locations__lga_id__in=lga_ids)
+        .filter(Q(published_at__gte=lo, published_at__lte=hi)
+                | Q(published_at__isnull=True,
+                    discovered_at__gte=lo, discovered_at__lte=hi))
+        .only('id', 'title', 'published_at', 'discovered_at',
+              'duplicate_of', 'cluster')
+        .prefetch_related(
+            Prefetch('locations',
+                     queryset=PublicationLocation.objects.only(
+                         'id', 'publication', 'lga')),
+            Prefetch('category_links',
+                     queryset=PublicationCategory.objects.only(
+                         'id', 'publication', 'category', 'is_primary')))
+        .order_by('discovered_at', 'pk').distinct())
     for other in partners:
         if other.pk in excluded_partners:
             continue  # staff separated these two items

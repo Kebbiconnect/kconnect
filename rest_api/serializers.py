@@ -270,7 +270,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         role_def=attrs.get('role_definition')
         general=bool(attrs.get('general_member'))
         if role_def is None and not general:
-            raise serializers.ValidationError({'role_definition':'Choose a position, or apply as a General Member.'})
+            raise serializers.ValidationError({'role_definition':'Choose a leadership position.'})
         if role_def is None and general and not attrs.get('ward'):
             # A General Member's ward/LGA/zone decide which leaders
             # review the application, so the ward is required.
