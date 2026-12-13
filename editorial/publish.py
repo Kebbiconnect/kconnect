@@ -29,6 +29,7 @@ Safeguards that remain:
   the submission itself, losing the story.
 """
 import base64
+import hashlib
 import binascii
 import io
 import logging
@@ -329,7 +330,18 @@ def _attach_image(article, draft, source_url=''):
         return ''
     raw, fmt = found
     from django.core.files.base import ContentFile
-    name = f'{article.slug}.{IMAGE_EXTENSIONS[fmt]}'
+    # §60 root cause: the old name was the full article slug.
+    # Long Future Signal/news titles slugify to 85-106 chars, so
+    # 'campaigns/<slug>.jpg' exceeded featured_image's 100-char
+    # field. Cloudinary storage truncated the name to 100 chars,
+    # uploaded it (use_filename + unique suffix), and returned a
+    # public_id LONGER than 100 chars; saving that to Postgres
+    # then failed AFTER the upload — image_attach_failed with
+    # orphan duplicate uploads on every retry, while Cloudinary
+    # itself was healthy. A short content-hash name can never
+    # overflow the field, whatever the title length.
+    digest = hashlib.sha256(raw).hexdigest()[:24]
+    name = f'story-{digest}.{IMAGE_EXTENSIONS[fmt]}'
     try:
         article.featured_image.save(name, ContentFile(raw), save=True)
     except Exception:

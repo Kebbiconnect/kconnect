@@ -56,7 +56,10 @@ class Section26Base(TestCase):
         }
         data.update(extra)
         with self.captureOnCommitCallbacks(execute=True):
-            return self.c.post('/api/v1/auth/register/', data, format='multipart')
+            # §62: simulate the mobile app client (General Member
+            # registration is app-only and now client-checked).
+            return self.c.post('/api/v1/auth/register/', data, format='multipart',
+                               HTTP_X_KPN_CLIENT='android-app')
 
 
 class GeneralMemberRegistrationTests(Section26Base):

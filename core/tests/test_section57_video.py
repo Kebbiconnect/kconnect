@@ -116,12 +116,25 @@ class ParseFacebookTests(SimpleTestCase):
                          f'https://www.facebook.com/reel/{FB}')
 
     def test_share_and_fb_watch(self):
-        ref = parse_video_url('https://www.facebook.com/share/v/AbC123xYz/')
-        self.assertEqual(ref.provider, 'facebook')
-        ref = parse_video_url('https://www.facebook.com/share/r/AbC123xYz/')
+        # §64 (13 Dec 2026): share links cannot embed — the player
+        # shows "Video unavailable" for a public video. They are
+        # refused at save time; a legacy stored share link parses
+        # only for rendering, with no embed URL (link card).
+        for url in ('https://www.facebook.com/share/v/AbC123xYz/',
+                    'https://www.facebook.com/share/r/AbC123xYz/',
+                    'https://fb.watch/AbC123xYz/'):
+            with self.assertRaises(VideoError) as caught:
+                parse_video_url(url)
+            self.assertEqual(caught.exception.code, 'facebook_share_link')
+            self.assertIn('/reel/', caught.exception.message)
+        ref = parse_video_url('https://www.facebook.com/share/r/AbC123xYz/',
+                              legacy_share=True)
         self.assertEqual(ref.orientation, 'portrait')
-        ref = parse_video_url('https://fb.watch/AbC123xYz/')
+        self.assertEqual(ref.embed_url, '')
+        ref = parse_video_url('https://fb.watch/AbC123xYz/',
+                              legacy_share=True)
         self.assertEqual(ref.canonical_url, 'https://fb.watch/AbC123xYz')
+        self.assertEqual(ref.embed_url, '')
 
     def test_plugin_embed_url_round_trips(self):
         ref = parse_video_url(f'https://www.facebook.com/watch/?v={FB}')
@@ -259,6 +272,26 @@ class FacadeRenderTests(SimpleTestCase):
         self.assertIn('data-provider="tiktok"', html)
         self.assertNotIn('<iframe', html)
         self.assertNotIn('tiktok.com/embed', html)
+
+    def test_no_explanatory_line_under_card(self):
+        # §64 owner: delete "Nothing loads from X until you tap play."
+        article = Campaign(
+            title='Dambe', slug='dambe',
+            video_url='https://www.facebook.com/reel/2031517491140106/')
+        html = render_card(article)
+        self.assertNotIn('Nothing loads', html)
+        self.assertIn('Open on Facebook', html)
+
+    def test_legacy_share_link_renders_link_card(self):
+        # §64: stored share link (the live Dambe story) must not
+        # produce a broken player; the card links to Facebook.
+        article = Campaign(
+            title='Dambe', slug='dambe',
+            video_url='https://www.facebook.com/share/v/1JEwjvKfea/')
+        html = render_card(article)
+        self.assertIn('kpn-video-card', html)
+        self.assertIn('https://www.facebook.com/share/v/1JEwjvKfea/', html)
+        self.assertEqual(article.video_embed_url, '')
 
     def test_no_video_renders_nothing(self):
         article = Campaign(title='Plain', slug='plain')

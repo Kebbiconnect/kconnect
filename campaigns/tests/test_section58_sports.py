@@ -268,7 +268,9 @@ class NewsroomAndApiSportsTests(TestCase):
                      's58-web-2', category='INFRASTRUCTURE')
         response = self.client.get(reverse('campaigns:newsroom'),
                                    {'category': 'SPORTS'})
-        self.assertContains(response, 'kpn-news-chip')
+        # §60: hero pill row removed; §59 category selector is the one control.
+        self.assertNotContains(response, 'kpn-news-chip')
+        self.assertContains(response, 'value="SPORTS"')
         self.assertContains(response, 'Dambe champions crowned')
         self.assertNotContains(response, 'New boreholes commissioned')
         self.assertContains(response, 'Sports in the KPN Newsroom')

@@ -5,11 +5,11 @@ Two variants share this builder:
 - Internal (default): powers the President dashboard. Includes
   ``members`` / ``wards_active`` from the member register.
 - Public (``public=True``): powers the public Kebbi State map on
-  /impact/ and the public impact API. §59 (owner, 13 Dec 2026):
-  member-register data is internal — only the ICT Admin and the
-  President should know it — so the public variant never computes
-  member or ward-presence figures (they are ``None``, not zero, so
-  no template can render them by accident). Public rows count only
+  /impact/ and the public impact API. §60 (owner correction,
+  13 Dec 2026): each LGA card shows its verified-member count,
+  but the platform-wide total of active members is never stated
+  publicly (page, API or meta). Ward-presence figures remain
+  internal (``None`` publicly). Public rows also count only
   records that are already public:
 
   - ``stories``      — published stories placed in the LGA by an
@@ -76,13 +76,14 @@ def coverage_rows(public=False):
     from intelligence.models import ArticleLocation, Project
     from story_intelligence.models import Promise
 
+    # §60: per-LGA verified-member counts are public on the LGA
+    # cards; only the platform-wide total is withheld (see
+    # coverage_totals). Ward-presence stays internal.
+    members = _count_by_lga(
+        User.objects.filter(status='VERIFIED', lga__isnull=False))
     if public:
-        # §59: never touch the member register for a public page.
-        members = {}
         wards_active = {}
     else:
-        members = _count_by_lga(
-            User.objects.filter(status='VERIFIED', lga__isnull=False))
         wards_active = {
             row['lga_id']: row['n']
             for row in User.objects.filter(
@@ -124,7 +125,7 @@ def coverage_rows(public=False):
     for lga in lgas:
         row = {
             'lga': lga,
-            'members': None if public else members.get(lga.pk, 0),
+            'members': members.get(lga.pk, 0),
             'wards_active': (
                 None if public else wards_active.get(lga.pk, 0)),
             'wards_total': lga.wards_total,
@@ -149,16 +150,20 @@ def coverage_rows(public=False):
     return rows
 
 
-def coverage_totals(rows):
-    """Statewide summary over the coverage rows."""
+def coverage_totals(rows, include_members_total=True):
+    """Statewide summary over the coverage rows.
+
+    §60: public callers pass ``include_members_total=False`` — the
+    per-LGA member counts are public, but no public page/API/meta
+    states the platform-wide total of active members. The internal
+    President variant keeps the total.
+    """
     return {
         'lgas_total': len(rows),
         'lgas_covered': sum(1 for row in rows if row['covered']),
-        # §59: public rows carry members=None; the total is then
-        # None too, never a number a public template could render.
         'members': (
-            None if any(row['members'] is None for row in rows)
-            else sum(row['members'] for row in rows)),
+            sum(row['members'] or 0 for row in rows)
+            if include_members_total else None),
         'stories': sum(row['stories'] for row in rows),
         'initiatives': sum(row['initiatives'] for row in rows),
         'promises': sum(row['promises'] for row in rows),

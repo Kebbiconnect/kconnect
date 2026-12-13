@@ -341,17 +341,18 @@ def impact(request):
     """Impact & Metrics — §59 (owner, 13 Dec 2026): the public page
     is the geographic coverage map plus the Kebbi State LGA listing
     only. Every measurement card group is removed, and no internal
-    data is public: member counts, ward member-presence, trusted
-    reporters, report counts and organisational performance figures
-    are internal (ICT Admin / President) and are neither computed
-    nor passed to this template. Each LGA shows only what is
-    already public there — published stories, community
-    initiatives, approved promises/projects tracked and open
-    opportunities (core.coverage public variant)."""
+    data is public: ward member-presence, trusted reporters,
+    report counts and organisational performance figures are
+    internal (ICT Admin / President). §60: each LGA card shows
+    its verified-member count, but the platform-wide total of
+    active members is never stated on this page. Each LGA also
+    shows published stories, community initiatives, approved
+    promises/projects tracked and open opportunities
+    (core.coverage public variant)."""
     from .coverage import coverage_rows, coverage_totals
 
     rows = coverage_rows(public=True)
-    totals = coverage_totals(rows)
+    totals = coverage_totals(rows, include_members_total=False)
 
     selected = None
     selected_pk = None
@@ -1334,9 +1335,11 @@ def sitemap_xml(request):
             urls.append(request.build_absolute_uri(reverse(name, kwargs=kwargs)))
         except Exception:
             continue
-    for article in Campaign.objects.filter(status='PUBLISHED'):
+    # §63: slugs only — this used to load every published article as a
+    # full row (body included) on every crawler hit.
+    for slug in Campaign.objects.filter(status='PUBLISHED').values_list('slug', flat=True):
         urls.append(request.build_absolute_uri(
-            reverse('campaigns:article_detail', kwargs={'slug': article.slug})))
+            reverse('campaigns:article_detail', kwargs={'slug': slug})))
     body = ['<?xml version="1.0" encoding="UTF-8"?>',
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in urls:

@@ -37,6 +37,7 @@ from story_intelligence.models import (
     StoryProfile, StoryUpdate,
 )
 from story_intelligence.services import story_panel_context
+from core.public_cache import PublicAPICacheMixin  # §63 anonymous public API cache
 
 from .pagination import StandardPagination
 from .serializers import CampaignSerializer, PublicCommunityReportSerializer
@@ -350,7 +351,7 @@ def _validated_id(request, name):
         return None
 
 
-class PromiseListView(generics.ListAPIView):
+class PromiseListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = PromiseSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -396,7 +397,7 @@ class PromiseListView(generics.ListAPIView):
         return queryset
 
 
-class PromiseDetailView(generics.RetrieveAPIView):
+class PromiseDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     serializer_class = PromiseDetailSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -548,7 +549,7 @@ class ProjectDetailSerializer(ProjectSerializer):
             public, many=True, context=self.context).data
 
 
-class ProjectListView(generics.ListAPIView):
+class ProjectListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = ProjectSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -596,7 +597,7 @@ class ProjectListView(generics.ListAPIView):
         return queryset
 
 
-class ProjectDetailView(generics.RetrieveAPIView):
+class ProjectDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     serializer_class = ProjectDetailSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -699,7 +700,7 @@ def _signal_queryset():
             .order_by('-published_at', '-created_at'))
 
 
-class SignalListView(generics.ListAPIView):
+class SignalListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = SignalSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -724,7 +725,7 @@ class SignalListView(generics.ListAPIView):
         return queryset
 
 
-class SignalDetailView(generics.RetrieveAPIView):
+class SignalDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     serializer_class = SignalDetailSerializer
     permission_classes = [permissions.AllowAny]
     lookup_field = 'slug'
@@ -803,7 +804,7 @@ def _impact_queryset():
             .order_by('-published_at', '-created_at'))
 
 
-class ImpactFileListView(generics.ListAPIView):
+class ImpactFileListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = ImpactFileSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -827,7 +828,7 @@ class ImpactFileListView(generics.ListAPIView):
         return queryset
 
 
-class ImpactFileDetailView(generics.RetrieveAPIView):
+class ImpactFileDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     serializer_class = ImpactFileDetailSerializer
     permission_classes = [permissions.AllowAny]
     lookup_field = 'slug'
@@ -842,7 +843,7 @@ class ImpactFileDetailView(generics.RetrieveAPIView):
 
 # ─── Story Archive ───────────────────────────────────────────────────────────
 
-class ArchiveView(APIView):
+class ArchiveView(PublicAPICacheMixin, APIView):
     """The public Story Archive as data: the same query layer the web
     archive uses (``story_intelligence.archive``), so results, filters
     and privacy boundaries are identical. An exact Story ID query
@@ -873,7 +874,7 @@ class ArchiveView(APIView):
         OpenApiParameter(name='institution', type=OpenApiTypes.INT,
                          location=OpenApiParameter.QUERY, required=False),
     ])
-    def get(self, request):
+    def get_uncached(self, request):
         params = archive_service.parse_archive_params(request)
         q = params['q']
 
@@ -977,12 +978,12 @@ class ArchiveView(APIView):
 
 # ─── LGA News ────────────────────────────────────────────────────────────────
 
-class LgaNewsIndexView(APIView):
+class LgaNewsIndexView(PublicAPICacheMixin, APIView):
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(auth=[], operation_id='lga_news_index',
                    responses={200: OpenApiTypes.OBJECT})
-    def get(self, request):
+    def get_uncached(self, request):
         story_counts = article_locations.story_counts_by_lga()
         promise_counts = tracking_service.promise_counts_by_lga()
         project_counts = tracking_service.project_counts_by_lga()
@@ -1014,12 +1015,12 @@ class LgaNewsIndexView(APIView):
         })
 
 
-class LgaNewsDetailView(APIView):
+class LgaNewsDetailView(PublicAPICacheMixin, APIView):
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(auth=[], operation_id='lga_news_detail',
                    responses={200: OpenApiTypes.OBJECT})
-    def get(self, request, slug):
+    def get_uncached(self, request, slug):
         lga = article_locations.lga_for_slug(slug)
         if lga is None:
             raise NotFound('Unknown LGA.')
@@ -1063,7 +1064,7 @@ class LgaNewsDetailView(APIView):
 
 # ─── Expired opportunities archive ───────────────────────────────────────────
 
-class OpportunityArchiveListView(generics.ListAPIView):
+class OpportunityArchiveListView(PublicAPICacheMixin, generics.ListAPIView):
     """The public expired-opportunities archive: CLOSED listings only,
     mirroring the web archive page."""
     permission_classes = [permissions.AllowAny]
@@ -1089,7 +1090,7 @@ class OpportunityArchiveListView(generics.ListAPIView):
 
 # ─── Community Voice (public) ────────────────────────────────────────────────
 
-class CommunityVoiceListView(generics.ListAPIView):
+class CommunityVoiceListView(PublicAPICacheMixin, generics.ListAPIView):
     """The public Community Voice page as data (core.views.community_voice).
 
     Root fix: the app previously called GET community-reports/, which

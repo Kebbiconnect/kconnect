@@ -146,6 +146,25 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'KPN.urls'
 
+# §63 (13 Dec 2026): explicit process-local cache. Its one job is the
+# short-TTL anonymous public-response cache in core.public_cache, which
+# stops repeat public readers re-reading full rows from Neon on every
+# call (free-plan transfer cap). LocMem is per-process: no new service,
+# no cost; each worker warms its own copy. DRF throttling also uses
+# this backend, exactly as it used the Django default before.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'kpn-public-cache',
+        'TIMEOUT': 120,
+        'OPTIONS': {'MAX_ENTRIES': 1000},
+    },
+}
+
+# §63: clear the public-response cache before every test so cached
+# responses cannot leak across TestCase rollbacks.
+TEST_RUNNER = 'KPN.test_runner.CacheIsolatingTestRunner'
+
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',

@@ -563,9 +563,21 @@ def email_briefing(briefing, actor=None):
     """
     from django.contrib.auth import get_user_model
     User = get_user_model()
+    # §63: prefilter to possible capability holders in SQL and load
+    # light fields; capabilities_for remains the final word.
+    from django.db.models import Q
+    candidates = (
+        User.objects.filter(is_active=True).exclude(email='')
+        .filter(Q(is_superuser=True) | Q(
+            status='VERIFIED',
+            role__in=('STATE', 'ZONAL', 'LGA', 'WARD')))
+        .select_related('role_definition')
+        .only('id', 'email', 'role', 'status', 'is_active',
+              'is_superuser', 'is_trusted_reporter',
+              'role_definition__title')
+    )
     recipients = sorted({
-        user.email for user in User.objects.filter(
-            is_active=True).exclude(email='')
+        user.email for user in candidates
         if user.email and (user.is_superuser or
                            'VIEW_INTELLIGENCE_REPORTS' in capabilities_for(user))
     })

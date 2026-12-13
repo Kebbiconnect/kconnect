@@ -48,6 +48,9 @@ class User(AbstractUser):
     
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='GENERAL')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    # §62: server-recorded registration channel (web/app/browser/unknown);
+    # blank for accounts created before this field existed.
+    registration_source = models.CharField(max_length=20, blank=True, default='')
     
     # Trusted Reporter System
     reporter_level = models.CharField(max_length=20, choices=REPORTER_LEVEL_CHOICES, default='MEMBER')

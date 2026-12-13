@@ -47,11 +47,12 @@ class W07JourneyTests(TestCase):
         self.assertContains(r, 'Next steps')
         self.assertContains(r, reverse('core:leadership'))
 
-    def test_join_page_states_leadership_only_and_app_membership(self):
+    def test_join_page_has_no_note(self):
+        # §62 owner correction: registration page carries no note at all.
         r = self.client.get(reverse('staff:register'))
-        self.assertContains(r, 'leadership applications only')
-        self.assertContains(r, 'General members join KPN in the KPN app')
-        self.assertContains(r, reverse('core:download_app'))
+        self.assertNotContains(r, 'Please note')
+        self.assertNotContains(r, 'leadership applications only')
+        self.assertNotContains(r, 'Joining as a General Member?')
 
     def test_advocacy_raise_a_concern(self):
         r = self.client.get(reverse('core:advocacy'))
@@ -276,7 +277,9 @@ class A13LinkLabelHeadingTests(TestCase):
         r = self.client.get(reverse('core:home'))
         html = r.content.decode()
         self.assertNotIn('Volunteer Network', html)
-        self.assertIn('Leadership Application', html)
+        # §60: removed from Community menu; Join Us remains.
+        self.assertNotIn('Leadership Application', html)
+        self.assertIn('Join Us', html)
         self.assertIn('Civic Engagement &amp; Advocacy', html)
         # Menu labels only (page body copy may legitimately differ):
         self.assertNotIn('>About KPN\n', html)

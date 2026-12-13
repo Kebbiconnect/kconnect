@@ -1,11 +1,12 @@
 from django.urls import path
+from core.public_cache import public_cache  # §63 anonymous newsroom cache; article page excluded (view count)
 from . import views
 
 app_name = 'campaigns'
 
 urlpatterns = [
     # Public Newsroom
-    path('', views.newsroom, name='newsroom'),
+    path('', public_cache(120)(views.newsroom), name='newsroom'),
     path('article/<slug:slug>/', views.article_detail, name='article_detail'),
     
     # CMS: Writers

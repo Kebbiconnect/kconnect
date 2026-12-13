@@ -66,9 +66,15 @@ def notify_all_members(event, title, message, link='', target_type='', target_id
     should notify all members when a news story or an opportunity is
     posted). Mirrors the announcements fan-out pattern. A failure here
     must never break the publish that triggered it."""
+    # §63: check the allow-list BEFORE loading members. Publish events
+    # (NEW_ARTICLE etc.) are not allow-listed, so every publish used
+    # to read every verified member as a full row from Neon for a
+    # notification that was always discarded.
+    if not event_allowed(event):
+        return []
     try:
         from staff.models import User
-        users = list(User.objects.filter(status='VERIFIED', is_active=True, is_superuser=False).exclude(pk=exclude_user_id))
+        users = list(User.objects.filter(status='VERIFIED', is_active=True, is_superuser=False).exclude(pk=exclude_user_id).only('id'))
         if users:
             return notify_many(users, 'INFO', title, message, link=link, event=event,
                                target_type=target_type, target_id=target_id)

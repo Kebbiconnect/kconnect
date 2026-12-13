@@ -206,7 +206,9 @@ def act(user,item_id,action,version,confirmed=False):
             from .brain import BrainError as _BrainError
             from .publish import publish_brain_item as _publish_brain_item
             try:_publish_brain_item(item)
-            except _BrainError as _exc:raise ValidationError(f'Publishing failed: {_exc.code}')
+            except _BrainError as _exc:
+                from .brain import publish_error_message as _pem
+                raise ValidationError(_pem(_exc.code))
             item.refresh_from_db()
             item.reviewed_by=user;item.save(update_fields=['reviewed_by'])
             Audit.objects.create(item=item,actor=user,action='HANDOFF',detail={'version':item.version})
@@ -239,7 +241,9 @@ def act(user,item_id,action,version,confirmed=False):
             from .brain import BrainError as _BrainError2
             from .publish import _attach_image as _attach_image
             try:_attach_image(item.article,d)
-            except _BrainError2 as _exc:raise ValidationError(f'Publishing failed: {_exc.code}')
+            except _BrainError2 as _exc:
+                from .brain import publish_error_message as _pem2
+                raise ValidationError(_pem2(_exc.code))
             if auto:
                 # KPN Media Phase 1: a handoff that publishes immediately
                 # must allocate the permanent Story ID inside this

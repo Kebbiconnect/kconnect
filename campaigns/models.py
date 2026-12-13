@@ -79,7 +79,11 @@ class Campaign(VideoEmbedMixin, models.Model):
     title = models.CharField(max_length=300)
     slug = models.SlugField(max_length=350, unique=True)
     content = models.TextField(blank=True)
-    featured_image = models.ImageField(upload_to='campaigns/', blank=True, null=True)
+    # §60: 500, not the 100 default — Cloudinary public IDs
+    # (folder + filename + unique suffix) overflowed 100 chars
+    # for long story titles and the save failed after upload.
+    featured_image = models.ImageField(
+        upload_to='campaigns/', blank=True, null=True, max_length=500)
 
     # Original source attribution for syndicated / brain-published
     # stories (v2.4.4): rendered as a proper Source button on the

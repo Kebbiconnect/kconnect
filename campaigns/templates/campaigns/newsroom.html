@@ -13,22 +13,12 @@
             <p class="kpn-eyebrow">The latest from Kebbi</p>
             <h1>KPN Newsroom</h1>
             <p>Reliable, timely and clearly classified information about developments affecting Kebbi State and its people.</p>
-            {% comment %} §58: sports lives in the Newsroom — a filter
-               chip, not a page. No /sports/ route exists. {% endcomment %}
-            <nav class="kpn-news-chips" aria-label="Newsroom sections">
-                <a class="kpn-news-chip{% if not active_category and not active_tag %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}">All stories</a>
-                <a class="kpn-news-chip{% if is_sports_view %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=SPORTS">Sports</a>
-                <a class="kpn-news-chip{% if active_category == 'POLITICS' %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=POLITICS">Politics</a>
-                <a class="kpn-news-chip{% if active_category == 'GOVERNANCE' %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=GOVERNANCE">Government</a>
-                <a class="kpn-news-chip{% if active_category == 'COMMUNITY' %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=COMMUNITY">Community</a>
-            </nav>
         </div>
     </section>
 
     <!-- Category filter only (§59, owner 13 Dec 2026): no page
          search bar (the site search at the top covers searching)
-         and no other filters. The section chips above and this
-         selector are the same category filter. -->
+         and no other filters. -->
     <section class="py-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <form method="GET" action="{% url 'campaigns:newsroom' %}" class="kpn-filter-form flex flex-wrap gap-3 items-center">

@@ -73,8 +73,22 @@ def get_rule(key):
 def recipient_users(rule):
     """Active staff holding the rule's recipient capability."""
     User = get_user_model()
-    return [user for user in User.objects.filter(is_active=True)
-            .order_by('username')
+    # §63: capability holders are superusers or verified leaders;
+    # prefilter in SQL and load light fields instead of every active
+    # user as a full row. has_capability remains the final word.
+    from django.db.models import Q
+    candidates = (
+        User.objects.filter(is_active=True)
+        .filter(Q(is_superuser=True) | Q(
+            status='VERIFIED',
+            role__in=('STATE', 'ZONAL', 'LGA', 'WARD')))
+        .select_related('role_definition')
+        .only('id', 'username', 'role', 'status', 'is_active',
+              'is_superuser', 'is_trusted_reporter',
+              'role_definition__title')
+        .order_by('username')
+    )
+    return [user for user in candidates
             if desk_service.has_capability(user, rule.recipient_capability)]
 
 

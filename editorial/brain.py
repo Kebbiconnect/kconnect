@@ -206,6 +206,47 @@ def _normalise_category(kind, raw):
     return value
 
 
+# §60: plain-English messages for the editorial desk UI. The desk
+# used to show the raw code ("Publishing failed:
+# image_attach_failed"); the API keeps the stable code, humans
+# get basic English.
+PUBLISH_ERROR_MESSAGES = {
+    'image_attach_failed': (
+        'Publishing failed: the story image could not be saved. '
+        'The story is still in the desk — please try again, or '
+        'replace the image and retry.'),
+    'image_download_failed': (
+        'Publishing failed: the story image could not be '
+        'downloaded from its source. The story is still in the '
+        'desk — please try again, or replace the image and retry.'),
+    'image_base64_undecodable': (
+        'Publishing failed: the attached image data could not be '
+        'read. The story is still in the desk — please replace '
+        'the image and retry.'),
+    'image_invalid': (
+        'Publishing failed: the attached file is not a readable '
+        'image. The story is still in the desk — please replace '
+        'the image and retry.'),
+    'image_too_large': (
+        'Publishing failed: the story image is too large. The '
+        'story is still in the desk — please use a smaller image '
+        'and retry.'),
+    'possible_duplicate': (
+        'Publishing held: this story looks like a duplicate of a '
+        'story already published. Please check before publishing.'),
+    'consent_required': (
+        'Publishing held: consent evidence is required before '
+        'this story can be published.'),
+}
+
+
+def publish_error_message(code):
+    return PUBLISH_ERROR_MESSAGES.get(
+        code,
+        'Publishing failed and nothing was changed. The story is '
+        'still in the desk — please try again.')
+
+
 class BrainError(Exception):
     """Stable rejection code, plus an optional human/brain-readable
     detail and extra response fields (§55) so the submitting brain

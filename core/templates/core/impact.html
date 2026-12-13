@@ -2,14 +2,15 @@
 {% load static %}
 
 {% block title %}Impact & Metrics - Kebbi Progressive Youth Network{% endblock %}
-{% block meta_description %}KPN coverage across Kebbi State: the geographic map and every local government area, with the published stories, initiatives, tracked promises and projects and open opportunities recorded in each one.{% endblock %}
+{% block meta_description %}KPN coverage across Kebbi State: the geographic map and every local government area, with the members, published stories, initiatives, tracked promises and projects and open opportunities recorded in each one.{% endblock %}
 
 {% block content %}
 {% comment %} §59 (owner, 13 Dec 2026): this page is the geographic map plus
    the Kebbi State LGA listing only. All measurement cards are
-   removed and no internal data is shown — member counts and other
-   internal figures stay with the ICT Admin and President. Each LGA
-   shows only what is already public there. {% endcomment %}
+   removed and no internal data is shown. §60: each LGA card shows
+   its member count; the platform-wide total of active members is
+   never stated here. Other internal figures stay with the ICT
+   Admin and President. {% endcomment %}
 <section class="kpn-page-hero kpn-page-hero-photo" style="--hero:url('{% static 'img/metrics-hero.jpg' %}');--hero-mobile:url('{% static 'img/metrics-hero-mobile.jpg' %}')">
     <div class="kpn-home-container">
         <p class="kpn-eyebrow">Impact &amp; Metrics</p>
@@ -28,7 +29,7 @@
             <div>
                 <p class="kpn-eyebrow">Where we work</p>
                 <h2>Geographic coverage</h2>
-                <p>Each local government area shows what is already public there: published stories, community initiatives, promises and projects tracked, and open opportunities. An area with no published record yet is shown as not yet covered.</p>
+                <p>Each local government area shows its members and what is already public there: published stories, community initiatives, promises and projects tracked, and open opportunities. An area with no published record yet is shown as not yet covered.</p>
             </div>
         </div>
 
@@ -51,6 +52,7 @@
                 <h3>{{ coverage_selected.lga.name }}</h3>
                 <p class="kpn-cov-sub">{{ coverage_selected.lga.zone.name }}{% if coverage_selected.covered %} · {{ coverage_selected.strength }} of 5 record types present{% else %} · Not yet covered{% endif %}</p>
                 <div class="kpn-cov-counts">
+                    <div><strong>{{ coverage_selected.members }}</strong><span>Members</span></div>
                     <div><strong>{{ coverage_selected.stories }}</strong><span>Published stories</span></div>
                     <div><strong>{{ coverage_selected.initiatives }}</strong><span>Initiatives</span></div>
                     <div><strong>{{ coverage_selected.promises }}</strong><span>Promises tracked</span></div>
@@ -77,7 +79,7 @@
             {% for row in coverage_rows %}
             <a class="kpn-cov-row{% if row.lga.pk == selected_pk %} kpn-cov-row-selected{% endif %}" href="{% url 'core:impact' %}?lga={{ row.lga.pk }}#coverage">
                 <strong>{{ row.lga.name }}<span>{% if row.covered %}{{ row.strength }} of 5 record types{% else %}Not yet covered{% endif %}</span></strong>
-                <small>{{ row.lga.zone.name }} · {{ row.stories }} stor{{ row.stories|pluralize:"y,ies" }} · {{ row.initiatives }} initiative{{ row.initiatives|pluralize }} · {{ row.promises }} promise{{ row.promises|pluralize }} · {{ row.projects }} project{{ row.projects|pluralize }} · {{ row.opportunities }} open opportunit{{ row.opportunities|pluralize:"y,ies" }}</small>
+                <small>{{ row.lga.zone.name }} · {{ row.members }} member{{ row.members|pluralize }} · {{ row.stories }} stor{{ row.stories|pluralize:"y,ies" }} · {{ row.initiatives }} initiative{{ row.initiatives|pluralize }} · {{ row.promises }} promise{{ row.promises|pluralize }} · {{ row.projects }} project{{ row.projects|pluralize }} · {{ row.opportunities }} open opportunit{{ row.opportunities|pluralize:"y,ies" }}</small>
             </a>
             {% empty %}
             <p>No LGAs are on record yet.</p>

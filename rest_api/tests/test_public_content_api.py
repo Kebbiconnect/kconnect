@@ -575,7 +575,7 @@ class ImpactExtensionTests(SeededCase):
         self.assertEqual(len(jega), 1)
         self.assertIn('strength', jega[0])
         self.assertIn('opportunities', jega[0])
-        self.assertNotIn('members', jega[0])
+        self.assertIn('members', jega[0])  # §60 per-LGA count
         self.assertNotIn('wards_active', jega[0])
 
 class EmptyRouteSmokeTests(TestCase):

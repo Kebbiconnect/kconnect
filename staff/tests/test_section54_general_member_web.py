@@ -64,10 +64,10 @@ class GeneralMemberWebRestrictionTests(TestCase):
         self.assertNotContains(response, 'GENERAL_MEMBER')
         self.assertNotContains(response, 'name="role_type"')
         self.assertNotContains(response, 'Join as a member of KPN')
-        # The leadership-only direction to the app stays.
-        self.assertContains(response, 'leadership applications only')
-        self.assertContains(
-            response, 'General members join KPN in the KPN app')
+        # §62 owner correction: no note, no call-to-action card.
+        self.assertNotContains(response, 'Please note')
+        self.assertNotContains(response, 'leadership applications only')
+        self.assertNotContains(response, 'Joining as a General Member?')
 
     def test_web_post_without_position_rejected(self):
         response = self.client.post(

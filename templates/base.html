@@ -56,9 +56,9 @@
     </script>
     <link rel="stylesheet" href="{% static 'staff/css/tailwind.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
-    <link rel="stylesheet" href="{% static 'staff/css/kpn-design.css' %}?v=liquid-glass-58">
+    <link rel="stylesheet" href="{% static 'staff/css/kpn-design.css' %}?v=liquid-glass-61">
     <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
-    <script defer src="{% static 'staff/js/liquid-glass.js' %}?v=liquid-glass-58"></script>
+    <script defer src="{% static 'staff/js/liquid-glass.js' %}?v=liquid-glass-61"></script>
     <script defer src="{% static 'staff/js/kpn-video.js' %}?v=57"></script>
 
     {% block extra_css %}{% endblock %}
@@ -142,9 +142,6 @@
                              x-cloak>
                             <a href="{% url 'core:community' %}" class="kpn-dropdown-item">
                                 <i class="fas fa-users text-kpn-green w-4 text-center"></i>Community Initiatives
-                            </a>
-                            <a href="{% url 'staff:register' %}" class="kpn-dropdown-item">
-                                <i class="fas fa-hands-helping text-kpn-green w-4 text-center"></i>Leadership Application
                             </a>
                             <a href="{% url 'core:community_report' %}" class="kpn-dropdown-item">
                                 <i class="fas fa-bullhorn text-kpn-green w-4 text-center"></i>Community Reports
@@ -379,9 +376,6 @@
                          class="pl-4 border-l border-gray-200 dark:border-gray-700 ml-3 space-y-0.5 mt-0.5">
                     <a href="{% url 'core:community' %}" class="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                         <i class="fas fa-users text-kpn-green w-4 text-center text-xs"></i>Community Initiatives
-                    </a>
-                    <a href="{% url 'staff:register' %}" class="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-                        <i class="fas fa-hands-helping text-kpn-green w-4 text-center text-xs"></i>Leadership Application
                     </a>
                     <a href="{% url 'core:community_report' %}" class="flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
                         <i class="fas fa-bullhorn text-kpn-green w-4 text-center text-xs"></i>Community Reports

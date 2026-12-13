@@ -219,7 +219,7 @@ class ImpactPublicOnlyTests(TestCase):
         self.assertContains(response, 'Jega')
         row = {r['lga'].name: r
                for r in response.context['coverage_rows']}['Jega']
-        self.assertIsNone(row['members'])
+        self.assertEqual(row['members'], 1)  # §60 per-LGA count
         self.assertIsNone(row['wards_active'])
         self.assertEqual(row['stories'], 1)
         self.assertEqual(row['initiatives'], 1)
@@ -248,5 +248,5 @@ class ImpactPublicOnlyTests(TestCase):
             self.assertNotIn(key, data)
         jega = [r for r in data['coverage']['lgas']
                 if r['lga_name'] == 'Jega'][0]
-        self.assertNotIn('members', jega)
+        self.assertEqual(jega['members'], 1)  # §60 per-LGA count
         self.assertEqual(jega['opportunities'], 1)

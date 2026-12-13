@@ -45,6 +45,18 @@ INVALID_MESSAGE = ('This does not look like a full video link. '
                    'Open the video and copy its full link.')
 TIKTOK_SHORT_MESSAGE = ('Open this TikTok link first, then copy the '
                         'full link from the video page.')
+# §64 (13 Dec 2026): a Facebook share link (share/v, share/r,
+# fb.watch) carries only a share code. The official player
+# (plugins/video.php?href=...) cannot resolve a share code and shows
+# "Video unavailable" even for a public video — proven live on the
+# Dambe story, whose share link resolves to a public reel. Share
+# links are therefore refused at save time with instructions, like
+# TikTok short links. A share link already stored renders as a plain
+# link card instead of a broken player (see VideoEmbedMixin.video).
+FACEBOOK_SHARE_MESSAGE = ('This is a Facebook share link, and share '
+                          'links cannot play here. Open the video on '
+                          'Facebook, then copy the full link from the '
+                          'video page (it contains /reel/ or /watch).')
 
 _YOUTUBE_ID = re.compile(r'^[A-Za-z0-9_-]{11}$')
 _TIKTOK_ID = re.compile(r'^\d{10,25}$')
@@ -123,13 +135,16 @@ def _tiktok(video_id, username=''):
         thumbnail_url='', orientation='portrait')
 
 
-def _facebook(video_id, canonical_url, orientation='landscape'):
+def _facebook(video_id, canonical_url, orientation='landscape',
+              embeddable=True):
     href = quote(canonical_url, safe='')
     return VideoRef(
         provider='facebook', video_id=video_id,
         canonical_url=canonical_url,
-        embed_url=('https://www.facebook.com/plugins/video.php'
-                   f'?href={href}&show_text=false'),
+        # embed_url is '' for a legacy stored share link: the card
+        # then renders as a link to Facebook, never a broken player.
+        embed_url=(('https://www.facebook.com/plugins/video.php'
+                    f'?href={href}&show_text=false') if embeddable else ''),
         thumbnail_url='', orientation=orientation)
 
 
@@ -175,13 +190,16 @@ def _parse_tiktok(host, path):
     return _tiktok(video_id, username)
 
 
-def _parse_facebook(host, path, query):
+def _parse_facebook(host, path, query, legacy_share=False):
     parts = _segments(path)
     if host in _FACEBOOK_SHORT_HOSTS:
         code = parts[0] if parts else ''
         if not _FACEBOOK_CODE.match(code):
             raise VideoError('invalid_video_url', INVALID_MESSAGE)
-        return _facebook(code, f'https://fb.watch/{code}')
+        if not legacy_share:
+            raise VideoError('facebook_share_link', FACEBOOK_SHARE_MESSAGE)
+        return _facebook(code, f'https://fb.watch/{code}',
+                         embeddable=False)
     params = parse_qs(query)
     if parts and parts[0] == 'watch':
         video_id = (params.get('v') or [''])[0]
@@ -204,10 +222,14 @@ def _parse_facebook(host, path, query):
     elif len(parts) >= 3 and parts[0] == 'share' and parts[1] in ('v', 'r'):
         code = parts[2]
         if _FACEBOOK_CODE.match(code):
+            if not legacy_share:
+                raise VideoError('facebook_share_link',
+                                 FACEBOOK_SHARE_MESSAGE)
             return _facebook(
                 code,
                 f'https://www.facebook.com/share/{parts[1]}/{code}/',
-                orientation='portrait' if parts[1] == 'r' else 'landscape')
+                orientation='portrait' if parts[1] == 'r' else 'landscape',
+                embeddable=False)
     elif 'videos' in parts:
         # /<page>/videos/<id>/ and the older /<page>/videos/<slug>/<id>/
         tail = parts[parts.index('videos') + 1:]
@@ -226,7 +248,7 @@ def _parse_facebook(host, path, query):
     raise VideoError('invalid_video_url', INVALID_MESSAGE)
 
 
-def parse_video_url(raw):
+def parse_video_url(raw, legacy_share=False):
     """Validate a pasted video link.
 
     Returns None for a blank value (no video), a VideoRef for a
@@ -259,7 +281,8 @@ def parse_video_url(raw):
     if host in _TIKTOK_HOSTS or host in _TIKTOK_SHORT_HOSTS:
         return _parse_tiktok(host, split.path)
     if host in _FACEBOOK_HOSTS or host in _FACEBOOK_SHORT_HOSTS:
-        return _parse_facebook(host, split.path, split.query)
+        return _parse_facebook(host, split.path, split.query,
+                               legacy_share=legacy_share)
     raise VideoError('unsupported_video_provider', UNSUPPORTED_MESSAGE)
 
 
@@ -308,7 +331,9 @@ class VideoEmbedMixin(models.Model):
         if cached is not False and cached[0] == self.video_url:
             return cached[1]
         try:
-            ref = parse_video_url(self.video_url)
+            # legacy_share: a share link stored before §64 still
+            # renders, as a link card with no embed URL.
+            ref = parse_video_url(self.video_url, legacy_share=True)
         except VideoError:
             ref = None
         self.__dict__['_video_ref_cache'] = (self.video_url, ref)

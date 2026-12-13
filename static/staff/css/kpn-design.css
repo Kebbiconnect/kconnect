@@ -4197,3 +4197,45 @@ html.solid-glass :is(.kpn-sports-card,.kpn-sports-intro){
     background:Canvas!important;color:CanvasText!important;border:1px solid CanvasText!important;box-shadow:none!important}
   .kpn-news-chip.is-active{border:2px solid Highlight!important}
 }
+
+/* ============================================================
+   §61 — Horizontal overflow fix (owner video, 13 Dec 2026)
+   Root cause measured in-browser: article body / end-card text
+   containing long URLs or unbroken words had no overflow-wrap,
+   so the text box stayed on-screen while its content stretched
+   the page to 2,184px on a 390px phone. Fix the elements first;
+   the html/body clip below is only a backstop. `clip` (not
+   `hidden`) preserves the sticky header.
+   ============================================================ */
+html,body{max-width:100%;overflow-x:clip}
+@supports not (overflow:clip){body{overflow-x:hidden}}
+main,article,section,aside,header,footer,nav,form,fieldset,
+.kpn-page,.kpn-home-container,.kpn-article,.kpn-card,
+.kpn-article-body,.kpn-article-end-card,.kpn-article-source-card,
+.kpn-article-share-card,.kpn-story-panel,.kpn-cov-panel,
+.kpn-cov-row,.kpn-filter-form{min-width:0;max-width:100%}
+h1,h2,h3,h4,h5,h6,p,li,dt,dd,td,th,label,legend,figcaption,
+blockquote,.kpn-breadcrumb,.kpn-article-breadcrumb,
+.kpn-article-title,.kpn-article-standfirst,.kpn-article-byline,
+.kpn-article-facts,.kpn-article-body,.kpn-article-end-card,
+.kpn-article-source-card,.kpn-card,.kpn-cov-row{
+  overflow-wrap:anywhere}
+a{overflow-wrap:anywhere}
+img,video,iframe,embed,object,canvas{max-width:100%}
+img,video,canvas{height:auto}
+svg{max-width:100%}
+pre,code{max-width:100%}
+pre{overflow-x:auto}
+input,select,textarea,button{max-width:100%}
+.kpn-article-facts{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+.kpn-article-facts>*,.kpn-breadcrumb>*,.kpn-article-breadcrumb>*,
+.kpn-filter-form>*,.kpn-cov-layout>*,.kpn-article-end-grid>*{min-width:0}
+.kpn-table-scroll,.table-responsive{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{max-width:100%}
+.kpn-video-card,.kpn-video-frame{max-width:100%;min-width:0}
+.lg-dropdown-panel,.lg-select-panel,.kpn-dropdown,.kpn-notification-menu{
+  max-width:calc(100vw - 24px)}
+@media (max-width:480px){
+  .kpn-article{padding-left:16px;padding-right:16px}
+  .kpn-article-body,.kpn-article-end-card{padding-left:16px;padding-right:16px}
+}

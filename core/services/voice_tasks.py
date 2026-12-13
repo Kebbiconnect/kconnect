@@ -269,13 +269,20 @@ def send_due_reminders(now=None):
     from core.notifications import notify
     now = now or timezone.now()
     summary = {'tasks': 0, 'sent': 0}
-    open_tasks = VoiceTask.objects.filter(closes_at__gt=now).order_by('created_at')
+    open_tasks = list(VoiceTask.objects.filter(
+        closes_at__gt=now).order_by('created_at'))
+    # §63: this command runs on every 30-minute intelligence tick.
+    # Decide what is due BEFORE loading members, and load only member
+    # ids — the loop uses nothing but the pk. Previously every tick
+    # read every verified member as a full row from Neon even when no
+    # task was open or no reminder stage was due.
+    due_tasks = [(task, _reminder_stage_due(task, now)) for task in open_tasks]
+    due_tasks = [(task, stages) for task, stages in due_tasks if stages]
+    if not due_tasks:
+        return summary
     members = list(User.objects.filter(
-        status='VERIFIED', is_active=True, is_superuser=False))
-    for task in open_tasks:
-        due_stages = _reminder_stage_due(task, now)
-        if not due_stages:
-            continue
+        status='VERIFIED', is_active=True, is_superuser=False).only('id'))
+    for task, due_stages in due_tasks:
         summary['tasks'] += 1
         completed_ids = set(VoiceCompletion.objects.filter(
             task=task, is_valid=True).values_list('user_id', flat=True))

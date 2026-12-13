@@ -17,6 +17,7 @@ from .serializers import (
     WardSerializer, RoleDefinitionSerializer, LeaderSerializer, UserSerializer,
     RegisterSerializer, ImpactMetricsSerializer, ProfileSerializer, LeadershipSeatSerializer, MemberSerializer, ReportSerializer, ReportCreateSerializer, ArticleWriteSerializer, MediaItemSerializer
 )
+from core.public_cache import PublicAPICacheMixin  # §63 public API cache
 
 def optional_location_id(request, name):
     value = request.query_params.get(name)
@@ -28,7 +29,7 @@ def optional_location_id(request, name):
         raise serializers.ValidationError({name: exc.detail})
 
 
-class NewsroomListView(generics.ListAPIView):
+class NewsroomListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = CampaignSerializer
     permission_classes = [permissions.AllowAny]
     @extend_schema(auth=[])
@@ -48,7 +49,7 @@ class NewsroomListView(generics.ListAPIView):
         if search: queryset = queryset.filter(Q(title__icontains=search)|Q(subheadline__icontains=search)|Q(location__icontains=search))
         return queryset.order_by('-published_at','-created_at')
 
-class NewsroomDetailView(generics.RetrieveAPIView):
+class NewsroomDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     queryset = Campaign.objects.filter(status='PUBLISHED')
     lookup_field = 'slug'
 
@@ -60,7 +61,7 @@ class NewsroomDetailView(generics.RetrieveAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-class OpportunityListView(generics.ListAPIView):
+class OpportunityListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = OpportunitySerializer
     permission_classes = [permissions.AllowAny]
 
@@ -91,7 +92,7 @@ class OpportunityListView(generics.ListAPIView):
         if category: queryset = queryset.filter(category=category)
         return queryset.order_by('-is_featured','-created_at')
 
-class CommunityInitiativeListView(generics.ListAPIView):
+class CommunityInitiativeListView(PublicAPICacheMixin, generics.ListAPIView):
     queryset = CommunityInitiative.objects.all()
     serializer_class = CommunityInitiativeSerializer
     permission_classes = [permissions.AllowAny]
@@ -99,28 +100,28 @@ class CommunityInitiativeListView(generics.ListAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-class OpportunityDetailView(generics.RetrieveAPIView):
+class OpportunityDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     queryset = Opportunity.objects.all()
     serializer_class = OpportunitySerializer
     lookup_field = 'slug'
     permission_classes = [permissions.AllowAny]
 
-class CommunityInitiativeDetailView(generics.RetrieveAPIView):
+class CommunityInitiativeDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     queryset = CommunityInitiative.objects.all()
     serializer_class = CommunityInitiativeSerializer
     permission_classes = [permissions.AllowAny]
 
-class AdvocacyDetailView(generics.RetrieveAPIView):
+class AdvocacyDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     queryset = AdvocacyCampaign.objects.filter(is_active=True)
     serializer_class = AdvocacyCampaignSerializer
     permission_classes = [permissions.AllowAny]
 
-class PatronDetailView(generics.RetrieveAPIView):
+class PatronDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     queryset = Patron.objects.filter(is_published=True)
     serializer_class = PatronSerializer
     permission_classes = [permissions.AllowAny]
 
-class CivicListView(generics.ListAPIView):
+class CivicListView(PublicAPICacheMixin, generics.ListAPIView):
     queryset = Campaign.objects.filter(category='CIVIC', status='PUBLISHED')
     serializer_class = CampaignSerializer
     permission_classes = [permissions.AllowAny]
@@ -128,7 +129,7 @@ class CivicListView(generics.ListAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-class AdvocacyListView(generics.ListAPIView):
+class AdvocacyListView(PublicAPICacheMixin, generics.ListAPIView):
     queryset = AdvocacyCampaign.objects.filter(is_active=True)
     serializer_class = AdvocacyCampaignSerializer
     permission_classes = [permissions.AllowAny]
@@ -136,7 +137,7 @@ class AdvocacyListView(generics.ListAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-class LeadershipDirectoryView(generics.ListAPIView):
+class LeadershipDirectoryView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = LeaderSerializer
     permission_classes = [permissions.AllowAny]
     @extend_schema(auth=[])
@@ -146,7 +147,7 @@ class LeadershipDirectoryView(generics.ListAPIView):
     def get_queryset(self):
         return User.objects.filter(role__in=['STATE', 'ZONAL', 'LGA', 'WARD'])
 
-class PatronListView(generics.ListAPIView):
+class PatronListView(PublicAPICacheMixin, generics.ListAPIView):
     queryset = Patron.objects.filter(is_published=True).order_by('patron_type','order','full_name')
     serializer_class = PatronSerializer
     permission_classes = [permissions.AllowAny]
@@ -154,20 +155,21 @@ class PatronListView(generics.ListAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-class ImpactMetricsView(APIView):
+class ImpactMetricsView(PublicAPICacheMixin, APIView):
     """Public impact data — §59 (owner, 13 Dec 2026) mirrors the
     public Impact & Metrics page: geographic coverage only, from
-    records that are already public. Member counts, trusted
-    reporters, report counts, member-derived active LGA/ward
-    figures and the measurement metric groups are internal
-    (ICT Admin / President) and are not served here."""
+    records that are already public. §60: per-LGA verified-
+    member counts are served on each LGA row, but no platform-
+    wide member total is served. Trusted reporters, report
+    counts, ward-presence figures and the measurement metric
+    groups are internal (ICT Admin / President)."""
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(auth=[], responses={200: ImpactMetricsSerializer})
-    def get(self, request):
+    def get_uncached(self, request):
         from core.coverage import coverage_rows, coverage_totals
         rows = coverage_rows(public=True)
-        totals = coverage_totals(rows)
+        totals = coverage_totals(rows, include_members_total=False)
         data = {
             "opportunities": Opportunity.objects.filter(
                 status__in=('OPEN', 'CLOSING_SOON')).count(),
@@ -186,6 +188,7 @@ class ImpactMetricsView(APIView):
                     'zone_name': (row['lga'].zone.name
                                   if row['lga'].zone_id else None),
                     'slug': row['news_slug'],
+                    'members': row['members'],
                     'stories': row['stories'],
                     'initiatives': row['initiatives'],
                     'promises': row['promises'],
@@ -199,7 +202,7 @@ class ImpactMetricsView(APIView):
         }
         return Response(data)
 
-class ZoneListView(generics.ListAPIView):
+class ZoneListView(PublicAPICacheMixin, generics.ListAPIView):
     queryset = Zone.objects.all()
     serializer_class = ZoneSerializer
     permission_classes = [permissions.AllowAny]
@@ -208,7 +211,7 @@ class ZoneListView(generics.ListAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-class LGAListView(generics.ListAPIView):
+class LGAListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = LGASerializer
     permission_classes = [permissions.AllowAny]
     pagination_class = LargeListPagination
@@ -229,7 +232,7 @@ class LGAListView(generics.ListAPIView):
             queryset = queryset.filter(zone_id=zone)
         return queryset
 
-class WardListView(generics.ListAPIView):
+class WardListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = WardSerializer
     permission_classes = [permissions.AllowAny]
     pagination_class = LargeListPagination
@@ -250,7 +253,7 @@ class WardListView(generics.ListAPIView):
             queryset = queryset.filter(lga_id=lga)
         return queryset
 
-class RoleDefinitionListView(generics.ListAPIView):
+class RoleDefinitionListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = RoleDefinitionSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -362,11 +365,11 @@ class VPOversightView(APIView):
             "operational_reports": Report.objects.count()
         })
 
-class LeadershipSeatListView(APIView):
+class LeadershipSeatListView(PublicAPICacheMixin, APIView):
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(auth=[], responses={200: LeadershipSeatSerializer(many=True)})
-    def get(self, request):
+    def get_uncached(self, request):
         from django.shortcuts import get_object_or_404
         from .leadership_read_model import leadership_seats
         from rest_framework.exceptions import ValidationError
@@ -398,10 +401,10 @@ class LeadershipSeatListView(APIView):
         page = paginator.paginate_queryset(rows, request, view=self)
         return paginator.get_paginated_response(LeadershipSeatSerializer(page, many=True).data)
 
-class RegistrationVacantRolesView(APIView):
+class RegistrationVacantRolesView(PublicAPICacheMixin, APIView):
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
-    def get(self, request):
+    def get_uncached(self, request):
         from django.shortcuts import get_object_or_404
         from rest_framework.exceptions import ValidationError
         from staff.services.vacancy import vacant_roles

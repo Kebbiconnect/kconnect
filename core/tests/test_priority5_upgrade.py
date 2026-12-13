@@ -246,9 +246,9 @@ class CoverageMapTests(TestCase):
         response = self.client.get(reverse('core:impact'))
         rows = self.rows_by_name(response)
         jega = rows['Jega']
-        # §59: member-register figures are internal — public rows
-        # carry None, never a count.
-        self.assertIsNone(jega['members'])
+        # §60: per-LGA member count is public on the card; the
+        # platform total is not stated (see §60 tests).
+        self.assertEqual(jega['members'], 1)
         self.assertIsNone(jega['wards_active'])
         self.assertEqual(jega['stories'], 1)
         self.assertEqual(jega['initiatives'], 1)

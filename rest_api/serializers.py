@@ -252,12 +252,38 @@ class ProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ['username', 'zone', 'lga', 'ward']
 
 class ImpactMetricsSerializer(serializers.Serializer):
-    # §59: public coverage only — no member/internal figures.
+    # §60: public coverage; per-LGA members only, no platform total.
     opportunities = serializers.IntegerField()
     zones_total = serializers.IntegerField()
     lgas_total = serializers.IntegerField()
     wards_total = serializers.IntegerField()
     coverage = serializers.DictField()
+
+def classify_registration_client(request):
+    """§62: which client is registering — 'app', 'browser' or 'unknown'.
+
+    General Member registration is app-only (owner, 27 Nov 2026), but the
+    register endpoint is public and the general_member flag alone proved
+    nothing: anyone could POST it. The current Android app sends no
+    identifying header, only OkHttp's default user agent; newer builds
+    send X-KPN-Client. Browsers always identify themselves (Mozilla UA
+    and/or Sec-Fetch headers). This is a compatibility gate, not
+    attestation — a determined caller can spoof a header — but it stops
+    browser/direct-form general registrations and records the source.
+    """
+    if request is None:
+        return 'web'
+    headers = getattr(request, 'headers', {}) or {}
+    client = str(headers.get('X-KPN-Client', '')).strip().lower()
+    if client in ('android-app', 'ios-app'):
+        return 'app'
+    ua = str(headers.get('User-Agent', '')).strip().lower()
+    if ua.startswith('okhttp/'):
+        return 'app'
+    if 'mozilla/' in ua or headers.get('Sec-Fetch-Mode') or headers.get('Sec-Fetch-Site'):
+        return 'browser'
+    return 'unknown'
+
 
 class RegisterSerializer(serializers.ModelSerializer):
     # App 2.0.5: gender arrives as 'M'/'F' from some clients and as the
@@ -309,6 +335,17 @@ class RegisterSerializer(serializers.ModelSerializer):
         from staff.services.assignments import validate_location
         role_def=attrs.get('role_definition')
         general=bool(attrs.get('general_member'))
+        # §62: the general_member flag is honoured only from the mobile
+        # app. A browser (or unidentified direct caller) asking for a
+        # General Member account is refused and directed to the app;
+        # leadership applications are unaffected on every client.
+        self._registration_source = classify_registration_client(
+            (self.context or {}).get('request'))
+        if general and self._registration_source != 'app':
+            raise serializers.ValidationError({'general_member':
+                'General Member registration is in the KPN app. '
+                'Download the app to join as a General Member, or apply '
+                'for a leadership position here.'})
         if role_def is None and not general:
             raise serializers.ValidationError({'role_definition':'Choose a leadership position.'})
         if role_def is None and general and not attrs.get('ward'):
@@ -351,6 +388,10 @@ class RegisterSerializer(serializers.ModelSerializer):
         role_def = validated_data.get('role_definition')
         validated_data['role'] = role_def.tier if role_def else 'GENERAL'
         validated_data['status'] = 'PENDING'
+        # §62: record where the registration came from (web/app/browser/
+        # unknown) so future General Member applications are traceable.
+        validated_data['registration_source'] = getattr(
+            self, '_registration_source', 'web')
         validated_data['facebook_verified'] = False # For backward compatibility in DB
 
         from django.db import transaction

@@ -523,7 +523,9 @@ class DisciplineMigrationMappingTests(TransactionTestCase):
         from django.db.migrations.executor import MigrationExecutor
         executor = MigrationExecutor(connection)
         executor.loader.build_graph()
-        executor.migrate([('staff', '0022_disciplinaryaction_decided_at_and_more')])
+        # §62: restore ALL leaf migrations, not just 0022 — leaving the
+        # database at 0022 breaks later tests using newer User fields.
+        executor.migrate(executor.loader.graph.leaf_nodes())
         super().tearDown()
 
     def test_mapping(self):
@@ -531,7 +533,12 @@ class DisciplineMigrationMappingTests(TransactionTestCase):
         Action = apps.get_model('staff', 'DisciplinaryAction')
         approved = Action.objects.get(reason='Was approved')
         self.assertEqual(approved.status, 'APPROVED')
-        self.assertEqual(approved.decided_by.username, 'd2_mig_decider')
+        # values() avoids loading the full current User model while the
+        # database is at the 0022 state (newer columns do not exist yet).
+        self.assertEqual(
+            Action.objects.filter(pk=approved.pk)
+            .values_list('decided_by__username', flat=True).first(),
+            'd2_mig_decider')
         pending = Action.objects.get(reason='Was pending')
         self.assertEqual(pending.status, 'PENDING')
         self.assertEqual(Action.objects.count(), 2)

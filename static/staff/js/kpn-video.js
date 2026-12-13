@@ -22,6 +22,14 @@
       return "https://www.tiktok.com/embed/v2/" + id;
     }
     if (provider === "facebook" && canonical) {
+      // §64: a Facebook share link (share/v, share/r, fb.watch)
+      // cannot embed — the player shows "Video unavailable" even
+      // for a public video. Legacy stored share links fall back to
+      // the plain link instead of a broken player.
+      if (/facebook\.com\/share\//.test(canonical) ||
+          /\/\/fb\.watch\//.test(canonical)) {
+        return "";
+      }
       return "https://www.facebook.com/plugins/video.php?href=" +
         encodeURIComponent(canonical) + "&show_text=false";
     }

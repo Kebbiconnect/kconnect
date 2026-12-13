@@ -70,14 +70,12 @@ class CommunityVoiceCardTests(TestCase):
         self.assertIn('Patients get wet when it rains.', report_rest)
 
     def test_civic_subnav_has_no_community_voice_link(self):
+        # §60: the civic sub-navigation pill row is removed entirely;
+        # civic pages remain reachable from the main menu.
         response = self.client.get(reverse('core:civic_education'))
         self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        # Scope the check to the subnav itself: the site-wide nav now
-        # links Community Voice from the Community menu on every page.
-        subnav = html.split('kpn-civic-subnav', 1)[1].split('</nav>', 1)[0]
-        self.assertNotIn('community-voice', subnav)
-        self.assertNotIn('Community Voice', subnav)
+        self.assertNotContains(response, 'kpn-civic-subnav')
+        self.assertContains(response, reverse('core:civic_governance'))
 
     def test_community_page_still_links_to_voice_page(self):
         response = self.client.get(reverse('core:community'))

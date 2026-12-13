@@ -61,8 +61,8 @@ class GlassDropdownAssetTests(SimpleTestCase):
         for parts in (("templates", "base.html"),
                       ("templates", "staff", "staff_shell.html")):
             html = read(*parts)
-            self.assertIn("kpn-design.css' %}?v=liquid-glass-58", html)
-            self.assertIn("liquid-glass.js' %}?v=liquid-glass-58", html)
+            self.assertIn("kpn-design.css' %}?v=liquid-glass-61", html)
+            self.assertIn("liquid-glass.js' %}?v=liquid-glass-61", html)
 
 
 class GlassDropdownPageTests(TestCase):

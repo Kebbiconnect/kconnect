@@ -29,14 +29,40 @@ STATE_TIER_TITLES = {"President", "Vice President"}
 
 
 def approvers_for(applicant):
-    """Every verified leader who could decide this application."""
+    """Every verified leader who could decide this application.
+
+    §63: the same recipient set, decided in SQL with light fields.
+    This used to load every verified member as a full row (plus four
+    joined rows) on every registration and filter in Python.
+    can_approve_members = verified + role in STATE/ZONAL/LGA;
+    jurisdiction = STATE anywhere, ZONAL same zone, LGA same LGA;
+    tier rank must cover the applicant tier. The Python checks below
+    remain as the final word, so the set cannot drift from the rules.
+    """
+    from django.db.models import Q
+
     applicant_tier = applicant.role_definition.tier if applicant.role_definition_id else applicant.role
-    result = []
+    applicant_rank = TIER_RANK.get(applicant_tier, 99)
+    roles = [role for role in ("STATE", "ZONAL", "LGA")
+             if TIER_RANK[role] >= applicant_rank]
+    if not roles:
+        return []
+    jurisdiction = Q(role="STATE")
+    if applicant.zone_id:
+        jurisdiction |= Q(role="ZONAL", zone_id=applicant.zone_id)
+    if applicant.lga_id:
+        jurisdiction |= Q(role="LGA", lga_id=applicant.lga_id)
     candidates = (
-        User.objects.filter(status="VERIFIED", is_active=True, is_superuser=False)
-        .select_related("role_definition", "zone", "lga", "ward")
+        User.objects.filter(
+            status="VERIFIED", is_active=True, is_superuser=False,
+            role__in=roles)
+        .filter(jurisdiction)
         .exclude(pk=applicant.pk)
+        .select_related("role_definition")
+        .only("id", "role", "status", "is_active", "is_superuser",
+              "zone_id", "lga_id", "ward_id", "role_definition__title")
     )
+    result = []
     for user in candidates:
         if not can_approve_members(user):
             continue
@@ -44,7 +70,7 @@ def approvers_for(applicant):
             continue
         if applicant_tier == "STATE" and role_title(user) not in STATE_TIER_TITLES:
             continue
-        if TIER_RANK.get(user.role, -1) < TIER_RANK.get(applicant_tier, 99):
+        if TIER_RANK.get(user.role, -1) < applicant_rank:
             continue
         result.append(user)
     return result

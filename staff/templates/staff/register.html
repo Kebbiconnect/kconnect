@@ -13,9 +13,6 @@
             <p class="text-sm">One Voice, One Change</p>
         </div>
         <div class="kpn-registration kpn-card-body p-6 md:p-8">
-            <div class="kpn-alert kpn-alert-info mb-6" role="note">
-                <p class="text-sm"><strong>Please note:</strong> Registration on this web page is for leadership applications only. General members join KPN in the KPN app &mdash; see the <a href="{% url 'core:download_app' %}" class="font-semibold underline">Download the App page</a> for how to get it.</p>
-            </div>
             <form method="POST" enctype="multipart/form-data" id="registrationForm">
                 {% csrf_token %}
                 
