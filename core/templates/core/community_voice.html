@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static kpn_video %}
 
 {% block title %}Community Voice · Community · KPN{% endblock %}
 
@@ -67,6 +67,7 @@
                     {{ post.attribution }}{% if post.platform %} · {{ post.get_platform_display }}{% endif %}{% if post.post_date %} · {{ post.post_date|date:"j F Y" }}{% endif %}
                 </p>
                 {% if post.source_url %}<p class="mt-3"><a href="{{ post.source_url }}" rel="noopener" target="_blank" class="kpn-btn kpn-btn-primary">View real post</a></p>{% endif %}
+                {% video_card post poster='' source_label=post.attribution %}
                 <p class="mt-3"><button type="button" @click="open = !open" class="kpn-home-link"><span x-text="open ? 'Close' : 'Read'">Read</span></button></p>
                 <div x-show="open" x-cloak>
                     <p class="text-gray-700 dark:text-gray-200" style="font-family:Georgia,'Times New Roman',serif;font-size:1.22rem;line-height:1.65;border-left:4px solid #d99a16;padding-left:18px">&ldquo;{{ post.body }}&rdquo;</p>

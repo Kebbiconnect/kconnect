@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load kpn_video %}
 
 {% block title %}{{ opp.title }} - Opportunities Hub · KPN{% endblock %}
 
@@ -48,6 +49,7 @@
                 <h2 class="text-xl font-bold text-gray-900 dark:text-white mt-8 mb-3">Benefits and funding</h2>
                 {{ opp.benefits|linebreaks }}
                 {% endif %}
+                {% video_card opp source_label=opp.provider %}
                 <h2 class="text-xl font-bold text-gray-900 dark:text-white mt-8 mb-3">How to apply</h2>
                 {% if application_link %}
                 <p>Applications are made through the provider's official application page. Use the button below — it is the official link recorded for this listing.</p>

@@ -35,8 +35,10 @@ class NewsroomListView(generics.ListAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
     def get_queryset(self):
-        queryset = Campaign.objects.filter(status='PUBLISHED').select_related('author','lga','ward')
+        queryset = Campaign.objects.filter(status='PUBLISHED').select_related('author','lga','ward').prefetch_related('tags')
         category = self.request.query_params.get('category')
+        tag = self.request.query_params.get('tag','').strip().lower()
+        if tag: queryset = queryset.filter(tags__slug=tag).distinct()
         lga = optional_location_id(self.request, 'lga')
         verification = self.request.query_params.get('status')
         search = self.request.query_params.get('q','').strip()
@@ -153,60 +155,47 @@ class PatronListView(generics.ListAPIView):
         return super().get(request, *args, **kwargs)
 
 class ImpactMetricsView(APIView):
+    """Public impact data — §59 (owner, 13 Dec 2026) mirrors the
+    public Impact & Metrics page: geographic coverage only, from
+    records that are already public. Member counts, trusted
+    reporters, report counts, member-derived active LGA/ward
+    figures and the measurement metric groups are internal
+    (ICT Admin / President) and are not served here."""
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(auth=[], responses={200: ImpactMetricsSerializer})
     def get(self, request):
-        impact_communities_reached = ImpactStory.objects.filter(is_published=True).aggregate(total=Sum('communities_reached'))['total'] or 0
-        
+        from core.coverage import coverage_rows, coverage_totals
+        rows = coverage_rows(public=True)
+        totals = coverage_totals(rows)
         data = {
-            "verified_members": User.objects.filter(status='VERIFIED').count(),
-            "trusted_reporters": User.objects.filter(status='VERIFIED', is_trusted_reporter=True).count(),
-            "community_reports": CommunityReport.objects.filter(status='APPROVED').count(),
-            "opportunities": Opportunity.objects.filter(status__in=('OPEN', 'CLOSING_SOON')).count(),
-            "impact_communities_reached": impact_communities_reached,
-            "active_lgas": LGA.objects.filter(members__status='VERIFIED').distinct().count(),
-            "active_wards": Ward.objects.filter(members__status='VERIFIED').distinct().count(),
+            "opportunities": Opportunity.objects.filter(
+                status__in=('OPEN', 'CLOSING_SOON')).count(),
             "zones_total": Zone.objects.count(),
             "lgas_total": LGA.objects.count(),
             "wards_total": Ward.objects.count(),
-        }
-        # Priority 5 (additive): the public Impact & Metrics page's
-        # six metric groups — every metric with its definition,
-        # reporting period, last-updated date and source — and the
-        # per-LGA coverage data behind the public coverage map. The
-        # legacy flat fields above are unchanged.
-        from core.metrics import metric_groups
-        from core.coverage import coverage_rows, coverage_totals
-        groups = []
-        for group in metric_groups():
-            metrics = []
-            for metric in group['metrics']:
-                row = dict(metric)
-                if row.get('last_updated') is not None:
-                    row['last_updated'] = row['last_updated'].isoformat()
-                metrics.append(row)
-            groups.append({'name': group['name'], 'metrics': metrics})
-        data['groups'] = groups
-        rows = coverage_rows()
-        data['coverage'] = {
-            'totals': coverage_totals(rows),
-            'lgas': [{
-                'lga': row['lga'].pk,
-                'lga_name': row['lga'].name,
-                'zone_name': row['lga'].zone.name if row['lga'].zone_id else None,
-                'slug': row['news_slug'],
-                'members': row['members'],
-                'wards_active': row['wards_active'],
-                'wards_total': row['wards_total'],
-                'stories': row['stories'],
-                'initiatives': row['initiatives'],
-                'promises': row['promises'],
-                'projects': row['projects'],
-                'strength': row['strength'],
-                'covered': row['covered'],
-                'fill': row['fill'],
-            } for row in rows],
+            "coverage": {
+                'totals': {
+                    key: totals[key] for key in (
+                        'lgas_total', 'lgas_covered', 'stories',
+                        'initiatives', 'promises', 'projects',
+                        'opportunities')},
+                'lgas': [{
+                    'lga': row['lga'].pk,
+                    'lga_name': row['lga'].name,
+                    'zone_name': (row['lga'].zone.name
+                                  if row['lga'].zone_id else None),
+                    'slug': row['news_slug'],
+                    'stories': row['stories'],
+                    'initiatives': row['initiatives'],
+                    'promises': row['promises'],
+                    'projects': row['projects'],
+                    'opportunities': row['opportunities'],
+                    'strength': row['strength'],
+                    'covered': row['covered'],
+                    'fill': row['fill'],
+                } for row in rows],
+            },
         }
         return Response(data)
 

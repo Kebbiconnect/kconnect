@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load campaign_extras %}
+{% load campaign_extras kpn_video %}
 
 {% block title %}{{ campaign.title }} - KPN{% endblock %}
 
@@ -22,6 +22,7 @@
         <div class="prose dark:prose-invert max-w-none">
             {{ campaign.content|clean_article_html }}
         </div>
+        {% video_card campaign source_label=campaign.source_name %}
     </article>
 </div>
 {% endblock %}

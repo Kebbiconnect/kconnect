@@ -1,35 +1,43 @@
-"""Public KPN coverage by LGA (Page-by-Page Upgrade, Priority 5).
+"""KPN coverage by LGA (Page-by-Page Upgrade, Priority 5; §59).
 
-Powers the public Kebbi State map on /impact/. Every figure is a live
-count from public-facing records:
+Two variants share this builder:
 
-- ``members``     — verified members registered in the LGA
-                    (``staff.User`` geography; counts only, never names);
-- ``wards_active``— wards in the LGA with at least one verified member,
-                    out of ``wards_total`` wards on record;
-- ``stories``     — published stories placed in the LGA by an explicit
-                    ``intelligence.ArticleLocation`` record (the same
-                    recorded links the public LGA news pages read —
-                    never guessed from a story's words);
-- ``initiatives`` — community initiatives recorded in the LGA
-                    (``core.CommunityInitiative``);
-- ``promises``    — commitments tracked in the LGA (Promise Tracker);
-- ``projects``    — public projects tracked in the LGA (Project Tracker).
+- Internal (default): powers the President dashboard. Includes
+  ``members`` / ``wards_active`` from the member register.
+- Public (``public=True``): powers the public Kebbi State map on
+  /impact/ and the public impact API. §59 (owner, 13 Dec 2026):
+  member-register data is internal — only the ICT Admin and the
+  President should know it — so the public variant never computes
+  member or ward-presence figures (they are ``None``, not zero, so
+  no template can render them by accident). Public rows count only
+  records that are already public:
 
-Coverage strength is the number of those five record types present in
-the LGA (0–5) and drives the choropleth: an LGA with no records is
-shaded as not yet covered and counted as such — nothing is shaded or
-counted that does not exist. Boundary geometry is the validated HDX
-COD-AB dataset already used by the intelligence tracking map
-(``intelligence.map_data``); LGAs without verified geometry simply do
-not draw, and still appear in the list.
+  - ``stories``      — published stories placed in the LGA by an
+                       explicit ``intelligence.ArticleLocation``
+                       record (never guessed from a story's words);
+  - ``initiatives``  — community initiatives recorded in the LGA
+                       (shown on the public Community Hub);
+  - ``promises``     — commitments tracked in the LGA (Promise
+                       Tracker, public);
+  - ``projects``     — projects tracked in the LGA (Project
+                       Tracker, public);
+  - ``opportunities``— open opportunities placed in the LGA
+                       (Opportunities Hub, public statuses only).
+
+Coverage strength is the number of the variant's five record types
+present in the LGA (0–5) and drives the choropleth: an LGA with no
+records is shaded as not yet covered and counted as such — nothing
+is shaded or counted that does not exist. Boundary geometry is the
+validated HDX COD-AB dataset already used by the intelligence
+tracking map (``intelligence.map_data``); LGAs without verified
+geometry simply do not draw, and still appear in the list.
 """
 from django.db.models import Count
 
 from leadership.models import LGA
 from staff.models import User
 
-from .models import CommunityInitiative
+from .models import CommunityInitiative, Opportunity
 
 # Choropleth fills — shades of the KPN brand green, bucketed by how
 # many of the five coverage record types are present in the LGA.
@@ -58,19 +66,29 @@ def _count_by_lga(queryset, lga_field='lga_id'):
     }
 
 
-def coverage_rows():
-    """One coverage row per LGA in the leadership directory."""
+def coverage_rows(public=False):
+    """One coverage row per LGA in the leadership directory.
+
+    ``public=True`` (§59) counts only already-public records and
+    leaves member-register figures as ``None``; the internal
+    variant (President dashboard) is unchanged.
+    """
     from intelligence.models import ArticleLocation, Project
     from story_intelligence.models import Promise
 
-    members = _count_by_lga(
-        User.objects.filter(status='VERIFIED', lga__isnull=False))
-    wards_active = {
-        row['lga_id']: row['n']
-        for row in User.objects.filter(
-            status='VERIFIED', ward__isnull=False)
-        .values('lga_id').annotate(n=Count('ward_id', distinct=True))
-    }
+    if public:
+        # §59: never touch the member register for a public page.
+        members = {}
+        wards_active = {}
+    else:
+        members = _count_by_lga(
+            User.objects.filter(status='VERIFIED', lga__isnull=False))
+        wards_active = {
+            row['lga_id']: row['n']
+            for row in User.objects.filter(
+                status='VERIFIED', ward__isnull=False)
+            .values('lga_id').annotate(n=Count('ward_id', distinct=True))
+        }
     stories = {
         row['lga_id']: row['n']
         for row in ArticleLocation.objects.filter(
@@ -79,8 +97,20 @@ def coverage_rows():
     }
     initiatives = _count_by_lga(
         CommunityInitiative.objects.filter(lga__isnull=False))
-    promises = _count_by_lga(Promise.objects.filter(lga__isnull=False))
-    projects = _count_by_lga(Project.objects.filter(lga__isnull=False))
+    # §59: public counts respect the trackers' own public gate
+    # (public_display=APPROVED, §41) — a promise/project still
+    # pending review or restricted is not public and must not be
+    # counted on a public page. Internal rows count every record.
+    promise_qs = Promise.objects.filter(lga__isnull=False)
+    project_qs = Project.objects.filter(lga__isnull=False)
+    if public:
+        promise_qs = promise_qs.filter(public_display='APPROVED')
+        project_qs = project_qs.filter(public_display='APPROVED')
+    promises = _count_by_lga(promise_qs)
+    projects = _count_by_lga(project_qs)
+    opportunities = _count_by_lga(Opportunity.objects.filter(
+        lga__isnull=False,
+        status__in=['OPEN', 'CLOSING_SOON', 'VERIFICATION_PENDING']))
 
     from intelligence.article_locations import lga_slug
     from intelligence.map_data import LGA_GEOMETRY
@@ -94,18 +124,23 @@ def coverage_rows():
     for lga in lgas:
         row = {
             'lga': lga,
-            'members': members.get(lga.pk, 0),
-            'wards_active': wards_active.get(lga.pk, 0),
+            'members': None if public else members.get(lga.pk, 0),
+            'wards_active': (
+                None if public else wards_active.get(lga.pk, 0)),
             'wards_total': lga.wards_total,
             'stories': stories.get(lga.pk, 0),
             'initiatives': initiatives.get(lga.pk, 0),
             'promises': promises.get(lga.pk, 0),
             'projects': projects.get(lga.pk, 0),
+            'opportunities': opportunities.get(lga.pk, 0),
         }
+        strength_keys = (
+            ('stories', 'initiatives', 'promises', 'projects',
+             'opportunities') if public else
+            ('members', 'stories', 'initiatives', 'promises',
+             'projects'))
         row['strength'] = sum(
-            1 for key in ('members', 'stories', 'initiatives',
-                          'promises', 'projects')
-            if row[key] > 0)
+            1 for key in strength_keys if row[key] > 0)
         row['covered'] = row['strength'] > 0
         row['geometry'] = LGA_GEOMETRY.get(lga.name)
         row['fill'] = fill_for(row['strength'])
@@ -119,9 +154,14 @@ def coverage_totals(rows):
     return {
         'lgas_total': len(rows),
         'lgas_covered': sum(1 for row in rows if row['covered']),
-        'members': sum(row['members'] for row in rows),
+        # §59: public rows carry members=None; the total is then
+        # None too, never a number a public template could render.
+        'members': (
+            None if any(row['members'] is None for row in rows)
+            else sum(row['members'] for row in rows)),
         'stories': sum(row['stories'] for row in rows),
         'initiatives': sum(row['initiatives'] for row in rows),
         'promises': sum(row['promises'] for row in rows),
         'projects': sum(row['projects'] for row in rows),
+        'opportunities': sum(row['opportunities'] for row in rows),
     }

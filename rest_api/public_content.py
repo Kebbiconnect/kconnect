@@ -1178,6 +1178,13 @@ class CommunityVoiceListView(generics.ListAPIView):
             'format_label': post.format_label,
             'platform': post.platform,
             'source_url': post.source_url,
+            # §57 embedded video, derived server-side (core.video).
+            'video_url': post.video_url,
+            'video_provider': post.video_provider,
+            'video_id': post.video_id,
+            'video_embed_url': post.video_embed_url,
+            'video_thumbnail_url': post.video_thumbnail_url,
+            'video_orientation': post.video_orientation,
             'image_url': image_url,
             'is_summary': post.is_summary,
             'category': post.category,

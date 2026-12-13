@@ -44,7 +44,7 @@ OPPORTUNITY_ONLY_FIELDS = ('application_link', 'provider', 'deadline')
 MIXED_DESTINATION_KINDS = ('VOICE', 'SIGNAL')
 SIGNAL_STRUCTURE_SECTIONS = ('Evidence:', 'Interpretation:', 'What is unknown:', 'What to watch:')
 # Draft fields that legitimately carry non-string values.
-LIST_FIELDS = ('lgas',)
+LIST_FIELDS = ('lgas', 'tags')
 BOOL_FIELDS = ('anonymous', 'is_summary', 'consent_confirmed')
 REPORT_KINDS = ('REPORT_EDIT', 'COMMUNITY_EDIT')
 # Harmless metadata a drafting brain commonly attaches (§55): tolerated
@@ -61,6 +61,10 @@ ALLOWED = {
     # 'what_happened', 'where_and_when', 'why_it_matters' and
     # 'verification_note' (§47, owner 9 Dec 2026): the article's end
     # sections, submitted as fields — never written into the body.
+    # 'video_url' (§57, owner 13 Dec 2026): one embedded video per
+    # item, YouTube/TikTok/Facebook only (Instagram excluded);
+    # validated + canonicalised in validate_draft, carried onto the
+    # published record by editorial.publish.
     # 'source_name'/'source_url' (§55, 12 Dec 2026): the handover
     # instructs the news brain to store structured source fields for
     # the article's source button; the validator used to reject those
@@ -68,8 +72,8 @@ ALLOWED = {
     # used at publish (draft source wins over the derived one).
     'NEWS': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga', 'lgas',
              'what_happened', 'where_and_when', 'why_it_matters', 'verification_note',
-             'source_name', 'source_url'},
-    'OPPORTUNITY': {'title', 'body', 'provider', 'category', 'requirements', 'benefits', 'application_link', 'deadline', 'notes'},
+             'source_name', 'source_url', 'video_url', 'tags'},
+    'OPPORTUNITY': {'title', 'body', 'provider', 'category', 'requirements', 'benefits', 'application_link', 'deadline', 'notes', 'video_url'},
     # SIGNAL (27 Nov 2026): a Future Signal analysis for /signals/. The
     # signal_* fields frame it as evidence-led analysis — never as
     # established fact or prediction.
@@ -77,7 +81,7 @@ ALLOWED = {
                'signal_category', 'signal_confidence', 'signal_observation', 'signal_horizon',
                'who_is_affected', 'why_it_matters', 'what_is_unknown',
                'signal_change_condition', 'what_to_watch',
-               'source_name', 'source_url'},
+               'source_name', 'source_url', 'video_url', 'tags'},
     # VOICE (27 Nov 2026): a Community Voice quote post for
     # /civic/community-voice/. Muse finds a public post by a Kebbi
     # State resident on Facebook, Instagram or Threads; 'body' is the
@@ -88,7 +92,7 @@ ALLOWED = {
     'VOICE': {'title', 'body', 'category', 'notes', 'image_url', 'image_base64', 'lga',
               'author', 'platform', 'location_details', 'why_it_matters',
               'anonymous', 'anonymous_label', 'post_date', 'context', 'is_summary',
-              'source_name', 'source_url'},
+              'source_name', 'source_url', 'video_url'},
     # IMPACT (29 Nov 2026): a Human Impact File for /impact/stories/.
     # Mirrors the SIGNAL field shape plus the impact framing fields the
     # StoryProfile honestly supports, and the consent declaration:
@@ -98,7 +102,7 @@ ALLOWED = {
                'why_it_matters', 'who_is_affected', 'what_is_unknown', 'what_to_watch',
                'who_contributed', 'impact_category',
                'consent_confirmed', 'consent_basis',
-               'source_name', 'source_url'},
+               'source_name', 'source_url', 'video_url', 'tags'},
     'REPORT_EDIT': {'title', 'content', 'notes'},
     'COMMUNITY_EDIT': {'title', 'what_happened', 'who_was_involved', 'why_is_it_important', 'notes'},
     'CAPTION': {'title', 'body', 'notes'},
@@ -278,6 +282,11 @@ def validate_draft(item, result):
     # §55: harmless metadata is dropped, JSON nulls for optional
     # fields mean "absent" — neither may lose a valid story.
     for field in TOLERATED_METADATA_FIELDS:
+        # §58: 'tags' is a real stored field for NEWS/SIGNAL/IMPACT
+        # (sports stories carry the Sports tag); for other kinds it
+        # stays tolerated metadata, dropped as before (§55).
+        if field == 'tags' and item.kind in ('NEWS', 'SIGNAL', 'IMPACT'):
+            continue
         result.pop(field, None)
     for field, value in list(result.items()):
         if value is None:
@@ -313,6 +322,22 @@ def validate_draft(item, result):
         result['category'] = _normalise_category(
             'NEWS' if item.kind in ('SIGNAL', 'IMPACT') else item.kind,
             result.get('category', ''))
+    if item.kind in ('NEWS', 'SIGNAL', 'IMPACT'):
+        # §58 tags: names normalised (trimmed, deduped by slug form,
+        # "sports" always stored as "Sports"); a SPORTS-category
+        # story always carries the Sports tag in its draft, even if
+        # the brain forgot it. Publishing applies them to the article.
+        seen, tags = set(), []
+        for raw in result.get('tags') or []:
+            name = ' '.join(str(raw).split())[:60]
+            key = name.casefold()
+            if not name or key in seen:
+                continue
+            seen.add(key)
+            tags.append('Sports' if key == 'sports' else name)
+        if result.get('category') == 'SPORTS' and 'sports' not in seen:
+            tags.insert(0, 'Sports')
+        result['tags'] = tags[:10]
     if item.kind in ('NEWS', 'SIGNAL', 'IMPACT', 'VOICE'):
         # §55: an http:// photo URL is still the story's real photo;
         # publishing fetches it (https upgrade tried first). Only
@@ -329,6 +354,17 @@ def validate_draft(item, result):
             result['source_url'] = source_url
         if result.get('source_name'):
             result['source_name'] = result['source_name'].strip()[:200]
+    if item.kind in ('NEWS', 'OPPORTUNITY', 'SIGNAL', 'VOICE', 'IMPACT'):
+        # Video link (§57): common spellings accepted and stored
+        # canonical; Instagram / other sites / malformed links
+        # reject with a stable code + plain detail the brain can
+        # act on (§55), never a silent drop.
+        from core.video import VideoError, parse_video_url
+        try:
+            ref = parse_video_url(result.get('video_url', ''))
+        except VideoError as exc:
+            raise BrainError(exc.code, detail=exc.message)
+        result['video_url'] = ref.canonical_url if ref else ''
     if item.kind in ('NEWS', 'SIGNAL', 'IMPACT'):
         # LGA tagging (owner, 27 Nov 2026): when the draft names an LGA
         # it must be a real Kebbi LGA; the stored draft carries the

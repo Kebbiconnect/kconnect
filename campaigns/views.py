@@ -22,6 +22,7 @@ Editors (Director of Media & Communications):
 import json
 import re
 
+from django.conf import settings
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -51,8 +52,15 @@ EDITOR_ROLES = [
 # ─── PUBLIC VIEWS ──────────────────────────────────────────────────────────────
 
 def newsroom(request):
-    """Public newsroom listing — filterable by search, category, LGA,
-    verification status, publication date and provenance.
+    """Public newsroom listing — §59 (owner, 13 Dec 2026): the only
+    filter is category (the section chips + category selector,
+    Sports included), plus the §58 tag filter (?tag=sports) that
+    story tag links use. The page search bar and the LGA /
+    verification / source / date filters are removed — the site
+    search at the top covers searching. Old filter URL parameters
+    (q, lga, status, source, date_from, date_to) are ignored, so an
+    old link still loads the Newsroom instead of erroring or
+    silently filtering by a control that no longer exists.
 
     Featured rule (Page-by-Page Upgrade D-09, documented selection
     rule — no manual flag): the latest VERIFIED story leads the page;
@@ -62,52 +70,25 @@ def newsroom(request):
     from datetime import timedelta
     articles = Campaign.objects.filter(status='PUBLISHED').select_related(
         'author', 'lga', 'ward', 'approved_by'
-    ).order_by('-published_at')
+    ).prefetch_related('tags').order_by('-published_at')
 
     category = request.GET.get('category', '')
-    lga_id = request.GET.get('lga', '')
-    verification = request.GET.get('status', '')
-    search = request.GET.get('q', '').strip()
-    date_from = request.GET.get('date_from', '')
-    date_to = request.GET.get('date_to', '')
-    provenance = request.GET.get('source', '')
+    if category not in dict(Campaign.CATEGORY_CHOICES):
+        category = ''
+    # §58 tag filter (?tag=sports): tags filter the Newsroom, they
+    # have no page of their own — sports lives here, not /sports/.
+    tag_slug = request.GET.get('tag', '').strip().lower()
+    active_tag = None
+    if tag_slug:
+        from .models import Tag
+        active_tag = Tag.objects.filter(slug=tag_slug).first()
+        if active_tag:
+            articles = articles.filter(tags=active_tag).distinct()
+        else:
+            tag_slug = ''
 
     if category:
         articles = articles.filter(category=category)
-    # A-11: malformed filter values fall back to unfiltered, never 500.
-    try:
-        lga_id = int(lga_id) if lga_id else ''
-    except (TypeError, ValueError):
-        lga_id = ''
-    if lga_id:
-        articles = articles.filter(lga_id=lga_id)
-    if verification:
-        articles = articles.filter(verification_status=verification)
-    if search:
-        articles = articles.filter(
-            Q(title__icontains=search) |
-            Q(subheadline__icontains=search) |
-            Q(location__icontains=search)
-        )
-    from datetime import date as _date
-    def _parse_date(value):
-        try:
-            return _date.fromisoformat(value)
-        except (TypeError, ValueError):
-            return None
-    _df, _dt = _parse_date(date_from), _parse_date(date_to)
-    if _df:
-        articles = articles.filter(published_at__date__gte=_df)
-    else:
-        date_from = ''
-    if _dt:
-        articles = articles.filter(published_at__date__lte=_dt)
-    else:
-        date_to = ''
-    if provenance == 'community':
-        # Stories with a recorded community-report source link
-        # (story_intelligence StorySourceLink — linked records, §6).
-        articles = articles.filter(source_links__isnull=False).distinct()
 
     # A-11: paginate the listing (13 per page: 1 lead + 12 grid) so
     # page 2+ are reachable; the featured/breaking treatment applies
@@ -122,8 +103,14 @@ def newsroom(request):
     if featured is None and results:
         featured = results[0]
     rest = [a for a in results if featured is None or a.pk != featured.pk][:12]
-    query_params = request.GET.copy()
-    query_params.pop('page', None)
+    # Pagination links carry only the live filters (category/tag), so
+    # an old URL's dead parameters do not follow the reader around.
+    from django.http import QueryDict
+    query_params = QueryDict('', mutable=True)
+    if category:
+        query_params['category'] = category
+    if tag_slug:
+        query_params['tag'] = tag_slug
 
     breaking = [
         a for a in results
@@ -132,32 +119,26 @@ def newsroom(request):
         and a.published_at >= timezone.now() - timedelta(hours=48)
     ][:3]
 
-    lgas = LGA.objects.all().order_by('name')
-
     context = {
         'articles': articles,
         'featured': featured,
         'rest': rest,
         'breaking': breaking,
-        'lgas': lgas,
         'categories': Campaign.CATEGORY_CHOICES,
-        'verification_choices': Campaign.VERIFICATION_STATUS_CHOICES,
         'active_category': category,
-        'active_lga': lga_id,
-        'active_verification': verification,
-        'active_date_from': date_from,
-        'active_date_to': date_to,
-        'active_provenance': provenance,
-        'search_query': search,
+        'active_tag': active_tag,
+        'active_tag_slug': tag_slug,
+        'is_sports_view': category == 'SPORTS' or tag_slug == 'sports',
+        'kebbi_football_url': settings.KEBBI_FOOTBALL_URL,
         'page_obj': page_obj,
         'news_base_qs': query_params.urlencode(),
     }
     return render(request, 'campaigns/newsroom.html', context)
 
-
 def article_detail(request, slug):
     """Public article detail page."""
-    article = get_object_or_404(Campaign, slug=slug)
+    article = get_object_or_404(
+        Campaign.objects.prefetch_related('tags'), slug=slug)
 
     # Security check: only show if published, OR if the current user is the author or a media director
     if article.status != 'PUBLISHED':
@@ -222,6 +203,7 @@ def write_article(request):
             article.author = request.user
             article.status = 'DRAFT'
             article.save()
+            form.save_m2m()
             messages.success(request, 'Article saved as draft.')
             return redirect('campaigns:my_articles')
         else:
@@ -292,6 +274,7 @@ def edit_article(request, article_id):
                 updated.status = 'DRAFT'
                 updated.rejection_note = ''
             updated.save()
+            form.save_m2m()
             # Truth Layers: keep a history of verification-status changes.
             if updated.verification_status != previous_verification:
                 from story_intelligence.services import record_verification_event

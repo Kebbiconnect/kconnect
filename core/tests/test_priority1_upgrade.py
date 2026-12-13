@@ -83,19 +83,26 @@ class OpportunityTrustTests(TestCase):
         self.assertNotIn('closed-two', slugs)
 
     def test_hub_status_filter(self):
+        # §59: status filter removed; an old ?status= link degrades
+        # gracefully to the unfiltered hub (category is the only
+        # filter).
         make_opp('pending-three', status='VERIFICATION_PENDING')
         make_opp('open-four', status='OPEN')
         response = self.client.get(reverse('core:opportunities'),
                                    {'status': 'VERIFICATION_PENDING'})
+        self.assertEqual(response.status_code, 200)
         slugs = [o.slug for o in response.context['regular_opps']]
-        self.assertEqual(slugs, ['pending-three'])
+        self.assertEqual(sorted(slugs), ['open-four', 'pending-three'])
 
     def test_hub_search_filter(self):
+        # §59: page search removed (site search at the top covers
+        # it); an old ?q= link degrades to the unfiltered hub.
         make_opp('open-five', status='OPEN', title='Zebra Scholarship Fund')
         make_opp('open-six', status='OPEN', title='Alpha Job Scheme')
         response = self.client.get(reverse('core:opportunities'), {'q': 'Zebra'})
+        self.assertEqual(response.status_code, 200)
         slugs = [o.slug for o in response.context['regular_opps']]
-        self.assertEqual(slugs, ['open-five'])
+        self.assertEqual(sorted(slugs), ['open-five', 'open-six'])
 
     def test_hub_has_no_category_pill_row(self):
         # Owner fix round 2: the category pill/chip row was removed from
@@ -264,6 +271,8 @@ class NewsroomUpgradeTests(TestCase):
         self.assertEqual(response.context['featured'].pk, newest.pk)
 
     def test_date_filter(self):
+        # §59: date filters removed (category only); an old
+        # ?date_from= link degrades to the unfiltered Newsroom.
         make_article(self.editor, 'recent-story', days_ago=1)
         make_article(self.editor, 'old-story', days_ago=40)
         today = timezone.localdate()
@@ -271,11 +280,12 @@ class NewsroomUpgradeTests(TestCase):
             'date_from': (today - timedelta(days=7)).isoformat(),
             'date_to': today.isoformat(),
         })
+        self.assertEqual(response.status_code, 200)
         slugs = [a.slug for a in response.context['rest']]
         if response.context['featured']:
             slugs.append(response.context['featured'].slug)
         self.assertIn('recent-story', slugs)
-        self.assertNotIn('old-story', slugs)
+        self.assertIn('old-story', slugs)
 
     def test_breaking_lists_recent_developing(self):
         make_article(self.editor, 'fresh-developing', verification='DEVELOPING', days_ago=0)
@@ -294,12 +304,15 @@ class NewsroomUpgradeTests(TestCase):
             category='COMMUNITY', location_details='Birnin Kebbi',
             what_happened='A community concern was raised.')
         StorySourceLink.objects.create(report=report, article=linked)
+        # §59: provenance filter removed (category only); an old
+        # ?source= link degrades to the unfiltered Newsroom.
         response = self.client.get(reverse('campaigns:newsroom'), {'source': 'community'})
+        self.assertEqual(response.status_code, 200)
         slugs = [a.slug for a in response.context['rest']]
         if response.context['featured']:
             slugs.append(response.context['featured'].slug)
         self.assertIn('community-story', slugs)
-        self.assertNotIn('plain-story', slugs)
+        self.assertIn('plain-story', slugs)
 
 
 class NavigationTests(TestCase):

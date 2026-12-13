@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static kpn_video %}
 
 {% block title %}Human Impact Files | KPN — Kebbi Progressive Youth Network{% endblock %}
 
@@ -50,6 +50,7 @@
                 <h2><a href="{% url 'campaigns:article_detail' featured.slug %}">{{ featured.title }}</a></h2>
                 {% if profile.who_is_affected %}<p>{{ profile.who_is_affected|truncatewords:36 }}</p>{% elif featured.subheadline %}<p>{{ featured.subheadline }}</p>{% endif %}
                 <p class="byline"><b>KPN Editorial Team</b>{% if featured.published_at %} · {{ featured.published_at|date:"F j, Y" }}{% endif %}{% if featured.lga %} · {{ featured.lga.name }} LGA{% endif %}</p>
+                {% video_card featured %}
                 <a class="kpn-btn kpn-btn-primary" href="{% url 'campaigns:article_detail' featured.slug %}">Explore the story <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
             </div>
         </article>
@@ -73,6 +74,7 @@
                         {% if story.lga %}<span><i class="fas fa-map-marker-alt" aria-hidden="true"></i>{{ story.lga.name }} LGA</span>{% endif %}
                         {% if story.update_count %}<span><i class="fas fa-clock-rotate-left" aria-hidden="true"></i>{{ story.update_count }} update{{ story.update_count|pluralize }} over time</span>{% endif %}
                     </div>
+                    {% video_card story %}
                 </div>
             </article>
             {% endwith %}

@@ -11,7 +11,33 @@ from leadership.capabilities import capabilities_for
 from leadership.roles import DASHBOARD_BY_ROLE
 from telegram_integration.permissions import check_dashboard_access
 
-class CampaignSerializer(serializers.ModelSerializer):
+
+class VideoFieldsMixin(serializers.Serializer):
+    """Embedded-video fields (§57) for future app use: the stored
+    canonical link plus provider/id/embed/thumbnail/orientation
+    derived server-side (core.video). The app loads the official
+    player only when the reader taps, exactly like the website;
+    video_url is validated + canonicalised on write, Instagram and
+    other sites are refused with the plain message."""
+    # CharField, not the model's URLField: scheme-less links a
+    # person pastes must reach validate_video_url, not die on a
+    # generic URL check first (§55).
+    video_url = serializers.CharField(required=False, allow_blank=True,
+                                      max_length=1000)
+    video_provider = serializers.CharField(read_only=True)
+    video_id = serializers.CharField(read_only=True)
+    video_embed_url = serializers.CharField(read_only=True)
+    video_thumbnail_url = serializers.CharField(read_only=True)
+    video_orientation = serializers.CharField(read_only=True)
+
+    def validate_video_url(self, value):
+        from core.video import clean_video_url
+        try:
+            return clean_video_url(value or '')
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages)
+
+class CampaignSerializer(VideoFieldsMixin, serializers.ModelSerializer):
     image = serializers.ImageField(source='featured_image', allow_null=True, read_only=True)
     lga_name = serializers.CharField(source='lga.name', allow_null=True, read_only=True)
     ward_name = serializers.CharField(source='ward.name', allow_null=True, read_only=True)
@@ -19,19 +45,31 @@ class CampaignSerializer(serializers.ModelSerializer):
     read_time = serializers.SerializerMethodField()
     category_label = serializers.CharField(source='get_category_display', read_only=True)
     verification_status_label = serializers.CharField(source='get_verification_status_display', read_only=True)
+    # §58: reader tags for the app (Sports category stories always
+    # carry the Sports tag). Read-only here; writing tags is a
+    # website CMS/desk/brain action.
+    tags = serializers.SerializerMethodField()
+
+    def get_tags(self, obj):
+        # Unsaved instance (preview/validation): no tags can exist yet.
+        if not obj.pk:
+            return []
+        return [{'name': t.name, 'slug': t.slug} for t in obj.tags.all()]
 
     class Meta:
         model = Campaign
-        fields = ['id','slug','title','subheadline','category','category_label','location','lga','lga_name',
+        fields = ['id','slug','title','subheadline','category','category_label','tags','location','lga','lga_name',
                   'ward','ward_name','verification_status','verification_status_label','reporter_credit',
                   'author_name','image','content','content_json','meta_description','views','read_time','published_at','status',
                   'story_id','source_name','source_url',
-                  'what_happened','where_and_when','why_it_matters','verification_note']
+                  'what_happened','where_and_when','why_it_matters','verification_note',
+                  'video_url','video_provider','video_id','video_embed_url',
+                  'video_thumbnail_url','video_orientation']
 
     def get_read_time(self, obj) -> int:
         return obj.get_read_time()
 
-class OpportunitySerializer(serializers.ModelSerializer):
+class OpportunitySerializer(VideoFieldsMixin, serializers.ModelSerializer):
     organization = serializers.CharField(source='provider')
     # Priority 1 web rule, mirrored: while a listing is
     # VERIFICATION_PENDING its application link is never handed out.
@@ -46,7 +84,9 @@ class OpportunitySerializer(serializers.ModelSerializer):
         fields = ['id','slug','title','category','category_label','organization','provider','description','requirements',
                   'benefits','deadline','opens_at','location_text','lga','lga_name','nigerians_eligible',
                   'verification_source','status','status_label','is_featured','external_apply_link',
-                  'application_link','created_at','updated_at']
+                  'application_link','created_at','updated_at',
+                  'video_url','video_provider','video_id','video_embed_url',
+                  'video_thumbnail_url','video_orientation']
 
     def _visible_application_link(self, obj) -> str:
         if obj.status == 'VERIFICATION_PENDING':
@@ -59,7 +99,7 @@ class OpportunitySerializer(serializers.ModelSerializer):
     def get_application_link(self, obj) -> str:
         return self._visible_application_link(obj)
 
-class CommunityInitiativeSerializer(serializers.ModelSerializer):
+class CommunityInitiativeSerializer(VideoFieldsMixin, serializers.ModelSerializer):
     category_label = serializers.CharField(source='get_category_display', read_only=True)
     status_label = serializers.CharField(source='get_status_display', read_only=True)
     # Public presentation label (Priority 2): PLANNING reads "Planned"
@@ -72,12 +112,14 @@ class CommunityInitiativeSerializer(serializers.ModelSerializer):
         fields = ['id','title','category','category_label','status','status_label','public_status_label',
                   'description','objective','start_date','end_date','responsible_team','results',
                   'location_text','lga','lga_name','ward','ward_name',
-                  'people_reached','image','created_at','updated_at']
+                  'people_reached','image','created_at','updated_at',
+                  'video_url','video_provider','video_id','video_embed_url',
+                  'video_thumbnail_url','video_orientation']
 
     def get_public_status_label(self, obj) -> str:
         return CommunityInitiative.PUBLIC_STATUS_LABELS.get(obj.status, obj.get_status_display())
 
-class AdvocacyCampaignSerializer(serializers.ModelSerializer):
+class AdvocacyCampaignSerializer(VideoFieldsMixin, serializers.ModelSerializer):
     # Round 2 (screen 45): mirror the web advocacy detail page
     # (core.views.advocacy_detail) — objective, proposed action, the
     # lifecycle status with its label, and the evidence articles,
@@ -91,7 +133,9 @@ class AdvocacyCampaignSerializer(serializers.ModelSerializer):
         fields = ['id','title','issue','background','kpn_position','actions_taken','government_response',
                   'outcome','is_active','image','created_at','updated_at',
                   'objective','proposed_action','affected_communities','responsible_team',
-                  'status','status_label','evidence_articles']
+                  'status','status_label','evidence_articles',
+                  'video_url','video_provider','video_id','video_embed_url',
+                  'video_thumbnail_url','video_orientation']
 
     def get_evidence_articles(self, obj) -> list:
         return [{
@@ -208,16 +252,12 @@ class ProfileSerializer(serializers.ModelSerializer):
         read_only_fields = ['username', 'zone', 'lga', 'ward']
 
 class ImpactMetricsSerializer(serializers.Serializer):
-    verified_members = serializers.IntegerField()
-    trusted_reporters = serializers.IntegerField()
-    community_reports = serializers.IntegerField()
+    # §59: public coverage only — no member/internal figures.
     opportunities = serializers.IntegerField()
-    impact_communities_reached = serializers.IntegerField()
-    active_lgas = serializers.IntegerField()
-    active_wards = serializers.IntegerField()
     zones_total = serializers.IntegerField()
     lgas_total = serializers.IntegerField()
     wards_total = serializers.IntegerField()
+    coverage = serializers.DictField()
 
 class RegisterSerializer(serializers.ModelSerializer):
     # App 2.0.5: gender arrives as 'M'/'F' from some clients and as the
@@ -433,11 +473,21 @@ class ReportCreateSerializer(serializers.Serializer):
         required=False)
     submitted_to = serializers.IntegerField(required=False, allow_null=True)
 
-class ArticleWriteSerializer(serializers.ModelSerializer):
+class ArticleWriteSerializer(VideoFieldsMixin, serializers.ModelSerializer):
+    # §58: tags read back as names+slugs; a SPORTS category write
+    # auto-applies the Sports tag server-side (Campaign.save).
+    tags = serializers.SerializerMethodField(read_only=True)
+
+    def get_tags(self, obj):
+        # Unsaved instance (preview/validation): no tags can exist yet.
+        if not obj.pk:
+            return []
+        return [{'name': t.name, 'slug': t.slug} for t in obj.tags.all()]
+
     class Meta:
         model = Campaign
-        fields = ['id','slug','status','rejection_note','title','subheadline','category','location','lga','ward','verification_status','reporter_credit','content','content_json','featured_image','meta_description','story_id','source_name','source_url','what_happened','where_and_when','why_it_matters','verification_note']
-        read_only_fields = ['id','slug','status','rejection_note','story_id']
+        fields = ['id','slug','status','rejection_note','title','subheadline','category','tags','location','lga','ward','verification_status','reporter_credit','content','content_json','featured_image','meta_description','story_id','source_name','source_url','what_happened','where_and_when','why_it_matters','verification_note','video_url','video_provider','video_id','video_embed_url','video_thumbnail_url','video_orientation']
+        read_only_fields = ['id','slug','status','rejection_note','story_id','tags']
     def validate(self,attrs):
         lga=attrs.get('lga',getattr(self.instance,'lga',None))
         ward=attrs.get('ward',getattr(self.instance,'ward',None))

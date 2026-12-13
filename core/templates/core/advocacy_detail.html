@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load kpn_video %}
 
 {% block title %}{{ campaign.title }} - Advocacy Campaigns · KPN{% endblock %}
 
@@ -66,6 +67,8 @@
                 {{ campaign.actions_taken|linebreaks }}
                 {% endif %}
             </div>
+
+            {% video_card campaign %}
 
             {% if activities %}
             <h2 class="text-xl font-bold text-gray-900 dark:text-white mt-10 mb-4">Progress and activities</h2>

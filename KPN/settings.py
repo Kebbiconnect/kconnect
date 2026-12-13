@@ -653,3 +653,8 @@ KPN_EDITORIAL_BRAIN_TOKEN = config('KPN_EDITORIAL_BRAIN_TOKEN', default='')
 # the editorial human handoff and newsroom review flow keep their gates
 # unless this flag also covers the handoff (see editorial/services.py).
 KPN_EDITORIAL_AUTO_PUBLISH = config('KPN_EDITORIAL_AUTO_PUBLISH', default=False, cast=bool)
+# §58: Kebbi Football cross-link from the homepage sports strip /
+# Newsroom sports view. Empty until the platform has a verified
+# public address — the link simply does not render, never a guessed
+# URL. Set KEBBI_FOOTBALL_URL in the environment when it goes live.
+KEBBI_FOOTBALL_URL = config('KEBBI_FOOTBALL_URL', default='')

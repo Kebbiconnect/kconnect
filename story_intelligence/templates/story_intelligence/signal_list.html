@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static kpn_video %}
 
 {% block title %}Future Signal | KPN — Kebbi Progressive Youth Network{% endblock %}
 
@@ -77,6 +77,7 @@
                     {% if story.lga %}<span><i class="fas fa-map-marker-alt" aria-hidden="true"></i>{{ story.lga.name }} LGA</span>{% endif %}
                     {% if story.published_at %}<span><i class="far fa-calendar-alt" aria-hidden="true"></i>{{ story.published_at|date:"M j, Y" }}</span>{% endif %}
                 </div>
+                {% video_card story %}
                 <p style="margin:14px 0 0"><a href="{% url 'campaigns:article_detail' story.slug %}" class="kpn-home-link">Read analysis <i class="fas fa-arrow-right" aria-hidden="true"></i></a></p>
             </article>
             {% endwith %}

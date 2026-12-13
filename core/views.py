@@ -18,6 +18,11 @@ def home(request):
     from .models import AdvocacyCampaign
     featured_campaigns = AdvocacyCampaign.objects.filter(is_active=True).order_by('-created_at')[:3]
     latest_news = Campaign.objects.filter(status='PUBLISHED').order_by('-published_at')[:6]
+    # §58 homepage sports strip: latest Sports category/tag stories
+    # from the Newsroom (no /sports/ page). Hides when empty.
+    sports_news = Campaign.objects.filter(status='PUBLISHED').filter(
+        Q(category='SPORTS') | Q(tags__slug='sports')
+    ).distinct().prefetch_related('tags').order_by('-published_at')[:4]
     latest_opportunities = Opportunity.objects.filter(
         status__in=['OPEN', 'CLOSING_SOON']
     ).filter(Q(deadline__isnull=True) | Q(deadline__gte=timezone.localdate())).order_by(
@@ -39,6 +44,8 @@ def home(request):
     context = {
         'featured_campaigns': featured_campaigns,
         'latest_news': latest_news,
+        'sports_news': sports_news,
+        'kebbi_football_url': settings.KEBBI_FOOTBALL_URL,
         'latest_opportunities': latest_opportunities,
         'homepage_slides': homepage_slides,
     }
@@ -331,22 +338,19 @@ def view_profile(request, user_id):
     return render(request, 'core/view_profile.html', context)
 
 def impact(request):
-    """Impact & Metrics (brief §H; Page-by-Page Upgrade Priority 5).
-
-    Every figure is computed from the records it counts:
-    ``core.metrics`` builds the six measurement groups with each
-    metric's definition, reporting period, last-updated date and
-    source, and ``core.coverage`` builds the public Kebbi coverage
-    map. Decision D-02 removed the old max(50, …) floor from
-    communities_reached — it is the true recorded sum. Decision D-14:
-    no financial figures are published.
-    """
+    """Impact & Metrics — §59 (owner, 13 Dec 2026): the public page
+    is the geographic coverage map plus the Kebbi State LGA listing
+    only. Every measurement card group is removed, and no internal
+    data is public: member counts, ward member-presence, trusted
+    reporters, report counts and organisational performance figures
+    are internal (ICT Admin / President) and are neither computed
+    nor passed to this template. Each LGA shows only what is
+    already public there — published stories, community
+    initiatives, approved promises/projects tracked and open
+    opportunities (core.coverage public variant)."""
     from .coverage import coverage_rows, coverage_totals
-    from .metrics import headline_figures, metric_groups
-    from .models import CommunityReport, ImpactStory
 
-    figures = headline_figures()
-    rows = coverage_rows()
+    rows = coverage_rows(public=True)
     totals = coverage_totals(rows)
 
     selected = None
@@ -366,21 +370,6 @@ def impact(request):
     from intelligence.map_data import VIEWBOX as map_viewbox
 
     context = {
-        # Legacy headline keys (kept for any existing consumer).
-        'verified_members': figures['verified_members'],
-        'lgas_active': figures['lgas_active'],
-        'wards_active': figures['wards_active'],
-        'communities_reached': figures['communities_reached'],
-        'trusted_reporters': User.objects.filter(
-            is_trusted_reporter=True).count(),
-        'reports_submitted': CommunityReport.objects.count(),
-        'reports_verified': CommunityReport.objects.filter(
-            status='APPROVED').count(),
-        'opportunities_shared': Opportunity.objects.count(),
-        'impact_stories': ImpactStory.objects.filter(
-            is_published=True).order_by('-date_achieved'),
-        # Priority 5: metric registry + public coverage map.
-        'metric_groups': metric_groups(),
         'coverage_rows': rows,
         'coverage_totals': totals,
         'coverage_selected': selected,
@@ -395,36 +384,24 @@ def impact(request):
 def opportunities(request):
     """Opportunities Hub (brief §B). Public listings are OPEN,
     CLOSING_SOON and VERIFICATION_PENDING (public-with-badge, D-06);
-    CLOSED listings live in the expired archive. Server-side search,
-    category, status and location filters."""
+    CLOSED listings live in the expired archive. §59 (owner,
+    13 Dec 2026): the only filter is category — the page search bar
+    and the status/location filters are removed (the site search at
+    the top covers searching). Old filter URL parameters (q, status,
+    lga) are ignored, so an old link still loads the hub instead of
+    erroring or silently filtering by a removed control."""
     category = request.GET.get('category', '')
-    status_filter = request.GET.get('status', '')
-    lga_id = request.GET.get('lga', '')
-    search = request.GET.get('q', '').strip()
+    if category not in dict(Opportunity.CATEGORY_CHOICES):
+        category = ''
 
     base = Opportunity.objects.filter(
         status__in=['OPEN', 'CLOSING_SOON', 'VERIFICATION_PENDING']
     )
 
-    filtered = base
-    if category:
-        filtered = filtered.filter(category=category)
-    if status_filter in ('OPEN', 'CLOSING_SOON', 'VERIFICATION_PENDING'):
-        filtered = filtered.filter(status=status_filter)
-    if lga_id and _valid_id(lga_id) is not None:
-        filtered = filtered.filter(lga_id=lga_id)
-    elif lga_id:
-        lga_id = ''
-    if search:
-        filtered = filtered.filter(
-            Q(title__icontains=search) | Q(provider__icontains=search) |
-            Q(description__icontains=search)
-        )
-
-    has_filters = bool(category or status_filter or lga_id or search)
+    has_filters = bool(category)
     if has_filters:
         featured_opps = []
-        regular_qs = filtered.order_by('-created_at')
+        regular_qs = base.filter(category=category).order_by('-created_at')
     else:
         featured_opps = list(base.filter(is_featured=True).order_by('-created_at')[:3])
         regular_qs = base.exclude(
@@ -435,12 +412,10 @@ def opportunities(request):
     # without bound as listings accumulated (58 live listings measured
     # ~23,400px tall on a phone — the footer navigation sat ~28
     # screens down and the page felt endless). Page links preserve the
-    # active filters, following the Story Archive pattern.
+    # category filter, following the Story Archive pattern.
     page_obj = Paginator(regular_qs, 12).get_page(request.GET.get('page'))
     regular_opps = page_obj
-    query_params = request.GET.copy()
-    query_params.pop('page', None)
-    opp_base_qs = query_params.urlencode()
+    opp_base_qs = f'category={category}' if category else ''
 
     context = {
         'featured_opps': featured_opps,
@@ -448,18 +423,12 @@ def opportunities(request):
         'page_obj': page_obj,
         'opp_base_qs': opp_base_qs,
         'categories': Opportunity.CATEGORY_CHOICES,
-        'status_choices': [c for c in Opportunity.STATUS_CHOICES if c[0] != 'CLOSED'],
-        'lgas': LGA.objects.all().order_by('name'),
         'active_category': category,
-        'active_status': status_filter,
-        'active_lga': lga_id,
-        'search_query': search,
         'has_filters': has_filters,
         'pending_count': base.filter(status='VERIFICATION_PENDING').count(),
         'open_count': base.filter(status__in=['OPEN', 'CLOSING_SOON']).count(),
     }
     return render(request, 'core/opportunities.html', context)
-
 
 def opportunity_detail(request, slug):
     """Public detail page for one opportunity (brief §B). A listing
@@ -894,45 +863,29 @@ from .forms import CommunityReportForm
 
 def community(request):
     """Community Hub. Initiatives are shown with their real lifecycle
-    state — a planned initiative is never presented as active — and
-    can be filtered by status, type and LGA."""
-    status_filter = request.GET.get('status', '')
+    state — a planned initiative is never presented as active.
+    §59 (owner, 13 Dec 2026): the only filter is Types (the
+    initiative category) — the page search bar and the stage/LGA
+    filters are removed (the site search at the top covers
+    searching). Old filter URL parameters (q, status, lga) are
+    ignored, so an old link still loads the hub instead of erroring
+    or silently filtering by a removed control."""
     category = request.GET.get('category', '')
-    lga_id = request.GET.get('lga', '')
-    search = request.GET.get('q', '').strip()
+    if category not in dict(CommunityInitiative.CATEGORY_CHOICES):
+        category = ''
 
     base = CommunityInitiative.objects.select_related('lga', 'ward')
-    filtered = base
-    if status_filter in dict(CommunityInitiative.STATUS_CHOICES):
-        filtered = filtered.filter(status=status_filter)
-    if category in dict(CommunityInitiative.CATEGORY_CHOICES):
-        filtered = filtered.filter(category=category)
-    if lga_id and _valid_id(lga_id) is not None:
-        filtered = filtered.filter(lga_id=lga_id)
-    elif lga_id:
-        lga_id = ''
-    if search:
-        filtered = filtered.filter(
-            Q(title__icontains=search) | Q(description__icontains=search) |
-            Q(location_text__icontains=search))
+    filtered = base.filter(category=category) if category else base
 
-    has_filters = bool(status_filter or category or lga_id or search)
+    has_filters = bool(category)
     today = timezone.localdate()
     all_initiatives = list(base)
     context = {
         'initiatives': filtered,
         'has_filters': has_filters,
         'categories': CommunityInitiative.CATEGORY_CHOICES,
-        'status_choices': [
-            (value, CommunityInitiative.PUBLIC_STATUS_LABELS.get(value, label))
-            for value, label in CommunityInitiative.STATUS_CHOICES
-        ],
         'status_labels': CommunityInitiative.PUBLIC_STATUS_LABELS,
-        'lgas': LGA.objects.all().order_by('name'),
-        'active_status': status_filter,
         'active_category': category,
-        'active_lga': lga_id,
-        'search_query': search,
         'active_count': sum(1 for i in all_initiatives if i.status == 'ACTIVE'),
         'completed_count': sum(1 for i in all_initiatives if i.status == 'COMPLETED'),
         # Grouped lifecycle sections for the unfiltered hub. A planned
@@ -955,7 +908,6 @@ def community(request):
         'voice_count': _voice_count(),
     }
     return render(request, 'core/community.html', context)
-
 
 def community_initiative_detail(request, pk):
     initiative = get_object_or_404(

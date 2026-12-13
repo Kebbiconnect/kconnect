@@ -129,6 +129,12 @@
                         {{ form.source_url }}
                         <div class="text-red-500 text-sm mt-1">{{ form.source_url.errors }}</div>
                     </div>
+                    <div>
+                        <label for="{{ form.video_url.id_for_label }}" class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">{{ form.video_url.label }}</label>
+                        {{ form.video_url }}
+                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">{{ form.video_url.help_text }} The video plays inside the article when a reader taps it.</p>
+                        <div class="text-red-500 text-sm mt-1">{{ form.video_url.errors }}</div>
+                    </div>
                 </div>
             </div>
 
@@ -142,6 +148,12 @@
                     <div>
                         <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Category</label>
                         {{ form.category }}
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Tags</label>
+                        {{ form.tags }}
+                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">A Sports story always carries the Sports tag.</p>
                     </div>
                     
                     <div>

@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
 {% load campaign_extras static %}
 
-{% block title %}KPN Newsroom - Kebbi Progressive Youth Network{% endblock %}
-{% block meta_description %}The KPN Newsroom publishes reliable, timely and clearly classified information about developments affecting Kebbi State and its people.{% endblock %}
+{% block title %}{% if is_sports_view %}Sports in the KPN Newsroom{% elif active_tag %}{{ active_tag.name }} stories in the KPN Newsroom{% else %}KPN Newsroom{% endif %} - Kebbi Progressive Youth Network{% endblock %}
+{% block meta_description %}{% if is_sports_view %}Sports stories in the KPN Newsroom: Dambe, Kebbi football, Kebbi United in the NPFL and the biggest football stories, verified before publishing.{% else %}The KPN Newsroom publishes reliable, timely and clearly classified information about developments affecting Kebbi State and its people.{% endif %}{% endblock %}
 
 {% block content %}
 <div class="bg-gray-50 dark:bg-gray-900 min-h-screen">
@@ -13,79 +13,56 @@
             <p class="kpn-eyebrow">The latest from Kebbi</p>
             <h1>KPN Newsroom</h1>
             <p>Reliable, timely and clearly classified information about developments affecting Kebbi State and its people.</p>
+            {% comment %} §58: sports lives in the Newsroom — a filter
+               chip, not a page. No /sports/ route exists. {% endcomment %}
+            <nav class="kpn-news-chips" aria-label="Newsroom sections">
+                <a class="kpn-news-chip{% if not active_category and not active_tag %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}">All stories</a>
+                <a class="kpn-news-chip{% if is_sports_view %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=SPORTS">Sports</a>
+                <a class="kpn-news-chip{% if active_category == 'POLITICS' %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=POLITICS">Politics</a>
+                <a class="kpn-news-chip{% if active_category == 'GOVERNANCE' %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=GOVERNANCE">Government</a>
+                <a class="kpn-news-chip{% if active_category == 'COMMUNITY' %} is-active{% endif %}" href="{% url 'campaigns:newsroom' %}?category=COMMUNITY">Community</a>
+            </nav>
         </div>
     </section>
 
-    <!-- Filters & Search -->
+    <!-- Category filter only (§59, owner 13 Dec 2026): no page
+         search bar (the site search at the top covers searching)
+         and no other filters. The section chips above and this
+         selector are the same category filter. -->
     <section class="py-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <form method="GET" action="{% url 'campaigns:newsroom' %}" class="kpn-filter-form flex flex-wrap gap-3 items-center justify-between">
-
-                <div class="flex flex-wrap gap-3 flex-grow">
-                    <!-- Search -->
-                    <div class="relative min-w-[240px] flex-grow md:flex-grow-0">
-                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none">
-                            <i class="fas fa-search text-xs"></i>
-                        </span>
-                        <input type="text" aria-label="Search articles" name="q" value="{{ search_query }}" placeholder="Search articles, locations…"
-                               class="kpn-input kpn-search">
-                    </div>
-
-                    <!-- Category Filter -->
-                    <select aria-label="Filter by category" name="category" class="kpn-input kpn-select w-auto min-w-[150px]">
-                        <option value="">All Categories</option>
-                        {% for value, label in categories %}
-                            <option value="{{ value }}" {% if active_category == value %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-
-                    <!-- LGA Filter -->
-                    <select aria-label="Filter by LGA" name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
-                        <option value="">All LGAs</option>
-                        {% for l in lgas %}
-                            <option value="{{ l.id }}" {% if active_lga == l.id|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>
-                        {% endfor %}
-                    </select>
-
-                    <!-- Verification Filter -->
-                    <select aria-label="Filter by verification status" name="status" class="kpn-input kpn-select w-auto min-w-[150px]">
-                        <option value="">Any verification</option>
-                        {% for value, label in verification_choices %}
-                            <option value="{{ value }}" {% if active_verification == value %}selected{% endif %}>{{ label }}</option>
-                        {% endfor %}
-                    </select>
-
-                    <!-- Provenance Filter -->
-                    <select aria-label="Filter by source" name="source" class="kpn-input kpn-select w-auto min-w-[170px]">
-                        <option value="">All sources</option>
-                        <option value="community" {% if active_provenance == 'community' %}selected{% endif %}>KPN community reports</option>
-                    </select>
-
-                    <!-- Date Filters -->
-                    <label class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">From
-                        <input type="date" aria-label="Published from date" name="date_from" value="{{ active_date_from }}" class="kpn-input w-auto">
-                    </label>
-                    <label class="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">To
-                        <input type="date" aria-label="Published to date" name="date_to" value="{{ active_date_to }}" class="kpn-input w-auto">
-                    </label>
-                </div>
-
-                <div class="flex gap-2">
-                    <button type="submit" class="kpn-btn kpn-btn-primary">
-                        <i class="fas fa-filter"></i> Filter
-                    </button>
-                    {% if search_query or active_category or active_lga or active_verification or active_date_from or active_date_to or active_provenance %}
-                        <a href="{% url 'campaigns:newsroom' %}" class="kpn-btn kpn-btn-secondary">
-                            <i class="fas fa-times"></i> Clear
-                        </a>
-                    {% endif %}
-                </div>
+            <form method="GET" action="{% url 'campaigns:newsroom' %}" class="kpn-filter-form flex flex-wrap gap-3 items-center">
+                {% if active_tag %}<input type="hidden" name="tag" value="{{ active_tag.slug }}">{% endif %}
+                <select aria-label="Filter by category" name="category" class="kpn-input kpn-select w-auto min-w-[180px]">
+                    <option value="">All Categories</option>
+                    {% for value, label in categories %}
+                        <option value="{{ value }}" {% if active_category == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="kpn-btn kpn-btn-primary">
+                    <i class="fas fa-filter"></i> Filter
+                </button>
+                {% if active_category or active_tag %}
+                    <a href="{% url 'campaigns:newsroom' %}" class="kpn-btn kpn-btn-secondary">
+                        <i class="fas fa-times"></i> Clear
+                    </a>
+                {% endif %}
             </form>
         </div>
     </section>
 
     <section class="py-10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+            {% if is_sports_view %}
+            <div class="kpn-sports-intro">
+                <h2>Sports</h2>
+                <p>Dambe, Kebbi football, Kebbi United and the biggest football stories — checked before publishing, in the Newsroom like every KPN story.</p>
+                {% if kebbi_football_url %}<p><a class="kpn-home-link" href="{{ kebbi_football_url }}" target="_blank" rel="noopener noreferrer">Local leagues and clubs on Kebbi Football</a></p>{% endif %}
+            </div>
+            {% elif active_tag %}
+            <div class="kpn-sports-intro"><h2>{{ active_tag.name }}</h2></div>
+            {% endif %}
 
             {% if breaking %}
             <div class="kpn-breaking">
@@ -103,9 +80,9 @@
                         <i class="fas fa-search text-2xl text-gray-400"></i>
                     </div>
                     <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">No articles found</h3>
-                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-5">Try adjusting your filters or search query.</p>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-5">Try a different category.</p>
                     <a href="{% url 'campaigns:newsroom' %}" class="kpn-btn kpn-btn-primary">
-                        <i class="fas fa-refresh"></i> Clear all filters
+                        <i class="fas fa-refresh"></i> Show all stories
                     </a>
                 </div>
             {% else %}
@@ -147,6 +124,7 @@
                                 {% if featured.source_name %}
                                     <span><i class="fas fa-link mr-1"></i> Source: {{ featured.source_name }}</span>
                                 {% endif %}
+                                {% for tag in featured.tags.all %}<a class="kpn-story-tag" href="{% url 'campaigns:newsroom' %}?tag={{ tag.slug }}">{{ tag.name }}</a>{% endfor %}
                             </div>
                         </div>
                     </div>
@@ -197,6 +175,7 @@
                             {% if article.source_name %}
                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-2"><i class="fas fa-link mr-1"></i> Source: {{ article.source_name }}</p>
                             {% endif %}
+                            {% if article.tags.all %}<p class="kpn-story-tags">{% for tag in article.tags.all %}<a class="kpn-story-tag" href="{% url 'campaigns:newsroom' %}?tag={{ tag.slug }}">{{ tag.name }}</a>{% endfor %}</p>{% endif %}
                         </div>
                     </article>
                     {% endfor %}

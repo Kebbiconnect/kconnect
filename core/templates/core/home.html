@@ -42,6 +42,26 @@
         {% endif %}
     </section>
 
+    {% if sports_news %}
+    <section class="kpn-sample-section kpn-sports-strip" aria-labelledby="home-sports">
+        <div class="kpn-home-section-heading"><h2 id="home-sports" class="kpn-headline-600">Sports</h2><a href="{% url 'campaigns:newsroom' %}?category=SPORTS" class="kpn-home-link">More sports in the Newsroom</a></div>
+        <div class="kpn-sports-grid">
+            {% for story in sports_news %}
+            <article class="kpn-sports-card">
+                {% if story.featured_image %}<a class="kpn-sports-card-media" href="{% url 'campaigns:article_detail' story.slug %}"><img loading="lazy" src="{{ story.featured_image.url }}" alt="{{ story.title }}"></a>{% endif %}
+                <div class="kpn-sports-card-body">
+                    <p class="kpn-story-tags"><a class="kpn-story-tag" href="{% url 'campaigns:newsroom' %}?tag=sports">Sports</a>{% if story.video_url %}<span class="kpn-story-tag kpn-story-tag-video">Video</span>{% endif %}</p>
+                    <h3 class="kpn-headline-600"><a href="{% url 'campaigns:article_detail' story.slug %}">{{ story.title }}</a></h3>
+                    {% if story.subheadline %}<p class="kpn-sample-next">{{ story.subheadline|truncatewords:18 }}</p>{% endif %}
+                    <p class="kpn-sample-next">{% if story.published_at %}{{ story.published_at|date:"j M Y" }}{% endif %} · <a class="kpn-home-link" href="{% url 'campaigns:article_detail' story.slug %}">Read</a></p>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% if kebbi_football_url %}<p class="kpn-sample-next" style="margin-top:16px">Local leagues and clubs: <a class="kpn-home-link" href="{{ kebbi_football_url }}" target="_blank" rel="noopener noreferrer">Kebbi Football</a></p>{% endif %}
+    </section>
+    {% endif %}
+
     {% if homepage_slides %}
     <section class="kpn-sample-section" aria-labelledby="home-showcase">
         <div class="kpn-home-section-heading"><h2 id="home-showcase" class="kpn-headline-600">KPN in pictures</h2><a href="{% url 'core:gallery' %}" class="kpn-home-link">Visit the gallery</a></div>

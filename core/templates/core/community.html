@@ -22,33 +22,25 @@
     </div>
 </div>
 
+{% comment %} Types filter only (§59, owner 13 Dec 2026): no page search bar
+   (the site search at the top covers searching) and no other
+   filters. {% endcomment %}
 <section class="py-6 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800">
     <div class="kpn-home-container">
         <form method="GET" action="{% url 'core:community' %}" class="kpn-filter-form flex flex-wrap gap-3 items-center">
-            <div class="relative min-w-[220px] flex-grow md:flex-grow-0">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><i class="fas fa-search text-xs"></i></span>
-                <input type="text" aria-label="Search initiatives" name="q" value="{{ search_query }}" placeholder="Search initiatives…" class="kpn-input kpn-search">
-            </div>
-            <select aria-label="Filter by stage" name="status" class="kpn-input kpn-select w-auto min-w-[160px]">
-                <option value="">All stages</option>
-                {% for value, label in status_choices %}
-                <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-            <select aria-label="Filter by type" name="category" class="kpn-input kpn-select w-auto min-w-[160px]">
+            <select aria-label="Filter by type" name="category" class="kpn-input kpn-select w-auto min-w-[180px]">
                 <option value="">All types</option>
                 {% for value, label in categories %}
                 <option value="{{ value }}" {% if active_category == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
             </select>
-            <select aria-label="Filter by LGA" name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
-                <option value="">All LGAs</option>
-                {% for l in lgas %}
-                <option value="{{ l.id }}" {% if active_lga == l.id|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>
-                {% endfor %}
-            </select>
             <button type="submit" class="kpn-btn kpn-btn-primary"><i class="fas fa-filter"></i> Filter</button>
             {% if has_filters %}<a href="{% url 'core:community' %}" class="kpn-btn kpn-btn-secondary"><i class="fas fa-times"></i> Clear</a>{% endif %}
+        </form>
+    </div>
+</section>
+
+{% if has_filters %}<a href="{% url 'core:community' %}" class="kpn-btn kpn-btn-secondary"><i class="fas fa-times"></i> Clear</a>{% endif %}
         </form>
     </div>
 </section>
@@ -63,9 +55,9 @@
         </div>
         {% else %}
         <div class="kpn-home-empty">
-            <p class="kpn-empty-title">No initiatives match those filters</p>
-            <p class="kpn-empty-desc">Try a different stage, type or LGA — or clear the filters to see everything KPN is doing in communities.</p>
-            <a href="{% url 'core:community' %}" class="kpn-btn kpn-btn-primary">Clear filters</a>
+            <p class="kpn-empty-title">No initiatives of this type yet</p>
+            <p class="kpn-empty-desc">Try a different type — or clear the filter to see everything KPN is doing in communities.</p>
+            <a href="{% url 'core:community' %}" class="kpn-btn kpn-btn-primary">Clear filter</a>
         </div>
         {% endif %}
     </div>

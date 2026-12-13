@@ -18,7 +18,10 @@ class ContentSecurityPolicyReportOnlyMiddleware:
 
     POLICY = (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' https://telegram.org; "
+        # §56: Google Analytics 4 tag host allowed so a future
+        # enforcing policy does not break measurement.
+        "script-src 'self' 'unsafe-inline' https://telegram.org "
+        "https://www.googletagmanager.com; "
         "style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: https:; "
         "font-src 'self' data:; "

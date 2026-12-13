@@ -1,5 +1,5 @@
 from django import forms
-from .models import Campaign
+from .models import Campaign, Tag
 from django.utils.text import slugify
 from leadership.models import LGA, Ward
 
@@ -159,6 +159,20 @@ class ArticleForm(forms.ModelForm):
                      'bg-white dark:bg-gray-700 text-gray-900 dark:text-white '
                      'px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-kpn-green',
         }))
+    # Video link (§57, owner 13 Dec 2026): YouTube/TikTok/Facebook
+    # only; Instagram and other sites are refused with a clear
+    # message. The stored value is canonicalised by clean_video_url.
+    video_url = forms.CharField(
+        max_length=1000, required=False, label='Video link',
+        help_text='YouTube, TikTok or Facebook video link. '
+                  'Instagram links do not work here.',
+        widget=forms.URLInput(attrs={
+            'placeholder': 'https://www.youtube.com/watch?v=...',
+            'class': 'block w-full rounded-md border border-gray-300 dark:border-gray-600 '
+                     'bg-white dark:bg-gray-700 text-gray-900 dark:text-white '
+                     'px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-kpn-green',
+        }))
+
     source_url = forms.URLField(
         max_length=500, required=False, label='Source link',
         assume_scheme='https',
@@ -176,11 +190,17 @@ class ArticleForm(forms.ModelForm):
             'reporter_credit', 'lga', 'ward', 'location',
             'featured_image', 'meta_description', 'content_json',
             'what_happened', 'where_and_when', 'why_it_matters',
-            'verification_note', 'source_name', 'source_url',
+            'verification_note', 'source_name', 'source_url', 'video_url',
+            'tags',
         ]
+        widgets = {'tags': forms.CheckboxSelectMultiple}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # §58: Sports must always be selectable in the tag list.
+        Tag.objects.get_or_create(slug='sports', defaults={'name': 'Sports'})
+        self.fields['tags'].queryset = Tag.objects.all()
+        self.fields['tags'].required = False
         # Populate ward queryset when editing an existing article
         if self.instance and self.instance.pk and self.instance.lga_id:
             self.fields['ward'].queryset = Ward.objects.filter(
@@ -195,6 +215,10 @@ class ArticleForm(forms.ModelForm):
                 ).order_by('name')
             except (ValueError, TypeError):
                 pass
+
+    def clean_video_url(self):
+        from core.video import clean_video_url
+        return clean_video_url(self.cleaned_data.get('video_url', ''))
 
     def clean_content_json(self):
         import json
@@ -221,7 +245,17 @@ class ArticleForm(forms.ModelForm):
 
         if commit:
             article.save()
+            self.save_m2m()
         return article
+
+    def save_m2m(self):
+        super().save_m2m()
+        # §58: unchecking Sports on a SPORTS story cannot remove the
+        # tag — category and tag stay together (Campaign.save rule).
+        if self.instance.category == 'SPORTS' and self.instance.pk:
+            tag, _ = Tag.objects.get_or_create(
+                slug='sports', defaults={'name': 'Sports'})
+            self.instance.tags.add(tag)
 
 
 # Keep old form as alias so nothing that imports CampaignForm breaks

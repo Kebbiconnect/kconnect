@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from .video import VideoEmbedMixin
+
 class FAQ(models.Model):
     question = models.CharField(max_length=500)
     answer = models.TextField()
@@ -93,7 +95,8 @@ class Report(models.Model):
         )
 
 
-class Opportunity(models.Model):
+# §57: video_url + derived provider/id/embed (core.video).
+class Opportunity(VideoEmbedMixin, models.Model):
     CATEGORY_CHOICES = [
         ('SCHOLARSHIP', 'Scholarships & Education'),
         ('GRANT', 'Grants & Funding'),
@@ -225,7 +228,8 @@ class OpportunityReport(models.Model):
         return f'Report on {self.opportunity.title} ({self.get_status_display()})'
 
 
-class CommunityInitiative(models.Model):
+# §57: video_url + derived provider/id/embed (core.video).
+class CommunityInitiative(VideoEmbedMixin, models.Model):
     CATEGORY_CHOICES = [
         ('WELFARE', 'Welfare & Relief'),
         ('VOLUNTEER', 'Volunteer Work'),
@@ -309,7 +313,8 @@ class CommunityInitiative(models.Model):
         }.get(self.status, 'bg-gray-100 text-gray-800')
 
 
-class AdvocacyCampaign(models.Model):
+# §57: video_url + derived provider/id/embed (core.video).
+class AdvocacyCampaign(VideoEmbedMixin, models.Model):
     # Page-by-Page Upgrade Priority 2 (brief §E): a campaign lifecycle
     # recorded alongside the long-standing is_active flag, which keeps
     # its existing meaning (shown on the public campaigns page).
@@ -624,7 +629,8 @@ class IctAdminChange(models.Model):
                 f'by {self.changed_by}')
 
 
-class CommunityVoicePost(models.Model):
+# §57: video_url + derived provider/id/embed (core.video).
+class CommunityVoicePost(VideoEmbedMixin, models.Model):
     """An editorial Community Voice post (Master Agent programme, 29 Nov 2026).
 
     Written by KPN editors from a resident's public post on Facebook,

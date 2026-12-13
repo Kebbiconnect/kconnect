@@ -415,6 +415,7 @@ def publish_brain_item(item, overrides=None):
             reporter_credit='KPN_EDITORIAL',
             source_url=source_url,
             source_name=source_name,
+            video_url=draft.get('video_url', ''),
             meta_description=_excerpt(draft['body']),
             # Article end sections (§47): stored as fields, rendered
             # in their own boxes below the article — never body text.
@@ -422,6 +423,7 @@ def publish_brain_item(item, overrides=None):
             where_and_when=draft.get('where_and_when', ''),
             why_it_matters=draft.get('why_it_matters', ''),
             verification_note=draft.get('verification_note', ''))
+        article.apply_tag_names(draft.get('tags') or [])
         # KPN Media Phase 1: every published article carries a permanent
         # Story ID. Allocation runs inside this publish transaction; if
         # it fails, the whole publish rolls back and the item stays in
@@ -474,6 +476,7 @@ def publish_brain_item(item, overrides=None):
             reporter_credit='KPN_EDITORIAL',
             source_url=source_url,
             source_name=source_name,
+            video_url=draft.get('video_url', ''),
             meta_description=_excerpt(draft['body']))
         from story_intelligence.services import (
             ConsentRequiredError, allocate_story_id,
@@ -487,6 +490,7 @@ def publish_brain_item(item, overrides=None):
             article.save(update_fields=['story_id'])
         except Exception:
             raise BrainError('story_id_allocation_failed')
+        article.apply_tag_names(draft.get('tags') or [])
         # Future Signal framing: the story profile carries the analysis
         # fields, kept separate from the article body so the public
         # page never blends observation, evidence and judgment.
@@ -551,6 +555,7 @@ def publish_brain_item(item, overrides=None):
                            or _original(item).get('source_url', '') or ''),
             post_date=post_date,
             category=draft.get('category', 'COMMUNITY'),
+            video_url=draft.get('video_url', ''),
             lga=resolve_lga(draft.get('lga', '')),
             status='PUBLISHED',
             published_at=timezone.now(),
@@ -600,7 +605,9 @@ def publish_brain_item(item, overrides=None):
             reporter_credit='KPN_EDITORIAL',
             source_url=source_url,
             source_name=source_name,
+            video_url=draft.get('video_url', ''),
             meta_description=_excerpt(draft['body']))
+        article.apply_tag_names(draft.get('tags') or [])
         from story_intelligence.models import ConsentRecord, StoryProfile
         profile, _created = StoryProfile.objects.get_or_create(article=article)
         profile.kind = 'IMPACT'
@@ -666,7 +673,8 @@ def publish_brain_item(item, overrides=None):
             description=draft['body'] + ('\n\nSource: ' + source_url if source_url else ''),
             requirements=draft.get('requirements', ''),
             benefits=draft.get('benefits', ''),
-            application_link=link, deadline=deadline, status='OPEN')
+            application_link=link, deadline=deadline, status='OPEN',
+            video_url=draft.get('video_url', ''))
         item.opportunity = opportunity
         result = {'published': True, 'kind': 'OPPORTUNITY', 'slug': opportunity.slug,
                   'url_path': '/opportunities/',

@@ -1,0 +1,38 @@
+{% if video %}
+<section class="kpn-video-card kpn-video-{{ video.orientation }}" data-kpn-video
+         data-provider="{{ video.provider }}" data-video-id="{{ video.video_id }}"
+         data-canonical-url="{{ video.canonical_url }}"
+         aria-label="Video: {{ video_title }}">
+    <div class="kpn-video-stage">
+        <button type="button" class="kpn-video-facade" data-kpn-video-play
+                aria-label="Load the {{ video.label }} player: {{ video_title }}">
+            {% if video_poster %}
+            <img class="kpn-video-poster" src="{{ video_poster }}" alt="" loading="lazy">
+            {% else %}
+            <span class="kpn-video-art" aria-hidden="true"></span>
+            {% endif %}
+            <span class="kpn-video-shade" aria-hidden="true"></span>
+            <span class="kpn-video-badge">{{ video.label }}</span>
+            <span class="kpn-video-play" aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M8 5.5v13l11-6.5z"/></svg>
+            </span>
+            <span class="kpn-video-caption">
+                <span class="kpn-video-title">{{ video_title }}</span>
+                <span class="kpn-video-note">Tap to load the {{ video.label }} player{% if video_source_label %} · {{ video_source_label }}{% endif %}</span>
+            </span>
+        </button>
+        <div class="kpn-video-player" data-kpn-video-player hidden></div>
+        <p class="kpn-video-fallback" data-kpn-video-fallback hidden>
+            The player could not load here.
+            <a href="{{ video.canonical_url }}" target="_blank" rel="noopener noreferrer">Watch it on {{ video.label }}</a>
+        </p>
+    </div>
+    <p class="kpn-video-foot">
+        <span>Nothing loads from {{ video.label }} until you tap play.</span>
+        <a href="{{ video.canonical_url }}" target="_blank" rel="noopener noreferrer">Open on {{ video.label }} <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+    </p>
+    <noscript>
+        <p class="kpn-video-foot"><a href="{{ video.canonical_url }}" target="_blank" rel="noopener noreferrer">Watch this video on {{ video.label }}</a></p>
+    </noscript>
+</section>
+{% endif %}

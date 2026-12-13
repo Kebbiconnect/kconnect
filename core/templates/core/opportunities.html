@@ -22,29 +22,16 @@
     </div>
 </div>
 
+{% comment %} Category filter only (§59, owner 13 Dec 2026): no page search
+   bar (the site search at the top covers searching) and no other
+   filters. {% endcomment %}
 <section class="kpn-opp-filterbar py-6 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-800 sticky top-0 z-10">
     <div class="kpn-home-container">
         <form method="GET" action="{% url 'core:opportunities' %}" class="kpn-filter-form kpn-opp-filter-form flex flex-wrap gap-3 items-center">
-            <div class="relative min-w-[220px] flex-grow md:flex-grow-0">
-                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><i class="fas fa-search text-xs"></i></span>
-                <input type="text" aria-label="Search opportunities" name="q" value="{{ search_query }}" placeholder="Search scholarships, jobs, grants…" class="kpn-input kpn-search">
-            </div>
-            <select aria-label="Filter by category" name="category" class="kpn-input kpn-select w-auto min-w-[160px]">
+            <select aria-label="Filter by category" name="category" class="kpn-input kpn-select w-auto min-w-[180px]">
                 <option value="">All categories</option>
                 {% for value, label in categories %}
                 <option value="{{ value }}" {% if active_category == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-            <select aria-label="Filter by status" name="status" class="kpn-input kpn-select w-auto min-w-[160px]">
-                <option value="">Application status</option>
-                {% for value, label in status_choices %}
-                <option value="{{ value }}" {% if active_status == value %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-            <select aria-label="Filter by LGA" name="lga" class="kpn-input kpn-select w-auto min-w-[150px]">
-                <option value="">All locations</option>
-                {% for l in lgas %}
-                <option value="{{ l.id }}" {% if active_lga == l.id|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>
                 {% endfor %}
             </select>
             <button type="submit" class="kpn-btn kpn-btn-primary"><i class="fas fa-filter"></i> Filter</button>

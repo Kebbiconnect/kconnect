@@ -18,11 +18,48 @@
     <link rel="apple-touch-icon" href="{% static 'images/kpn-logo.png' %}">
 
     <script src="{% static 'staff/js/appearance.js' %}"></script>
+    {% comment %} §56 Google Analytics 4 (owner, 13 Dec 2026). Async,
+       privacy-respecting: advertising/Google Signals off, no user-ID,
+       and page paths sanitised before sending (query strings dropped —
+       site search can contain names — and numeric ID segments, e.g.
+       member profile/staff URLs, replaced) so no personal data or
+       member identifier reaches Google. Consent gating can be added
+       cleanly later via window.kpnSetAnalyticsConsent('denied'),
+       which stores the choice and disables the tag. {% endcomment %}
+    <script>
+    (function () {
+      var MEASUREMENT_ID = 'G-86RXFZM8DD';
+      window['ga-disable-' + MEASUREMENT_ID] =
+        window.localStorage && localStorage.getItem('kpn-analytics-consent') === 'denied';
+      window.kpnSetAnalyticsConsent = function (choice) {
+        try { localStorage.setItem('kpn-analytics-consent', choice); } catch (e) {}
+        window['ga-disable-' + MEASUREMENT_ID] = choice === 'denied';
+      };
+      if (window['ga-disable-' + MEASUREMENT_ID]) return;
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      window.gtag = gtag;
+      gtag('js', new Date());
+      var safePath = window.location.pathname.replace(/\/\d+(?=\/|$)/g, '/id');
+      gtag('config', MEASUREMENT_ID, {
+        anonymize_ip: true,
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+        page_path: safePath,
+        page_location: window.location.origin + safePath
+      });
+      var s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=' + MEASUREMENT_ID;
+      document.head.appendChild(s);
+    })();
+    </script>
     <link rel="stylesheet" href="{% static 'staff/css/tailwind.css' %}">
     <link rel="stylesheet" href="{% static 'vendor/fontawesome/css/all.min.css' %}">
-    <link rel="stylesheet" href="{% static 'staff/css/kpn-design.css' %}?v=liquid-glass-53">
+    <link rel="stylesheet" href="{% static 'staff/css/kpn-design.css' %}?v=liquid-glass-58">
     <script defer src="{% static 'vendor/alpine/alpine.min.js' %}"></script>
-    <script defer src="{% static 'staff/js/liquid-glass.js' %}?v=liquid-glass-53"></script>
+    <script defer src="{% static 'staff/js/liquid-glass.js' %}?v=liquid-glass-58"></script>
+    <script defer src="{% static 'staff/js/kpn-video.js' %}?v=57"></script>
 
     {% block extra_css %}{% endblock %}
     {% block head_extra %}{% endblock %}

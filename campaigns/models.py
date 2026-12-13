@@ -2,8 +2,33 @@ from django.db import models
 from django.conf import settings
 import math
 
+from core.video import VideoEmbedMixin
 
-class Campaign(models.Model):
+
+class Tag(models.Model):
+    """Smallest consistent tag support (§58, owner 13 Dec 2026).
+
+    The site had no tag system at all. One Tag record per label,
+    linked to articles many-to-many; the "Sports" tag is seeded by
+    migration 0013 and auto-applied to every SPORTS-category story
+    (Campaign.save), so category and tag can never drift apart.
+    Tags are labels for readers, not a taxonomy: no hierarchy, no
+    tag pages of their own — a tag filters the Newsroom
+    (?tag=sports)."""
+    name = models.CharField(max_length=60, unique=True)
+    slug = models.SlugField(max_length=70, unique=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+# §57: video_url + derived provider/id/embed (core.video). News,
+# Future Signals and Human Impact Files are all Campaign records,
+# so this one field serves article/signal/impact detail pages.
+class Campaign(VideoEmbedMixin, models.Model):
 
     CATEGORY_CHOICES = [
         ('COMMUNITY', 'Community'),
@@ -21,6 +46,7 @@ class Campaign(models.Model):
         ('TRADITIONAL', 'Traditional Institutions'),
         ('GOVERNANCE', 'Government & Governance'),
         ('POLITICS', 'Politics'),
+        ('SPORTS', 'Sports'),
         ('EMERGENCY', 'Emergency'),
         ('CIVIC', 'Civic'),
         ('GENERAL', 'General'),
@@ -83,6 +109,10 @@ class Campaign(models.Model):
     category = models.CharField(
         max_length=20, choices=CATEGORY_CHOICES, default='GENERAL'
     )
+    # §58: reader tags (see Tag above). SPORTS stories always carry
+    # the "Sports" tag — enforced in save() below, whichever path
+    # (CMS, desk, brain, API) created the story.
+    tags = models.ManyToManyField(Tag, blank=True, related_name='articles')
     location = models.CharField(
         max_length=200, blank=True,
         help_text="Specific community or location (e.g. Birnin Kebbi)"
@@ -159,6 +189,30 @@ class Campaign(models.Model):
     def __str__(self):
         return self.title
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.category == 'SPORTS' and self.pk:
+            tag, _ = Tag.objects.get_or_create(
+                slug='sports', defaults={'name': 'Sports'})
+            self.tags.add(tag)
+
+    def apply_tag_names(self, names):
+        """Attach tags by display name (§58 brain/desk payloads carry
+        names, e.g. ["Sports"]). Normalised by slug so "sports",
+        "Sports" and " SPORTS " are one tag; blank/overlong names
+        are dropped, never an error that loses a story."""
+        from django.utils.text import slugify
+        for raw in names or []:
+            name = ' '.join(str(raw or '').split())[:60]
+            slug = slugify(name)
+            if not name or not slug:
+                continue
+            if slug == 'sports':
+                name = 'Sports'
+            tag, _ = Tag.objects.get_or_create(
+                slug=slug, defaults={'name': name})
+            self.tags.add(tag)
+
     def get_read_time(self):
         """Estimate reading time in minutes from block content."""
         words = 0
@@ -207,6 +261,8 @@ class Campaign(models.Model):
             'CIVIC': 'bg-teal-600',
             'HUMAN_INTEREST': 'bg-rose-500',
             'COMMUNITY': 'bg-green-500',
+            'SPORTS': 'bg-emerald-600',
+            'POLITICS': 'bg-red-600',
         }
         return colour_map.get(self.category, 'bg-gray-500')
 

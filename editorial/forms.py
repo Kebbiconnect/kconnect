@@ -14,11 +14,24 @@ class VoicePostForm(forms.ModelForm):
     platform, original post link and date, category and LGA."""
     platform = forms.ChoiceField(
         choices=CommunityVoicePost.PLATFORM_CHOICES, required=True)
+    # Video link (§57): explicit field so scheme-less links are
+    # accepted and Instagram is refused with the clear message,
+    # exactly like the article form.
+    video_url = forms.CharField(
+        max_length=1000, required=False, label='Video link',
+        help_text='YouTube, TikTok or Facebook video link. '
+                  'Instagram links do not work here.',
+        widget=forms.URLInput(attrs={
+            'placeholder': 'https://www.youtube.com/watch?v=...'}))
+
+    def clean_video_url(self):
+        from core.video import clean_video_url
+        return clean_video_url(self.cleaned_data.get('video_url', ''))
 
     class Meta:
         model = CommunityVoicePost
         fields = ['title', 'body', 'context', 'attribution', 'platform',
-                  'source_url', 'post_date', 'category', 'lga']
+                  'source_url', 'video_url', 'post_date', 'category', 'lga']
         widgets = {
             'body': forms.Textarea(attrs={'rows': 5}),
             'context': forms.Textarea(attrs={'rows': 5}),
@@ -116,6 +129,19 @@ class DraftForm(forms.Form):
     # article and are unchanged.
     SOURCE_FIELDS=['source_name','source_url']
     SOURCE_KINDS={'NEWS','SIGNAL','VOICE','IMPACT','OPPORTUNITY'}
+    # Video link box (§57, owner 13 Dec 2026): the same kinds that
+    # publish with source attribution can carry one embedded video
+    # (YouTube/TikTok/Facebook only). Prefilled from the draft;
+    # saving validates + canonicalises it (services.save_review)
+    # and every publish path carries it onto the published record.
+    VIDEO_KINDS={'NEWS','SIGNAL','VOICE','IMPACT','OPPORTUNITY'}
+    # Tags selector (§58): NEWS/SIGNAL/IMPACT drafts carry tag names
+    # (the kinds brain validation stores tags for); the desk offers
+    # the real Tag records as checkboxes (Sports included, pre-ticked
+    # from the draft). Saving stores the chosen names back on the
+    # draft (services.save_review); publishing applies them, and a
+    # SPORTS category auto-applies Sports regardless.
+    TAG_KINDS={'NEWS','SIGNAL','IMPACT'}
     def __init__(self,*args,item,**kwargs):
         super().__init__(*args,**kwargs)
         names={
@@ -126,6 +152,8 @@ class DraftForm(forms.Form):
         }.get(item.kind,['title','body','notes'])
         self.end_section_names=list(self.END_SECTION_FIELDS) if item.kind=='NEWS' else []
         self.source_names=list(self.SOURCE_FIELDS) if item.kind in self.SOURCE_KINDS else []
+        self.video_names=['video_url'] if item.kind in self.VIDEO_KINDS else []
+        self.tag_names=['tags'] if item.kind in self.TAG_KINDS else []
         for name in names+self.end_section_names:
             initial=item.draft.get(name,item.title if name=='title' else '')
             if name=='category' and item.kind in {'NEWS','OPPORTUNITY'}:
@@ -151,6 +179,40 @@ class DraftForm(forms.Form):
                 required=False,max_length=1000,label='Source link',
                 assume_scheme='https',
                 initial=item.source_url or original.get('source_url','') or '')
+        if self.video_names:
+            self.fields['video_url']=forms.CharField(
+                required=False,max_length=1000,label='Video link',
+                help_text='YouTube, TikTok or Facebook video link. '
+                          'Instagram links do not work here.',
+                widget=forms.URLInput(attrs={
+                    'placeholder': 'https://www.youtube.com/watch?v=...'}),
+                initial=(item.draft or {}).get('video_url',''))
+        if self.tag_names:
+            from campaigns.models import Tag
+            # The Sports tag must always be selectable, even before
+            # the seed migration has run on a fresh database.
+            Tag.objects.get_or_create(slug='sports', defaults={'name': 'Sports'})
+            draft_tags={str(t).casefold() for t in (item.draft or {}).get('tags') or []}
+            if (item.draft or {}).get('category')=='SPORTS':
+                draft_tags.add('sports')
+            self.fields['tags']=forms.ModelMultipleChoiceField(
+                queryset=Tag.objects.all(), required=False, label='Tags',
+                widget=forms.CheckboxSelectMultiple,
+                initial=[t.pk for t in Tag.objects.all()
+                         if t.name.casefold() in draft_tags])
         self.fields['version'].initial=item.version
         self.end_section_bound=[self[name] for name in self.end_section_names]
         self.source_bound=[self[name] for name in self.source_names]
+        self.video_bound=[self[name] for name in self.video_names]
+        self.tag_bound=[self[name] for name in self.tag_names]
+
+    def clean_video_url(self):
+        from core.video import clean_video_url
+        return clean_video_url(self.cleaned_data.get('video_url',''))
+
+    def clean_tags(self):
+        # §58: the selector holds Tag records, but the draft (and
+        # services.save_review, shared with the app desk) carries
+        # tag NAMES — convert here so a desk save never fails on
+        # the type difference.
+        return [tag.name for tag in self.cleaned_data.get('tags') or []]

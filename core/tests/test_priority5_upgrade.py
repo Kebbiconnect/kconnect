@@ -1,16 +1,16 @@
-"""Page-by-Page Upgrade · Priority 5 tests (brief §H, Impact & Metrics).
+"""Page-by-Page Upgrade · Priority 5 tests (brief §H, Impact & Metrics),
+as narrowed by §59 (owner, 13 Dec 2026).
 
-Covers: the D-02 removal of the hardcoded max(50, …) communities-
-reached floor (the figure is the true recorded sum, on the impact
-page and in the home view's figures); the metric registry — every
-figure computed from the records it counts and rendered with its
-definition, reporting period, last-updated date and source; the
-honest "Not yet recorded" state for metrics with no underlying
-records; the brief's unverified 327+ / 20-21 / 93-225 figures never
-appearing; D-14 (no financial figures published); and the public
-Kebbi coverage map — real COD-AB boundaries, choropleth strength from
-the five public record types, uncovered LGAs shown as not covered,
-per-LGA summary panel, and no staff-only data (member names) leaking.
+§59 removed every measurement card from the public Impact page and
+all internal data with it: the page is the geographic map plus the
+LGA listing, counting only already-public records. The metric
+registry itself (core.metrics) is retained for internal use, so its
+computation tests now call it directly instead of reading the page;
+the D-02 no-floor rule and D-14 (no financial figures) are pinned
+there and by the figures' absence from the public page. Coverage
+tests pin the public variant: no member/ward figures, tracker
+public-display gate respected, strength from the five public record
+types (stories, initiatives, promises, projects, opportunities).
 """
 from django.test import TestCase
 from django.urls import reverse
@@ -52,9 +52,11 @@ def make_article(title, **kw):
     return Campaign.objects.create(title=title, **kw)
 
 
-def metrics_by_key(response):
+def metrics_by_key():
+    # §59: the registry is internal now; compute it directly.
+    from core.metrics import metric_groups
     found = {}
-    for group in response.context['metric_groups']:
+    for group in metric_groups():
         for metric in group['metrics']:
             found[metric['key']] = metric
     return found
@@ -68,27 +70,32 @@ class CommunitiesReachedFloorTests(TestCase):
             title='Small recorded reach', category='PROJECT',
             description='Synthetic.', communities_reached=3,
             people_impacted=10, is_published=True)
+        from core.metrics import headline_figures
+        self.assertEqual(headline_figures()['communities_reached'], 3)
         response = self.client.get(reverse('core:impact'))
-        self.assertEqual(response.context['communities_reached'], 3)
-        metric = metrics_by_key(response)['communities_reached']
+        self.assertNotIn('communities_reached', response.context)
+        metric = metrics_by_key()['communities_reached']
         self.assertEqual(metric['value'], 3)
         self.assertTrue(metric['recorded'])
 
     def test_no_stories_means_not_recorded_never_fifty(self):
-        response = self.client.get(reverse('core:impact'))
-        self.assertEqual(response.context['communities_reached'], 0)
-        metric = metrics_by_key(response)['communities_reached']
+        from core.metrics import headline_figures
+        self.assertEqual(headline_figures()['communities_reached'], 0)
+        metric = metrics_by_key()['communities_reached']
         self.assertFalse(metric['recorded'])
         self.assertIsNone(metric['value'])
-        self.assertContains(response, 'Not yet recorded')
+        # §59: no measurement cards (or honest-gap cards) on the page.
+        response = self.client.get(reverse('core:impact'))
+        self.assertNotContains(response, 'Not yet recorded')
+        self.assertNotContains(response, 'Measurement')
 
     def test_unpublished_stories_do_not_count(self):
         ImpactStory.objects.create(
             title='Draft reach', category='PROJECT',
             description='Synthetic.', communities_reached=500,
             is_published=False)
-        response = self.client.get(reverse('core:impact'))
-        self.assertEqual(response.context['communities_reached'], 0)
+        from core.metrics import headline_figures
+        self.assertEqual(headline_figures()['communities_reached'], 0)
 
     def test_home_figures_have_no_floor(self):
         # §32: A-13 (Stage 3A) removed the home figures calculation, so
@@ -131,16 +138,20 @@ class MetricRegistryTests(TestCase):
             deadline='2027-06-01', status='OPEN')
 
     def test_six_groups_in_brief_order(self):
+        # §59: groups are internal-only; the public page has none.
+        from core.metrics import metric_groups
+        names = [g['name'] for g in metric_groups()]
         response = self.client.get(reverse('core:impact'))
-        names = [g['name'] for g in response.context['metric_groups']]
+        self.assertNotIn('metric_groups', response.context)
+        self.assertNotContains(response, 'Measurement')
+        self.assertNotContains(response, 'kpn-metric-card')
         self.assertEqual(names, [
             'Network Reach', 'Community Development',
             'Media & Information', 'Youth Empowerment',
             'Civic Engagement', 'Organizational Performance'])
 
     def test_figures_trace_to_records(self):
-        response = self.client.get(reverse('core:impact'))
-        metrics = metrics_by_key(response)
+        metrics = metrics_by_key()
         self.assertEqual(metrics['verified_members']['value'], 2)
         self.assertEqual(metrics['active_lgas']['value'], 1)
         self.assertEqual(metrics['active_lgas']['suffix'], ' of 21')
@@ -157,8 +168,8 @@ class MetricRegistryTests(TestCase):
         self.assertEqual(metrics['programmes_completed']['value'], 1)
 
     def test_every_recorded_metric_carries_provenance(self):
-        response = self.client.get(reverse('core:impact'))
-        for group in response.context['metric_groups']:
+        from core.metrics import metric_groups
+        for group in metric_groups():
             for metric in group['metrics']:
                 self.assertTrue(metric['definition'], metric['key'])
                 self.assertTrue(metric['source'], metric['key'])
@@ -168,17 +179,18 @@ class MetricRegistryTests(TestCase):
                         metric['last_updated'], metric['key'])
 
     def test_provenance_is_rendered_beside_figures(self):
+        # §59: provenance cards are gone from the public page; the
+        # internal registry still carries definition + source (see
+        # test_every_recorded_metric_carries_provenance).
         response = self.client.get(reverse('core:impact'))
-        self.assertContains(response, 'Reporting period')
-        self.assertContains(response, 'Last updated')
-        self.assertContains(response, 'Source')
-        self.assertContains(
+        self.assertNotContains(response, 'Reporting period')
+        self.assertNotContains(
             response, 'Members whose KPN registration has been verified.')
-        self.assertContains(response, 'KPN member register')
+        self.assertNotContains(response, 'KPN member register')
+        self.assertNotContains(response, 'verified member')
 
     def test_unrecorded_metrics_show_honest_state(self):
-        response = self.client.get(reverse('core:impact'))
-        metrics = metrics_by_key(response)
+        metrics = metrics_by_key()
         # No mentorship programmes, no observer records, no promises.
         self.assertFalse(metrics['mentorship']['recorded'])
         self.assertFalse(metrics['observer_participation']['recorded'])
@@ -198,9 +210,9 @@ class MetricRegistryTests(TestCase):
         response = self.client.get(reverse('core:impact'))
         self.assertNotContains(response, '987654')
         self.assertNotContains(response, 'Synthetic Donor')
-        metric = metrics_by_key(response)['financial_transparency']
+        metric = metrics_by_key()['financial_transparency']
         self.assertFalse(metric['recorded'])
-        self.assertContains(
+        self.assertNotContains(
             response, 'published where approved for publication')
 
 
@@ -234,16 +246,20 @@ class CoverageMapTests(TestCase):
         response = self.client.get(reverse('core:impact'))
         rows = self.rows_by_name(response)
         jega = rows['Jega']
-        self.assertEqual(jega['members'], 1)
-        self.assertEqual(jega['wards_active'], 1)
-        self.assertEqual(jega['wards_total'], 1)
+        # §59: member-register figures are internal — public rows
+        # carry None, never a count.
+        self.assertIsNone(jega['members'])
+        self.assertIsNone(jega['wards_active'])
         self.assertEqual(jega['stories'], 1)
         self.assertEqual(jega['initiatives'], 1)
-        self.assertEqual(jega['promises'], 1)
-        self.assertEqual(jega['projects'], 1)
-        self.assertEqual(jega['strength'], 5)
+        # Fixture promise/project are not public_display=APPROVED,
+        # so the public count is 0 (§41 gate).
+        self.assertEqual(jega['promises'], 0)
+        self.assertEqual(jega['projects'], 0)
+        self.assertEqual(jega['opportunities'], 0)
+        self.assertEqual(jega['strength'], 2)
         self.assertTrue(jega['covered'])
-        self.assertEqual(jega['fill'], '#176b36')
+        self.assertEqual(jega['fill'], '#93d3a4')
 
     def test_uncovered_lga_is_shown_as_not_covered(self):
         response = self.client.get(reverse('core:impact'))
@@ -298,7 +314,7 @@ class CoverageMapTests(TestCase):
             reverse('core:impact'), {'lga': self.jega.pk})
         self.assertEqual(
             response.context['coverage_selected']['lga'], self.jega)
-        self.assertContains(response, '5 of 5 record types present')
+        self.assertContains(response, '2 of 5 record types present')
         self.assertContains(response, 'Read Jega news')
 
     def test_invalid_lga_param_falls_back_to_statewide(self):
@@ -322,7 +338,7 @@ class CoverageMapTests(TestCase):
         self.assertNotContains(response, 'kpn-hero-credit')
         # §32 D-04 sweep: the planning-style "To show…" hero purpose
         # statement was replaced with reader-facing copy.
+        # §59 hero copy: map + LGA listing only.
         self.assertContains(
             response,
-            'What KPN has achieved, where it '
-            'operates and how its work is progressing.')
+            'Where KPN work is recorded across Kebbi State')

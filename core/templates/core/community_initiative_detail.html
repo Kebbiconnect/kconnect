@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load kpn_video %}
 
 {% block title %}{{ initiative.title }} - Community Hub · KPN{% endblock %}
 
@@ -43,6 +44,8 @@
                 {{ initiative.results|linebreaks }}
                 {% endif %}
             </div>
+
+            {% video_card initiative %}
 
             <div class="flex flex-wrap gap-3 mt-8">
                 <a href="{% url 'core:community_report' %}" class="kpn-btn kpn-btn-outline kpn-btn-lg"><i class="fas fa-bullhorn"></i> Report a community concern</a>

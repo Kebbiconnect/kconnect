@@ -12,7 +12,7 @@ class PrivacyPolicyPageTests(TestCase):
         response = self.client.get(reverse('core:privacy_policy'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Privacy Policy')
-        self.assertContains(response, 'Last updated: 2 December 2026')
+        self.assertContains(response, 'Last updated: 13 December 2026')
 
     def test_page_gives_the_official_contact_route(self):
         response = self.client.get(reverse('core:privacy_policy'))

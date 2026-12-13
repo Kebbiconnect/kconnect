@@ -1,6 +1,15 @@
 from django.contrib import admin
 
-from .models import Campaign
+from .models import Campaign, Tag
+
+
+@admin.register(Tag)
+class TagAdmin(admin.ModelAdmin):
+    # §58 reader tags (Sports seeded by migration 0013). Tags filter
+    # the Newsroom (?tag=sports); they have no page of their own.
+    list_display = ('name', 'slug')
+    search_fields = ('name', 'slug')
+    prepopulated_fields = {'slug': ('name',)}
 
 
 @admin.register(Campaign)

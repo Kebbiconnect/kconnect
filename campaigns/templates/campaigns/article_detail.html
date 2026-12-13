@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load campaign_extras %}
+{% load campaign_extras kpn_video %}
 
 {% block title %}{{ article.title }} - KPN Newsroom{% endblock %}
 
@@ -7,6 +7,9 @@
 <meta name="description" content="{{ article.meta_description|default:article.subheadline|default:article.title }}">
 <meta property="og:title" content="{{ article.title }}">
 <meta property="og:description" content="{{ article.meta_description|default:article.subheadline }}">
+<meta property="article:section" content="{{ article.get_category_display }}">
+{% for tag in article.tags.all %}<meta property="article:tag" content="{{ tag.name }}">
+{% endfor %}
 {% if article.featured_image %}
 <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ article.featured_image.url }}">
 {% endif %}
@@ -17,7 +20,7 @@
    verification status, photo with caption (only facts the record
    holds), a ~70ch reading column, sources and a corrections link. {% endcomment %}
 <article class="kpn-article">
-    <p class="kpn-breadcrumb kpn-article-breadcrumb"><a href="{% url 'campaigns:newsroom' %}">Newsroom</a> <span class="sep">/</span> {{ article.get_category_display }}</p>
+    <p class="kpn-breadcrumb kpn-article-breadcrumb"><a href="{% url 'campaigns:newsroom' %}">Newsroom</a> <span class="sep">/</span> <a href="{% url 'campaigns:newsroom' %}?category={{ article.category }}">{{ article.get_category_display }}</a>{% for tag in article.tags.all %} <span class="sep">/</span> <a class="kpn-story-tag" href="{% url 'campaigns:newsroom' %}?tag={{ tag.slug }}">{{ tag.name }}</a>{% endfor %}</p>
     <h1 class="kpn-headline kpn-article-title">{{ article.title }}</h1>
     {% if article.subheadline %}<p class="summary kpn-article-standfirst">{{ article.subheadline }}</p>{% endif %}
 
@@ -42,6 +45,8 @@
             {{ article.content|linebreaks }}
         {% endif %}
     </div>
+
+    {% video_card article source_label=article.source_name %}
 
     {% if article.what_happened or article.where_and_when or article.why_it_matters or article.verification_note %}
     <div class="kpn-sample-section kpn-article-end-sections">

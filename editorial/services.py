@@ -110,7 +110,7 @@ def save_review(user,item_id,data,version):
     item=Item.objects.select_for_update().get(pk=item_id)
     if item.state not in {'WAITING','REVIEW'}:raise ValidationError('This item has already been handed off or closed.')
     if item.version!=version:raise ValidationError('This draft changed. Reload before saving.')
-    allowed={'title','body','category','provider','requirements','benefits','application_link','deadline','content','what_happened','who_was_involved','why_is_it_important','notes','lga','signal_category','signal_confidence','signal_observation','signal_horizon','who_is_affected','why_it_matters','what_is_unknown','signal_change_condition','what_to_watch','where_and_when','verification_note'}
+    allowed={'title','body','category','provider','requirements','benefits','application_link','deadline','content','what_happened','who_was_involved','why_is_it_important','notes','lga','signal_category','signal_confidence','signal_observation','signal_horizon','who_is_affected','why_it_matters','what_is_unknown','signal_change_condition','what_to_watch','where_and_when','verification_note','video_url','tags'}
     # Source boxes (§48, owner 10 Dec 2026): source_name/source_url are
     # item attribution, not draft content — they are popped out of the
     # draft payload and persisted where the publish paths read them
@@ -128,8 +128,30 @@ def save_review(user,item_id,data,version):
             try:URLValidator(schemes=['http','https'])(source_url)
             except ValidationError:raise ValidationError('Enter a valid source link (https://...).')
     if source_name is not None and not isinstance(source_name,str):raise ValidationError('Invalid source name.')
+    # §58: tags is the one list field (tag names from the desk
+    # selector or the app); absent preserves the draft's tags.
+    tags=data.pop('tags',None)
+    if tags is not None and (not isinstance(tags,list) or len(tags)>10 or any(not isinstance(t,str) or len(t)>60 for t in tags)):raise ValidationError('Invalid draft fields.')
     if any(k not in allowed or not isinstance(v,str) or len(v)>20000 for k,v in data.items()):raise ValidationError('Invalid draft fields.')
+    if tags is not None:
+        data['tags']=['Sports' if t.strip().casefold()=='sports' else t.strip() for t in tags if t.strip()]
+    elif isinstance(item.draft,dict) and item.draft.get('tags'):
+        data['tags']=item.draft['tags']
     if not data.get('title','').strip() or len(data['title'])>300:raise ValidationError('A title of at most 300 characters is required.')
+    # Video link (§57): validated + canonicalised like every other
+    # entry point; Instagram/other sites refuse the save with the
+    # plain message. Absent (app desk) preserves the draft's video,
+    # present-but-empty clears it — same contract as the image.
+    if 'video_url' in data:
+        if not isinstance(data['video_url'],str):raise ValidationError('Invalid video link.')
+        from core.video import VideoError, parse_video_url
+        try:
+            _ref=parse_video_url(data['video_url'])
+        except VideoError as _exc:
+            raise ValidationError(_exc.message)
+        data['video_url']=_ref.canonical_url if _ref else ''
+    elif isinstance(item.draft,dict) and item.draft.get('video_url'):
+        data['video_url']=item.draft['video_url']
     # §49: the desk form has no image box, so a desk edit must not drop
     # the brain-supplied featured image from the stored draft — carry
     # it over unless the save explicitly replaces it.
@@ -207,7 +229,8 @@ def act(user,item_id,action,version,confirmed=False):
             published_live=auto
             from .brain import resolve_lga as _resolve_lga
             from .publish import _primary_lga as _primary_lga, _additional_lga_rows as _additional_lga_rows
-            item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_primary_lga(d),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name,what_happened=d.get('what_happened',''),where_and_when=d.get('where_and_when',''),why_it_matters=d.get('why_it_matters',''),verification_note=d.get('verification_note',''))
+            item.article=Campaign.objects.create(author=user,title=d['title'],slug=unique_slug(Campaign,d['title']),content=str(escape(d['body']))+'\n\n'+str(escape(source_line)),content_json={'blocks':blocks},category=category,lga=_primary_lga(d),status='PUBLISHED' if auto else 'PENDING',published_at=timezone.now() if auto else None,approved_by=user if auto else None,verification_status='DEVELOPING',reporter_credit='KPN_EDITORIAL',source_url=(item.source_url or '')[:500],source_name=_src_name,what_happened=d.get('what_happened',''),where_and_when=d.get('where_and_when',''),why_it_matters=d.get('why_it_matters',''),verification_note=d.get('verification_note',''),video_url=d.get('video_url',''))
+            item.article.apply_tag_names(d.get('tags') or [])
             _additional_lga_rows(item.article,d)
             # §49: attach the draft's featured image on the desk path too
             # (it was silently dropped, publishing the story imageless).
@@ -252,7 +275,7 @@ def act(user,item_id,action,version,confirmed=False):
             except ValueError:raise ValidationError('Use YYYY-MM-DD for the deadline, or leave blank.')
             if deadline and deadline<timezone.localdate():raise ValidationError('This application deadline has passed.')
             if len(link)>200:raise ValidationError('The application URL exceeds the existing opportunity field limit (200 characters).')
-            item.opportunity=Opportunity.objects.create(title=d['title'],slug=unique_slug(Opportunity,d['title']),category=d['category'],provider=d['provider'][:200],description=d['body']+'\n\nSource: '+item.source_url,requirements=d.get('requirements',''),benefits=d.get('benefits',''),application_link=link,deadline=deadline,status='OPEN')
+            item.opportunity=Opportunity.objects.create(title=d['title'],slug=unique_slug(Opportunity,d['title']),category=d['category'],provider=d['provider'][:200],description=d['body']+'\n\nSource: '+item.source_url,requirements=d.get('requirements',''),benefits=d.get('benefits',''),application_link=link,deadline=deadline,status='OPEN',video_url=d.get('video_url',''))
             published_live=True
             # §31 (owner, 1 Dec 2026): a desk-handed-off opportunity is
             # live the moment it is created — members are notified,

@@ -78,11 +78,15 @@ class CommunityHubTests(TestCase):
         self.assertContains(response, 'No initiative is marked active right now')
 
     def test_status_filter(self):
+        # §59: stage filter removed (Types only); an old ?status=
+        # link degrades to the unfiltered hub, lifecycle sections
+        # still grouped honestly.
         make_initiative('Active Market Cleanup', status='ACTIVE')
         make_initiative('Paused Market Cleanup', status='PAUSED')
         response = self.client.get(reverse('core:community'), {'status': 'PAUSED'})
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Paused Market Cleanup')
-        self.assertNotContains(response, 'Active Market Cleanup')
+        self.assertContains(response, 'Active Market Cleanup')
 
     def test_category_and_lga_filters(self):
         zone, lga, ward = geo()
@@ -91,9 +95,12 @@ class CommunityHubTests(TestCase):
         response = self.client.get(reverse('core:community'), {'category': 'WELFARE'})
         self.assertContains(response, 'Welfare Visit')
         self.assertNotContains(response, 'Road Project')
+        # §59: LGA filter removed (Types only); an old ?lga= link
+        # degrades to the unfiltered hub.
         response = self.client.get(reverse('core:community'), {'lga': str(lga.pk)})
+        self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Welfare Visit')
-        self.assertNotContains(response, 'Road Project')
+        self.assertContains(response, 'Road Project')
 
     def test_upcoming_outreach_needs_a_future_start_date(self):
         today = timezone.localdate()

@@ -186,17 +186,20 @@ class A06ContrastAndLabelTests(TestCase):
         self.assertContains(r, 'for="zoneSelect"')
         self.assertContains(r, 'for="lgaSelect"')
         self.assertContains(r, 'for="wardSelect"')
+        # §59 (owner, 13 Dec 2026): category/Types filter only —
+        # page search bars and other filters removed everywhere.
         r = self.client.get(reverse('core:opportunities'))
-        self.assertContains(r, 'aria-label="Search opportunities"')
+        self.assertNotContains(r, 'aria-label="Search opportunities"')
         self.assertContains(r, 'aria-label="Filter by category"')
-        self.assertContains(r, 'aria-label="Filter by status"')
-        self.assertContains(r, 'aria-label="Filter by LGA"')
+        self.assertNotContains(r, 'aria-label="Filter by status"')
+        self.assertNotContains(r, 'aria-label="Filter by LGA"')
         r = self.client.get(reverse('core:community'))
-        self.assertContains(r, 'aria-label="Search initiatives"')
-        self.assertContains(r, 'aria-label="Filter by stage"')
-        self.assertContains(r, 'aria-label="Filter by LGA"')
+        self.assertNotContains(r, 'aria-label="Search initiatives"')
+        self.assertContains(r, 'aria-label="Filter by type"')
+        self.assertNotContains(r, 'aria-label="Filter by stage"')
+        self.assertNotContains(r, 'aria-label="Filter by LGA"')
         r = self.client.get(reverse('campaigns:newsroom'))
-        self.assertContains(r, 'aria-label="Search articles"')
+        self.assertNotContains(r, 'aria-label="Search articles"')
         self.assertContains(r, 'aria-label="Filter by category"')
 
 
@@ -323,8 +326,10 @@ class A14FaqAndConstitutionTests(TestCase):
 
 class A16ImpactTests(TestCase):
     def test_impact_metrics_carry_source(self):
+        # §59: measurement cards removed; the map keeps its boundary
+        # source attribution.
         r = self.client.get(reverse('core:impact'))
-        self.assertContains(r, 'Source')
+        self.assertContains(r, 'Humanitarian Data Exchange')
         self.assertNotContains(r, 'real-time')
         self.assertNotContains(r, '0+ communities')
 

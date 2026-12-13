@@ -1,4 +1,4 @@
-{% comment %}One community initiative card. Expects `initiative`.{% endcomment %}
+{% load kpn_video %}{% comment %}One community initiative card. Expects `initiative`.{% endcomment %}
 <article class="kpn-opp-card">
     {% if initiative.image %}
     <a href="{% url 'core:community_initiative_detail' initiative.pk %}">
@@ -12,6 +12,7 @@
     <h3><a href="{% url 'core:community_initiative_detail' initiative.pk %}">{{ initiative.title }}</a></h3>
     <p><i class="fas fa-map-marker-alt mr-1"></i>{% if initiative.ward %}{{ initiative.ward.name }} Ward, {% endif %}{% if initiative.lga %}{{ initiative.lga.name }} LGA{% endif %}{% if initiative.lga and initiative.location_text %} · {% endif %}{{ initiative.location_text }}</p>
     <p>{{ initiative.objective|default:initiative.description|truncatewords:24 }}</p>
+    {% video_card initiative %}
     <div class="mt-auto pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between gap-3">
         <span class="text-sm text-gray-500 dark:text-gray-400">
             {% if initiative.people_reached %}<i class="fas fa-users mr-1"></i> {{ initiative.people_reached }} people reached

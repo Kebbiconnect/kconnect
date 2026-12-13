@@ -552,31 +552,31 @@ class CommunityCurrencyTests(SeededCase):
 
 
 class ImpactExtensionTests(SeededCase):
-    def test_groups_and_coverage_added_legacy_kept(self):
+    def test_public_coverage_only_no_internal_data(self):
+        # §59 (owner, 13 Dec 2026): the public impact API mirrors
+        # the public page — geographic coverage from already-public
+        # records only. Member counts, trusted reporters, report
+        # counts, member-derived active figures and the measurement
+        # groups are internal and must not be served.
         response = self.client.get(API + 'impact/')
         self.assertEqual(response.status_code, 200)
-        for key in ('verified_members', 'trusted_reporters',
-                    'community_reports', 'opportunities',
-                    'impact_communities_reached', 'active_lgas',
-                    'active_wards', 'zones_total', 'lgas_total',
-                    'wards_total'):
+        for key in ('opportunities', 'zones_total', 'lgas_total',
+                    'wards_total', 'coverage'):
             self.assertIn(key, response.data)
-        groups = response.data['groups']
-        self.assertEqual([g['name'] for g in groups], [
-            'Network Reach', 'Community Development', 'Media & Information',
-            'Youth Empowerment', 'Civic Engagement',
-            'Organizational Performance'])
-        metric = groups[0]['metrics'][0]
-        for key in ('key', 'label', 'value', 'recorded', 'definition',
-                    'source', 'period', 'last_updated'):
-            self.assertIn(key, metric)
+        for key in ('verified_members', 'trusted_reporters',
+                    'community_reports', 'impact_communities_reached',
+                    'active_lgas', 'active_wards', 'groups'):
+            self.assertNotIn(key, response.data)
         coverage = response.data['coverage']
         self.assertEqual(coverage['totals']['lgas_total'],
                          LGA.objects.count())
+        self.assertNotIn('members', coverage['totals'])
         jega = [r for r in coverage['lgas'] if r['lga_name'] == 'Jega']
         self.assertEqual(len(jega), 1)
         self.assertIn('strength', jega[0])
-
+        self.assertIn('opportunities', jega[0])
+        self.assertNotIn('members', jega[0])
+        self.assertNotIn('wards_active', jega[0])
 
 class EmptyRouteSmokeTests(TestCase):
     """Every public route answers anonymously on an empty database
