@@ -51,7 +51,20 @@ from .models import (
 TITLE_DUPLICATE_THRESHOLD = 0.90
 TITLE_SIMILARITY_THRESHOLD = 0.80
 TEXT_OVERLAP_THRESHOLD = 0.5
-DEDUPE_WINDOW_DAYS = 14
+# §65 recent-only (owner, 20 Dec 2026): the duplicate-check corpus is
+# ONLY the last 72 hours of discovered items, never the whole table.
+# Justification: intake itself drops feed entries older than 3 days
+# (editorial.discovery.is_old), sources poll every 30 min, so a true
+# duplicate of an item discovered now was itself discovered inside
+# this window; older rows cannot be its canonical duplicate.
+DEDUPE_WINDOW_HOURS = 72
+DEDUPE_WINDOW_DAYS = 3  # kept for any external reader of the old name
+
+def _category_ids():
+    # §65: slug->id only; built once per process_pending batch and
+    # passed down, never cached across cycles (stale ids after edits).
+    return dict(IntelligenceCategory.objects.values_list('slug', 'id'))
+
 
 _KIND_FIELD = {
     'LGA': 'lga', 'DISTRICT': 'district', 'WARD': 'ward',
@@ -174,13 +187,13 @@ def find_duplicate(pub):
 
     Layered after URL dedupe (Doc 03 §2.4): identical content
     fingerprint, or a near-identical title, or a similar title with
-    substantially overlapping text — inside a ±14-day window. The
+    substantially overlapping text — inside a 72-hour recent-only window (§65). The
     canonical item is the earliest one in the duplicate group, so
     only items discovered before *pub* (or at the same moment, with a
     lower pk) can be its canonical: an item never links forward to a
     later report of the same story.
     """
-    window = timedelta(days=DEDUPE_WINDOW_DAYS)
+    window = timedelta(hours=DEDUPE_WINDOW_HOURS)
     earlier = (Q(discovered_at__lt=pub.discovered_at)
                | Q(discovered_at=pub.discovered_at, pk__lt=pub.pk))
     # §52 (Neon transfer): candidates load light fields only — summary/
@@ -223,7 +236,7 @@ def find_duplicate(pub):
 
 
 @transaction.atomic
-def process_publication(pub, index=None):
+def process_publication(pub, index=None, category_ids=None):
     """Run the full Phase 3 pipeline over one raw publication.
 
     Idempotent: engine-written location/category rows are replaced,
@@ -246,14 +259,15 @@ def process_publication(pub, index=None):
             matched_text=term[:160], confidence=confidence, **fields)
 
     PublicationCategory.objects.filter(publication=pub).delete()
-    categories = {c.slug: c for c in IntelligenceCategory.objects.all()}
+    if category_ids is None:
+        category_ids = _category_ids()
     for position, suggestion in enumerate(
             suggest_categories(pub.title, pub.summary, pub.text)):
-        category = categories.get(suggestion['slug'])
-        if category is None:
+        category_id = category_ids.get(suggestion['slug'])
+        if category_id is None:
             continue
         PublicationCategory.objects.create(
-            publication=pub, category=category,
+            publication=pub, category_id=category_id,
             is_primary=(position == 0), reason=suggestion['reason'])
 
     pub.relevance = classification
@@ -295,12 +309,13 @@ def process_pending(limit=200, deadline=None):
         # with nothing to process was pure database transfer.
         return stats
     index = matching.build_term_index()
+    category_ids = _category_ids()
     known_clusters = set()
     for pub in pending:
         if deadline is not None and time.monotonic() > deadline:
             break
         try:
-            process_publication(pub, index=index)
+            process_publication(pub, index=index, category_ids=category_ids)
             stats['processed'] += 1
             if pub.cluster_id:
                 known_clusters.add(pub.cluster_id)

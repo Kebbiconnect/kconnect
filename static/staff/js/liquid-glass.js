@@ -507,6 +507,7 @@
     close.addEventListener("click", dismiss);
     return el;
   }
+
   window.KPNGlass = window.KPNGlass || {};
   window.KPNGlass.toast = toast;
   window.KPNGlass.setMotion = function (value) {
@@ -930,7 +931,8 @@
         });
       }).observe(document.body, { childList: true, subtree: true });
     }
-    window.KPNGlass = window.KPNGlass || {};
+  
+  window.KPNGlass = window.KPNGlass || {};
     window.KPNGlass.refreshSelects = function () {
       document.querySelectorAll("select").forEach(enhanceGlassSelect);
       syncAllGlassSelects();

@@ -57,10 +57,16 @@ class PublishedLightFieldsTests(TestCase):
                 reverse('editorial:brain_published'), **AUTH)
         self.assertEqual(response.status_code, 200)
         data = response.json()
+        # §65: rows also carry category + published_at (light fields).
+        self.assertEqual(len(data['articles']), 1)
+        article = data['articles'][0]
         self.assertEqual(
-            data['articles'],
-            [{'title': 'Published Story', 'slug': 'published-story',
-              'url_path': '/campaigns/article/published-story/'}])
+            {k: article[k] for k in ('title', 'slug', 'url_path', 'category')},
+            {'title': 'Published Story', 'slug': 'published-story',
+             'url_path': '/campaigns/article/published-story/',
+             'category': 'GENERAL'})
+        self.assertIn('published_at', article)
+        self.assertIn('coverage', data)
         self.assertEqual(
             data['opportunities'],
             [{'title': 'Open Opp', 'slug': 'open-opp',

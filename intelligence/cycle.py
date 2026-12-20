@@ -25,6 +25,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Prefetch
 from django.utils import timezone
 
 from editorial.models import Source
@@ -43,9 +44,15 @@ def due_sources(now=None):
     """Enabled sources whose poll interval has elapsed since the last cycle visit."""
     now = now or timezone.now()
     due = []
+    # §65: light fields only — every 30-min cycle reads the enabled
+    # source set; keywords/home_lga/monitoring text never leave the DB.
     sources = (
         Source.objects.filter(enabled=True)
-        .prefetch_related('intelligence_health')
+        .only('name', 'url', 'allowed_hosts', 'enabled', 'max_items',
+              'connector_kind', 'poll_interval_minutes')
+        .prefetch_related(Prefetch(
+            'intelligence_health',
+            queryset=SourceHealth.objects.only('source', 'last_cycle_at')))
         .order_by('pk')
     )
     for source in sources:

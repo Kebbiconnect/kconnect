@@ -211,7 +211,10 @@ def assign_cluster(pub):
     partners = (
         RawPublication.objects.filter(cluster__isnull=True)
         .exclude(pk=pub.pk)
-        .filter(discovered_at__gte=timezone.now() - timedelta(days=30))
+        # §65 recent-only: partner corpus bounded to the 72h event
+        # window (plus 72h discovery lag), never a 30-day table scan.
+        .filter(discovered_at__gte=lo - timedelta(hours=72),
+                discovered_at__lte=hi + timedelta(hours=72))
         .filter(category_links__is_primary=True,
                 category_links__category_id=category_id)
         .filter(locations__lga_id__in=lga_ids)

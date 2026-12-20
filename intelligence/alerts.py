@@ -276,7 +276,12 @@ def evaluate_cycle_alerts(now=None):
     from .models import SourceHealth
     fired = []
     today = timezone.localdate(now) if now else timezone.localdate()
-    for health in SourceHealth.objects.select_related('source').all():
+    # §65: light fields — this runs at the end of every 30-min cycle.
+    for health in (SourceHealth.objects.select_related('source')
+                   .only('source_id', 'last_success_at', 'last_error',
+                         'consecutive_failures', 'source__name',
+                         'source__enabled',
+                         'source__poll_interval_minutes')):
         if health.state(now) != 'FAILING':
             continue
         fired.append(fire(
