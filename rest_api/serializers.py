@@ -69,6 +69,39 @@ class CampaignSerializer(VideoFieldsMixin, serializers.ModelSerializer):
     def get_read_time(self, obj) -> int:
         return obj.get_read_time()
 
+
+class CampaignListSerializer(CampaignSerializer):
+    """§67 emergency light list serializer.
+
+    The newsroom/civic list used to ship every article's full body
+    twice (content + content_json) for 20 articles per page — the
+    heaviest public API payload, and the old (1.0.2) app's home and
+    newsroom screens read it on every open. List cards never show
+    the body; the article screen fetches the detail endpoint, which
+    keeps the full serializer. Keys stay present (blank/null) so
+    the old app's model defaults parse unchanged. Used only while
+    KPN_EMERGENCY_TRAFFIC_CUT is on; the queryset defers the body
+    columns so Neon never sends them.
+    """
+    content = serializers.SerializerMethodField()
+    content_json = serializers.SerializerMethodField()
+
+    def get_content(self, obj):
+        return ''
+
+    def get_content_json(self, obj):
+        return None
+
+    def get_read_time(self, obj) -> int:
+        # Annotated character length (see NewsroomListView); ~5 chars
+        # per word, 200 words per minute, minimum 1 — close to the
+        # full serializer's figure without reading the body.
+        length = getattr(obj, '_content_len', None)
+        if length is None:
+            return 1
+        return max(1, round(length / 1000))
+
+
 class OpportunitySerializer(VideoFieldsMixin, serializers.ModelSerializer):
     organization = serializers.CharField(source='provider')
     # Priority 1 web rule, mirrored: while a listing is

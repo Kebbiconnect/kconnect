@@ -4,11 +4,13 @@ under /story/) so the public surface stays small and reader-only.
 """
 from django.urls import path
 
+from core.public_cache import public_cache  # §67 anonymous public cache
+
 from . import views
 
 app_name = 'promises'
 
 urlpatterns = [
-    path('', views.promise_list, name='list'),
-    path('<int:promise_id>/', views.promise_detail, name='detail'),
+    path('', public_cache(120)(views.promise_list), name='list'),
+    path('<int:promise_id>/', public_cache(120)(views.promise_detail), name='detail'),
 ]

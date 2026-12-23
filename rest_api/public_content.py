@@ -185,11 +185,11 @@ class CampaignDetailSerializer(CampaignSerializer):
 
 # ─── Health / root ───────────────────────────────────────────────────────────
 
-class HealthView(APIView):
+class HealthView(PublicAPICacheMixin, APIView):
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(auth=[], responses={200: OpenApiTypes.OBJECT})
-    def get(self, request):
+    def get_uncached(self, request):
         return Response({
             'status': 'ok',
             'service': 'kpn-api',
@@ -198,11 +198,11 @@ class HealthView(APIView):
         })
 
 
-class ApiRootView(APIView):
+class ApiRootView(PublicAPICacheMixin, APIView):
     permission_classes = [permissions.AllowAny]
 
     @extend_schema(auth=[], responses={200: OpenApiTypes.OBJECT})
-    def get(self, request):
+    def get_uncached(self, request):
         return Response({
             'name': 'KPN API',
             'organization': 'Kebbi Progressive Youth Network',

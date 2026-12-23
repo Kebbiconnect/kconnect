@@ -5,10 +5,12 @@ story-desk URLs (under /story/) and the Promise Tracker URLs (under
 """
 from django.urls import path
 
+from core.public_cache import public_cache  # §67 anonymous public cache
+
 from . import archive as archive_views
 
 app_name = 'archive'
 
 urlpatterns = [
-    path('', archive_views.archive_home, name='home'),
+    path('', public_cache(120)(archive_views.archive_home), name='home'),
 ]

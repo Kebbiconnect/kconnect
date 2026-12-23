@@ -1,5 +1,5 @@
 from django.urls import path
-from core.public_cache import public_cache  # §63 anonymous newsroom cache; article page excluded (view count)
+from core.public_cache import public_cache  # §63/§67 anonymous cache; article cached with tiny view-count update on hit
 from . import views
 
 app_name = 'campaigns'
@@ -7,7 +7,7 @@ app_name = 'campaigns'
 urlpatterns = [
     # Public Newsroom
     path('', public_cache(120)(views.newsroom), name='newsroom'),
-    path('article/<slug:slug>/', views.article_detail, name='article_detail'),
+    path('article/<slug:slug>/', public_cache(120, count_article_views=True)(views.article_detail), name='article_detail'),
     
     # CMS: Writers
     path('write/', views.write_article, name='write_article'),
@@ -36,6 +36,6 @@ urlpatterns = [
     path('approval-queue/', views.approval_queue, name='approval_queue'),
     path('approve/<int:campaign_id>/', views.approve_campaign, name='approve_campaign'),
     path('reject/<int:campaign_id>/', views.reject_campaign, name='reject_campaign'),
-    path('all/', views.all_campaigns, name='all_campaigns'),
-    path('<slug:slug>/', views.view_campaign, name='view_campaign'),
+    path('all/', public_cache(120)(views.all_campaigns), name='all_campaigns'),
+    path('<slug:slug>/', public_cache(120, count_article_views=True)(views.view_campaign), name='view_campaign'),
 ]

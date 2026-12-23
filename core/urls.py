@@ -23,7 +23,8 @@ urlpatterns = [
     path('about/', _pub(views.about), name='about'),
     path('patrons/', _pub(views.patrons), name='patrons'),
     path('leadership/', _pub(views.leadership), name='leadership'),
-    path('profile/<int:user_id>/', views.view_profile, name='view_profile'),
+    # §67: anonymous-cached; signed-in bypass keeps the phone-icon rule exact.
+    path('profile/<int:user_id>/', _pub(views.view_profile), name='view_profile'),
     path('impact/', _pub(views.impact), name='impact'),
     path('opportunities/', _pub(views.opportunities), name='opportunities'),
     path('opportunities/archive/', _pub(views.opportunities_archive), name='opportunities_archive'),
@@ -53,7 +54,8 @@ urlpatterns = [
     path('privacy/', _pub(views.privacy_policy), name='privacy_policy'),
     path('submit-report/', views.submit_report, name='submit_report'),
     path('review-report/<int:report_id>/', views.review_report, name='review_report'),
-    path('network-rankings/', views.network_rankings, name='network_rankings'),
+    # §67: anonymous-cached; signed-in leaders bypass and still see internal data.
+    path('network-rankings/', _pub(views.network_rankings), name='network_rankings'),
     path('ict-admin/', ict_views.ict_admin_console, name='ict_admin'),
     path('ict-admin/voice-tasks/', ict_views.ict_task_performance, name='ict_task_performance'),
     path('notifications/', notification_views.notification_list, name='notification_list'),

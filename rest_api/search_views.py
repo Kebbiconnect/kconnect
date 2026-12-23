@@ -61,6 +61,7 @@ from campaigns.models import Campaign
 from core.models import CommunityInitiative, CommunityVoicePost, Opportunity
 from leadership.access import role_title
 from staff.models import User
+from core.public_cache import PublicAPICacheMixin  # §67 anonymous search cache
 
 MIN_QUERY_LENGTH = 2
 MAX_QUERY_LENGTH = 100
@@ -383,7 +384,9 @@ def _search_members(query, limit):
     return results, total
 
 
-class SiteSearchView(APIView):
+class SiteSearchView(PublicAPICacheMixin, APIView):
+    # §67: signed-in search (members group) bypasses the cache.
+    public_cache_anonymous_only = True
     """Grouped public search across newsroom, opportunities,
     community, static pages and members. See module docstring."""
 
@@ -405,7 +408,7 @@ class SiteSearchView(APIView):
         ],
         responses={200: OpenApiTypes.OBJECT},
     )
-    def get(self, request):
+    def get_uncached(self, request):
         query = ' '.join(
             (request.query_params.get('q') or '').split()
         )[:MAX_QUERY_LENGTH].strip()

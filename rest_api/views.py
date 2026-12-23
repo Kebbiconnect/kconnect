@@ -3,6 +3,8 @@ from rest_framework.exceptions import NotFound
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.db.models import Sum, Q
+from django.db.models.functions import Length
+from django.conf import settings
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 
 from campaigns.models import Campaign
@@ -12,7 +14,7 @@ from staff.models import User
 from .permissions import IsVerifiedMember, capability_permission, any_capability_permission
 from .pagination import LargeListPagination
 from .serializers import (
-    CampaignSerializer, OpportunitySerializer, CommunityInitiativeSerializer,
+    CampaignSerializer, CampaignListSerializer, OpportunitySerializer, CommunityInitiativeSerializer,
     AdvocacyCampaignSerializer, PatronSerializer, ZoneSerializer, LGASerializer,
     WardSerializer, RoleDefinitionSerializer, LeaderSerializer, UserSerializer,
     RegisterSerializer, ImpactMetricsSerializer, ProfileSerializer, LeadershipSeatSerializer, MemberSerializer, ReportSerializer, ReportCreateSerializer, ArticleWriteSerializer, MediaItemSerializer
@@ -31,12 +33,20 @@ def optional_location_id(request, name):
 
 class NewsroomListView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class = CampaignSerializer
+    def get_serializer_class(self):
+        # §67: light list payload in emergency mode (see serializer).
+        if getattr(settings, 'KPN_EMERGENCY_TRAFFIC_CUT', False):
+            return CampaignListSerializer
+        return CampaignSerializer
     permission_classes = [permissions.AllowAny]
     @extend_schema(auth=[])
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
     def get_queryset(self):
         queryset = Campaign.objects.filter(status='PUBLISHED').select_related('author','lga','ward').prefetch_related('tags')
+        if getattr(settings, 'KPN_EMERGENCY_TRAFFIC_CUT', False):
+            queryset = queryset.defer('content', 'content_json').annotate(
+                _content_len=Length('content'))
         category = self.request.query_params.get('category')
         tag = self.request.query_params.get('tag','').strip().lower()
         if tag: queryset = queryset.filter(tags__slug=tag).distinct()
@@ -122,8 +132,17 @@ class PatronDetailView(PublicAPICacheMixin, generics.RetrieveAPIView):
     permission_classes = [permissions.AllowAny]
 
 class CivicListView(PublicAPICacheMixin, generics.ListAPIView):
-    queryset = Campaign.objects.filter(category='CIVIC', status='PUBLISHED')
     serializer_class = CampaignSerializer
+    def get_serializer_class(self):
+        if getattr(settings, 'KPN_EMERGENCY_TRAFFIC_CUT', False):
+            return CampaignListSerializer
+        return CampaignSerializer
+    def get_queryset(self):
+        queryset = Campaign.objects.filter(category='CIVIC', status='PUBLISHED')
+        if getattr(settings, 'KPN_EMERGENCY_TRAFFIC_CUT', False):
+            queryset = queryset.defer('content', 'content_json').annotate(
+                _content_len=Length('content'))
+        return queryset
     permission_classes = [permissions.AllowAny]
     @extend_schema(auth=[])
     def get(self, request, *args, **kwargs):

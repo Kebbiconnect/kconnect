@@ -1,4 +1,5 @@
 from core.notification_queries import visible_notifications
+from core.public_cache import PublicAPICacheMixin  # §67 public API cache
 from decimal import Decimal
 import secrets
 from datetime import timedelta
@@ -293,22 +294,22 @@ from staff.models import Announcement,CommunityOutreach
 from donations.models import FinancialReport,AuditReport
 from .serializers import FAQSerializer,CommunityReportSerializer,AnnouncementSerializer,OutreachSerializer,FinancialReportSerializer,AuditReportSerializer,UserSerializer,MediaItemSerializer
 
-class PublicAboutView(APIView):
+class PublicAboutView(PublicAPICacheMixin, APIView):
     permission_classes=[permissions.AllowAny]
     # §38 (2 Dec 2026): vision, mission and pillars aligned with the
     # Organisational Profile 2026 ("What we do" five; owner ruling:
     # Youth empowerment is a pillar, Advocacy is not), matching the
     # website About page so the app shows the same statements.
-    def get(self,request): return Response({'name':'Kebbi Progressive Youth Network','short_name':'KPN','motto':'One Voice, One Change.','description':'A modern civic network, community media, advocacy, development, and opportunities platform for the people of Kebbi State.','vision':'To build a digitally empowered generation of young people leading positive change for a better, united and progressive Kebbi State.','mission':'To build a strong, connected social media and community network across Kebbi State, where information, ideas, opportunities and the voices of citizens can be shared and heard, and to unite young people through media, advocacy, education, welfare, community development and civic engagement.','pillars':['Media & information','Community development','Youth empowerment','Opportunities','Civic engagement']})
-class PublicCodeView(APIView):
+    def get_uncached(self,request): return Response({'name':'Kebbi Progressive Youth Network','short_name':'KPN','motto':'One Voice, One Change.','description':'A modern civic network, community media, advocacy, development, and opportunities platform for the people of Kebbi State.','vision':'To build a digitally empowered generation of young people leading positive change for a better, united and progressive Kebbi State.','mission':'To build a strong, connected social media and community network across Kebbi State, where information, ideas, opportunities and the voices of citizens can be shared and heard, and to unite young people through media, advocacy, education, welfare, community development and civic engagement.','pillars':['Media & information','Community development','Youth empowerment','Opportunities','Civic engagement']})
+class PublicCodeView(PublicAPICacheMixin, APIView):
     permission_classes=[permissions.AllowAny]
-    def get(self,request): return Response({'title':'Code of Conduct','source':'Article XII of the Kebbi Progressive Youth Network Constitution','sections':[{'title':'General Obligations','items':['Uphold the aims and objectives of KPN.','Conduct yourself in a manner that brings honor and respect to the organization.','Respect the constitutional hierarchy.','Promote unity and peace.','Attend statutory meetings and participate actively.']},{'title':'Disciplinary Sanctions','items':['Reprimand','Suspension','Fines / Restitution','Removal from Office','Expulsion']},{'title':'Appeals','body':'A member may appeal within 14 days of receiving official notice.'}]})
-class PublicSupportView(APIView):
+    def get_uncached(self,request): return Response({'title':'Code of Conduct','source':'Article XII of the Kebbi Progressive Youth Network Constitution','sections':[{'title':'General Obligations','items':['Uphold the aims and objectives of KPN.','Conduct yourself in a manner that brings honor and respect to the organization.','Respect the constitutional hierarchy.','Promote unity and peace.','Attend statutory meetings and participate actively.']},{'title':'Disciplinary Sanctions','items':['Reprimand','Suspension','Fines / Restitution','Removal from Office','Expulsion']},{'title':'Appeals','body':'A member may appeal within 14 days of receiving official notice.'}]})
+class PublicSupportView(PublicAPICacheMixin, APIView):
     permission_classes=[permissions.AllowAny]
-    def get(self,request): return Response({'title':'Support KPN','bank_details':None,'bank_details_status':'UNVERIFIED','message':'Bank details are being verified. Please contact KPN before making a transfer.'})
-class PublicContactView(APIView):
+    def get_uncached(self,request): return Response({'title':'Support KPN','bank_details':None,'bank_details_status':'UNVERIFIED','message':'Bank details are being verified. Please contact KPN before making a transfer.'})
+class PublicContactView(PublicAPICacheMixin, APIView):
     permission_classes=[permissions.AllowAny]
-    def get(self,request): return Response({'address':'Sani Abacha Bypass Road, Birnin Kebbi','phone':'+234 803 785 1112','email':'info@kpn.com.ng'})
+    def get_uncached(self,request): return Response({'address':'Sani Abacha Bypass Road, Birnin Kebbi','phone':'+234 803 785 1112','email':'info@kpn.com.ng'})
     def post(self,request):
         class ContactInput(serializers.Serializer):
             name=serializers.CharField(max_length=200)
@@ -329,10 +330,10 @@ class PublicContactView(APIView):
         except Exception:
             raise EmailDeliveryUnavailable('We could not deliver your message at this time. Please try again later.') from None
         return Response({'message':'Thank you for contacting us! We will get back to you soon.'},status=201)
-class PublicFAQView(generics.ListAPIView):
+class PublicFAQView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class=FAQSerializer; permission_classes=[permissions.AllowAny]
     def get_queryset(self):return FAQ.objects.filter(is_active=True)
-class PublicGalleryView(generics.ListAPIView):
+class PublicGalleryView(PublicAPICacheMixin, generics.ListAPIView):
     serializer_class=MediaItemSerializer; permission_classes=[permissions.AllowAny]
     def get_queryset(self):
         from media.models import MediaItem

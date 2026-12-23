@@ -14,14 +14,15 @@ from staff.models import User, WardMeeting, WardMeetingAttendance
 from .permissions import IsVerifiedMember, capability_permission
 from .serializers import OpportunitySerializer, CommunityInitiativeSerializer, AdvocacyCampaignSerializer, PatronSerializer, FAQSerializer, WardMeetingSerializer, AttendanceRecordSerializer, EventSerializer
 from .workflow_views import PROGRAMS, scoped_programs, programme_creation_scope
+from core.public_cache import PublicAPICacheMixin  # §67 public/per-user API cache
 from .serializers import DonationSerializer,ExpenseSerializer,FinancialReportSerializer,AuditReportSerializer,OutreachSerializer
 from donations.models import Donation,Expense,FinancialReport,AuditReport
 from events.models import Event
 from staff.models import CommunityOutreach
 
-class MobileHomeView(APIView):
+class MobileHomeView(PublicAPICacheMixin, APIView):
     permission_classes = [permissions.AllowAny]
-    def get(self, request):
+    def get_uncached(self, request):
         # Exact text from core/templates/core/home.html, exposed for native presentation.
         return Response({"organization":"Kebbi Progressive Youth Network","motto":"One Voice, One Change.","introduction":"Connecting communities, amplifying civic voices, sharing opportunities, and promoting positive development across Kebbi State.","pillars":[
             {"title":"Media & Information","body":"Verified grassroots reporting, breaking news, and combating misinformation.","route":"news"},
@@ -31,15 +32,17 @@ class MobileHomeView(APIView):
             {"title":"Civic Engagement","body":"Voter education, grassroots mobilization, and policy advocacy.","route":"civic"}
         ]})
 
-class PublicLeaderDetailView(APIView):
+class PublicLeaderDetailView(PublicAPICacheMixin, APIView):
     permission_classes = [permissions.AllowAny]
-    def get(self, request, pk):
+    def get_uncached(self, request, pk):
         user = get_object_or_404(User, pk=pk, status='VERIFIED', is_active=True, is_superuser=False, role__in=['STATE','ZONAL','LGA','WARD'])
         return Response({'id':user.id,'name':user.get_full_name() or user.username,'role_title':role_title(user),'tier':user.role,'jurisdiction':user.get_jurisdiction(),'bio':user.bio,'photo':request.build_absolute_uri(user.photo.url) if user.photo else None})
 
-class NotificationSummaryView(APIView):
+class NotificationSummaryView(PublicAPICacheMixin, APIView):
+    # §67: emergency-only 60s per-user badge cache (app polling).
+    public_cache_per_user = True
     permission_classes = [permissions.IsAuthenticated]
-    def get(self, request):
+    def get_uncached(self, request):
         return Response({'unread_count':visible_notifications(request.user).filter(is_read=False).count()})
 class NotificationStateView(APIView):
     permission_classes = [permissions.IsAuthenticated]

@@ -6,10 +6,12 @@ and reader-only.
 """
 from django.urls import path
 
+from core.public_cache import public_cache  # §67 anonymous public cache
+
 from . import impact_files
 
 app_name = 'impact_files'
 
 urlpatterns = [
-    path('', impact_files.impact_list, name='list'),
+    path('', public_cache(120)(impact_files.impact_list), name='list'),
 ]

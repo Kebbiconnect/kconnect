@@ -146,18 +146,35 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'KPN.urls'
 
+# §67 (23 Dec 2026) emergency traffic cut. Neon transfer reached
+# ~93% of the 4 GiB free cap on 23 Dec with pace ~150 MiB/day
+# against a safe ~30 MiB/day to the 1 Jan reset, even with all
+# editorial automation, the second Muse, Facebook jobs and the
+# GitHub intelligence cycle paused/off — so normal website/app
+# traffic is the remaining reader. This flag stretches public-cache
+# TTLs (core.public_cache), caches the article page and the
+# remaining public pages/API, and briefly caches the health check
+# and the per-user notification badge. It is ON by default in this
+# package so deploying is the only step; switch it off after the
+# 1 Jan reset by setting KPN_EMERGENCY_TRAFFIC_CUT=0 in Render
+# (env change restarts the service; no code change needed).
+KPN_EMERGENCY_TRAFFIC_CUT = config(
+    'KPN_EMERGENCY_TRAFFIC_CUT', default=True, cast=bool)
+
 # §63 (13 Dec 2026): explicit process-local cache. Its one job is the
 # short-TTL anonymous public-response cache in core.public_cache, which
 # stops repeat public readers re-reading full rows from Neon on every
 # call (free-plan transfer cap). LocMem is per-process: no new service,
 # no cost; each worker warms its own copy. DRF throttling also uses
 # this backend, exactly as it used the Django default before.
+# §67: MAX_ENTRIES 1000 -> 2500 so the longer emergency TTLs and the
+# article/opportunity detail pages are not evicted by list pages.
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
         'LOCATION': 'kpn-public-cache',
         'TIMEOUT': 120,
-        'OPTIONS': {'MAX_ENTRIES': 1000},
+        'OPTIONS': {'MAX_ENTRIES': 2500},
     },
 }
 
